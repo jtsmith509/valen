@@ -42,5 +42,7 @@ server yet; multiplayer is Milestone 6.
 - Add a test for every rule change. Keep property tests fast (avoid `expect` inside hot loops).
 - Every PR is reviewed by Codex (`@codex review`) before the owner approves a merge. Reviewers: focus on
   rule correctness, determinism, fairness between players, and test coverage.
+- Full milestone-level reviews use the standard prompt in `docs/reviews/codex-review-prompt.md`; each review
+  and its response is saved in `docs/reviews/`.
 - Small, descriptive commits on feature branches. Update docs and `CHANGELOG.md` with behaviour changes.
 - Do not add a license, deploy publicly, commit secrets, or add third-party assets.

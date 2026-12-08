@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Process
+
+- Standard full-review prompt for Codex: `docs/reviews/codex-review-prompt.md` (linked from `AGENTS.md`).
+
 ### Decision-density experiment
 
 - Experimental rulesets `micro-slow`, `micro-grace`, `micro-queue2` and `micro-flow` (@0.1.0): slower pieces,
