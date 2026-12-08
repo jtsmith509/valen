@@ -13,6 +13,7 @@ import {
   mirrorState,
   opposite,
   pieceOf,
+  RULESETS,
   slidePath,
   stepMatch,
 } from "@valen/engine";
@@ -173,5 +174,37 @@ describe("Arcade AI", () => {
     expect(resolveAiProfileId("expert")).toBe("expert");
     expect(resolveAiProfileId("godlike")).toBe("intermediate");
     expect(aiProfile("godlike").id).toBe("intermediate");
+  });
+
+  it("judges shield expiry at when it can actually arrive, decision latency included", () => {
+    // Corridor 0-1-2-3. Cyan stopped at 1, Amber at 3. Square 0 is Amber's, claimed at tick 0 and shielded
+    // until tick 75; square 2 is neutral. At tick 60 with a 25-tick latency, Cyan cannot move before tick 85,
+    // when the shield has expired, so reclaiming square 0 (worth more than neutral) is the better plan.
+    const masks = [Dir.E, Dir.E | Dir.W, Dir.E | Dir.W, Dir.W];
+    const board: Board = {
+      width: 4,
+      height: 1,
+      masks,
+      starts: [1, 3],
+      seed: 0,
+      generatorVersion: "test",
+      complexity: "beginner",
+    };
+    const rules = { ...RULESETS["micro-shield@0.1.0"]!, dominanceCells: 4 };
+    const s = createMatch(rules, board);
+    s.tick = 60;
+    s.owner[0] = 1;
+    s.claimedAt[0] = 0;
+    s.counts = [1, 2];
+    const profile: AiProfile = {
+      ...aiProfile("advanced"),
+      reactionTicks: 25,
+      horizon: 1,
+      blunderRate: 0,
+      enemyWeight: 1.4,
+    };
+    const ai = new ArcadeAi(0, profile, 1);
+    ai.think(s);
+    expect((ai as unknown as { decision: { dir: Direction } }).decision.dir).toBe(Dir.W);
   });
 });

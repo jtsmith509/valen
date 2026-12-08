@@ -12,6 +12,7 @@ import {
   pieceOf,
   type Rng,
   slidePath,
+  squareStatus,
 } from "@valen/engine";
 
 /**
@@ -109,6 +110,8 @@ export class ArcadeAi {
   private decision: Decision | null = null;
   /** After a collision, avoid repeating the same blocked move for a while (prevents head-on livelocks). */
   private avoid: { cell: number; dir: Direction; untilTick: number } | null = null;
+  /** Ticks from now until a plan being evaluated can start moving from its site. */
+  private leadTicks = 0;
 
   constructor(
     readonly player: PlayerId,
@@ -133,6 +136,7 @@ export class ArcadeAi {
     // Where is the next decision, and which way will the piece arrive there?
     let site: number;
     let arriving: Direction | null = null;
+    let travelTicks = 0; // roughly how long until the piece is at the decision site
     if (piece.heading === null) {
       site = piece.cell;
       if (this.decision?.site === site && this.decision.fired) this.decision = null; // a fired move did not take
@@ -146,6 +150,7 @@ export class ArcadeAi {
       const end = path[path.length - 1];
       if (end === undefined) return [];
       site = end;
+      travelTicks = path.length * s.rules.traversalTicks - piece.progress;
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : piece.cell;
       arriving = directionBetween(s.board, prev, end);
     }
@@ -155,6 +160,9 @@ export class ArcadeAi {
     if (this.decision === null || this.decision.site !== site) {
       const jitter = this.profile.reactionJitterTicks ?? 0;
       const latency = this.profile.reactionTicks + (jitter > 0 ? this.rng.int(jitter + 1) : 0);
+      // Time-dependent square values (shield expiry) are judged at when the piece can actually get there:
+      // after the decision lands, and not before it reaches the site.
+      this.leadTicks = Math.max(latency, travelTicks);
       const plan = this.choose(s, site, arriving);
       this.decision = { site, dir: plan?.dir ?? null, fireTick: s.tick + latency, fired: false };
     }
@@ -204,6 +212,32 @@ export class ArcadeAi {
     return r === 1 ? 0 : r === 2 ? 1 : r === 4 ? 2 : 3;
   }
 
+  /**
+   * Value of entering a square, given the active rules. `etaTicks` is roughly when the piece would arrive,
+   * so a shield that will have expired by then is ignored. Fortified squares need two passes, so count half.
+   */
+  private squareValue(s: ArcadeState, c: number, etaTicks: number): number {
+    const st = squareStatus(s, this.player, c);
+    const w = this.profile.enemyWeight;
+    switch (st) {
+      case "neutral":
+        return 1;
+      case "own":
+        return 0;
+      case "breached-by-enemy":
+        return 0.5;
+      case "enemy":
+      case "breached-by-me":
+        return w;
+      case "fortified":
+        return w * 0.5;
+      case "shielded": {
+        const age = s.tick + etaTicks - (s.claimedAt[c] as number);
+        return age >= (s.rules.shieldTicks ?? 0) ? w : 0;
+      }
+    }
+  }
+
   /** Best achievable claim rate (value per square travelled) along slide sequences. */
   private evaluate(
     s: ArcadeState,
@@ -223,15 +257,19 @@ export class ArcadeAi {
 
     let gain = gainSoFar;
     const added: number[] = [];
-    for (const c of path) {
-      if (claimed.has(c)) continue;
+    let extraTime = 0;
+    const T = s.rules.traversalTicks;
+    for (const [k, c] of path.entries()) {
       const o = s.owner[c] as number;
-      if (o === this.player) continue;
-      gain += o === NEUTRAL ? 1 : this.profile.enemyWeight;
+      if (o !== NEUTRAL && o !== this.player) extraTime += (s.rules.enemyExtraTicks ?? 0) / T;
+      if (claimed.has(c)) continue;
+      const v = this.squareValue(s, c, this.leadTicks + (timeSoFar + k + 1) * T);
+      if (v <= 0) continue;
+      gain += v;
       claimed.add(c);
       added.push(c);
     }
-    const time = timeSoFar + path.length + 1;
+    const time = timeSoFar + path.length + extraTime + 1;
     const end = path[path.length - 1] as number;
     // When nothing is left to claim nearby, steer toward the closest unclaimed territory.
     let best = (gain + 0.5 / (1 + (targetDist[end] ?? 64))) / time;

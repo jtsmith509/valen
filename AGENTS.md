@@ -18,6 +18,7 @@ pnpm check   # typecheck + lint + tests + build (same as CI)
 pnpm dev     # play locally
 pnpm sim:skill 100 advanced   # skill-vs-speed simulation
 pnpm sim:junction 100 advanced --slow   # junction-rule comparison
+pnpm sim:antisnowball 100 advanced     # anti-snowball rules comparison
 ```
 
 ## Architecture in one paragraph

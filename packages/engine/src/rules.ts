@@ -17,6 +17,16 @@ export interface ArcadeRules {
   readonly name: string;
   readonly maturity: FeatureMaturity;
   readonly junctionDefault: JunctionDefault;
+  /**
+   * Anti-snowball experiments (docs/experiments/2026-12-anti-snowball.md). Omitted = off.
+   * fortify: an opposing square owned for at least `afterTicks` takes two passes to steal. The first pass
+   *   breaches it; a second pass by the same player flips it; the owner passing through repairs it.
+   * shieldTicks: a square cannot be retaken until this many ticks after it was claimed.
+   * enemyExtraTicks: extra ticks needed to enter a square the opponent owns.
+   */
+  readonly fortify?: { readonly afterTicks: number };
+  readonly shieldTicks?: number;
+  readonly enemyExtraTicks?: number;
   /** Simulation tick length in milliseconds (spec 7.3). */
   readonly tickMs: number;
   /** Ticks needed to traverse one square (120 ms at 20 ms ticks). */
@@ -61,8 +71,47 @@ export const MICRO_STRAIGHT_RULES_V0_1: ArcadeRules = {
   junctionDefault: "straight",
 };
 
+const experimental = (id: string, name: string, extra: Partial<ArcadeRules>): ArcadeRules => ({
+  ...MICRO_RULES_V0_1,
+  id,
+  version: "0.1.0",
+  name,
+  maturity: "experimental",
+  ...extra,
+});
+
+/** Squares owned for 2 s take two passes to steal. */
+export const MICRO_FORTIFY_RULES_V0_1 = experimental("micro-fortify", "Fortified squares (experimental)", {
+  fortify: { afterTicks: 100 },
+});
+/** Newly claimed squares cannot be retaken for 1.5 s. */
+export const MICRO_SHIELD_RULES_V0_1 = experimental("micro-shield", "Fresh-claim shield (experimental)", {
+  shieldTicks: 75,
+});
+/** Entering an opponent's square takes 160 ms instead of 120 ms. */
+export const MICRO_SLOWRAID_RULES_V0_1 = experimental("micro-slowraid", "Slower on enemy ground (experimental)", {
+  enemyExtraTicks: 2,
+});
+/** All three anti-snowball rules together. */
+export const MICRO_ANTISNOWBALL_RULES_V0_1 = experimental(
+  "micro-antisnowball",
+  "All anti-snowball rules (experimental)",
+  {
+    fortify: { afterTicks: 100 },
+    shieldTicks: 75,
+    enemyExtraTicks: 2,
+  },
+);
+
 export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.fromEntries(
-  [MICRO_RULES_V0_1, MICRO_STRAIGHT_RULES_V0_1].map((r) => [`${r.id}@${r.version}`, r]),
+  [
+    MICRO_RULES_V0_1,
+    MICRO_STRAIGHT_RULES_V0_1,
+    MICRO_FORTIFY_RULES_V0_1,
+    MICRO_SHIELD_RULES_V0_1,
+    MICRO_SLOWRAID_RULES_V0_1,
+    MICRO_ANTISNOWBALL_RULES_V0_1,
+  ].map((r) => [`${r.id}@${r.version}`, r]),
 );
 
 /** Scale the 58/64 dominance ratio to another panel size (spec 8.4). */

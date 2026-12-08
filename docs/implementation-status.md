@@ -18,9 +18,10 @@ Last updated: 2026-12-08 (Milestone 1).
 
 Test count: 69 passing (`pnpm test`).
 
-Experiments: see `docs/experiments/` (skill vs speed; junction rule).
+Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules).
 
-Experimental rulesets: `micro-straight@0.1.0` (opt-in in the web prototype).
+Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-straight`, `micro-fortify`,
+`micro-shield`, `micro-slowraid`, `micro-antisnowball` (all @0.1.0).
 
 ## Measured AI ladder (16 games per pairing, paired seeds, swapped sides)
 

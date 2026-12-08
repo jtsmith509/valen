@@ -10,8 +10,8 @@ import {
   generateBoard,
   MatchRecorder,
   MICRO_RULES_V0_1,
-  MICRO_STRAIGHT_RULES_V0_1,
   type Replay,
+  RULESETS,
   stepMatch,
 } from "@valen/engine";
 
@@ -19,8 +19,8 @@ export interface MatchSetup {
   seed: number;
   complexity: BoardComplexity;
   difficulty: string;
-  /** Junction rule: "stop" is the stable ruleset; "straight" is the experimental one. */
-  junctions: "stop" | "straight";
+  /** Ruleset key (`id@version`) from RULESETS; `micro@0.1.0` is the stable one, the rest are experiments. */
+  rules: string;
 }
 
 export interface CellFx {
@@ -55,7 +55,8 @@ export function randomSeed(): number {
  */
 function buildMatch(requested: MatchSetup): { setup: MatchSetup; rules: ArcadeRules; state: ArcadeState } {
   const setup = { ...requested, difficulty: resolveAiProfileId(requested.difficulty) };
-  const rules = setup.junctions === "straight" ? MICRO_STRAIGHT_RULES_V0_1 : MICRO_RULES_V0_1;
+  const rules = RULESETS[setup.rules] ?? MICRO_RULES_V0_1;
+  setup.rules = `${rules.id}@${rules.version}`;
   let lastError: unknown;
   for (let k = 0; k < 8; k++) {
     const seed = k === 0 ? setup.seed : deriveSeed(setup.seed, 0xfa11 + k);
