@@ -1,0 +1,82 @@
+# Canonical rules (as implemented)
+
+This file describes the rules the code actually enforces. The machine-readable source of truth is
+`packages/engine/src/rules.ts`; behaviour is in `packages/engine/src/arcade.ts`.
+
+## Ruleset `micro@0.1.0` (one-panel Arcade / Valen Micro)
+
+| Setting | Value |
+| --- | --- |
+| Panel | 8×8, one panel |
+| Pieces | 1 per player (Cyan = player 0, Amber = player 1) |
+| Simulation tick | 20 ms |
+| Square traversal | 6 ticks (120 ms) |
+| Match length | 6,000 ticks (120 s) |
+| Decisive dominance | 58 of 64 squares held for 150 consecutive ticks (3 s) |
+| Scoring | Model A: score = 100 × owned squares / 64 |
+| Plateaus | Telemetry only: thresholds 40, 100, 200, 400, 800, 1600, 3200 combined traversals |
+
+### Board
+
+- Each square has a path mask: N = 1, E = 2, S = 4, W = 8. Connections are reciprocal.
+- Boards are generated from a numeric seed (generator `braid-sym180@1`), and every competitive board is:
+  fully connected, free of dead ends, 180° rotationally symmetric (including the two start squares), and
+  limited in bottleneck bridges. Start squares are at least 6 path steps apart and are not dead ends.
+- Complexity levels change topology only: *beginner* (long winding corridors, ~15 junctions),
+  *advanced* (~24 junctions), *expert* (~32 junctions).
+- Each start square begins owned by its player. All other squares start neutral.
+
+### Commands
+
+`move(direction)`, `stop`, `resign`. Commands for a tick are applied before movement resolution. A command
+affects only its issuer's piece, so the order the two players' commands are applied cannot matter.
+Illegal commands (no path in that direction while stopped) are ignored and change nothing.
+
+- **Stopped piece + move:** starts travelling that way if a path exists.
+- **Moving piece + same direction:** queues "go straight at the next junction".
+- **Moving piece + opposite direction:** reverses immediately; progress toward the next square resets.
+- **Moving piece + perpendicular direction:** queues that turn (the buffer holds one turn).
+- **stop:** halts the piece on its current square and clears any queued turn.
+
+### Movement and assisted sliding
+
+A moving piece accumulates one tick of progress per tick; at 6 ticks it attempts to enter the next square.
+After entering a square:
+
+1. If the square has two or more onward exits (not counting the way back), it is a **junction**:
+   take the queued turn if it is one of those exits, otherwise stop. The queued turn is consumed either way.
+2. If there is exactly one onward exit (corridor or forced corner), keep following it. A queued turn is kept.
+3. If there is no onward exit (dead end), stop.
+
+### Simultaneous resolution (per tick, from a shared snapshot)
+
+1. Two pieces trying to enter the same square both fail.
+2. Two pieces trying to swap squares both fail.
+3. A piece may enter an occupied square only if the occupant successfully leaves it in the same tick.
+4. A failed move does not change ownership; the piece stops (queued turn cleared) and awaits input.
+
+### Territory
+
+Entering a square claims it for the mover: neutral squares become theirs, opposing squares are reclaimed,
+friendly squares are unchanged. Ownership persists after the piece leaves. Start squares are claimed at setup.
+
+### End of match
+
+Checked after every tick, in this order:
+
+1. **Dominance:** a player holding at least 58 squares for 150 consecutive ticks wins. Dropping below 58
+   resets the count.
+2. **Time:** at tick 6,000 the player with more squares wins; equal squares is a draw.
+3. **Resignation** ends the match immediately in the opponent's favour.
+
+A finished match accepts no further ticks.
+
+### Replays
+
+A replay stores the ruleset key, the full board topology (with seed and generator version), and every
+command with its tick. Re-simulating it reproduces the final state hash exactly.
+
+## Not yet implemented
+
+Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces, deployment,
+entrapment/capture, scoring model B, untimed-exhibition UI. See `docs/roadmap.md`.

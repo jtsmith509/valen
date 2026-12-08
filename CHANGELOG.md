@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0 — Milestone 0 and 1 (2026-12-08)
+
+- Monorepo (pnpm, TypeScript strict, Vite, React, Vitest, fast-check, Biome) and CI.
+- Master specification, canonical rules, roadmap, status, known issues, decision records, agent instructions.
+- `@valen/engine`: seeded symmetric board generator with validation; deterministic one-panel Arcade
+  simulation (assisted sliding, buffered turns, simultaneous collision resolution, territory, scoring model A,
+  sustained dominance, timer, resignation); replay recording and verification.
+- `@valen/ai`: five difficulty levels that obey the same movement rules as players.
+- `apps/web`: playable one-panel match against the AI with keyboard, swipe and on-screen controls.
