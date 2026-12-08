@@ -1,0 +1,174 @@
+import { type ArcadeState, Dir, type Direction, degree, delta, exits, NEUTRAL, step, xy } from "@valen/engine";
+import { THEME } from "../theme.js";
+import type { GameController } from "./controller.js";
+
+export interface RenderOptions {
+  reducedMotion: boolean;
+}
+
+/**
+ * Conventional 2D renderer. It only reads authoritative state; it never decides rules.
+ */
+export function renderBoard(
+  ctx: CanvasRenderingContext2D,
+  game: GameController,
+  sizePx: number,
+  opts: RenderOptions,
+): void {
+  const s = game.state;
+  const { width, height } = s.board;
+  const pad = sizePx * 0.035;
+  const cell = (sizePx - pad * 2) / Math.max(width, height);
+  const ox = pad + (sizePx - pad * 2 - cell * width) / 2;
+  const oy = pad + (sizePx - pad * 2 - cell * height) / 2;
+  const center = (c: number) => {
+    const p = xy(s.board, c);
+    return { x: ox + (p.x + 0.5) * cell, y: oy + (p.y + 0.5) * cell };
+  };
+
+  ctx.clearRect(0, 0, sizePx, sizePx);
+
+  // Panel surface.
+  roundRect(ctx, ox - pad * 0.6, oy - pad * 0.6, cell * width + pad * 1.2, cell * height + pad * 1.2, pad);
+  ctx.fillStyle = THEME.panel;
+  ctx.fill();
+  ctx.strokeStyle = THEME.panelEdge;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Territory tiles.
+  const inset = cell * 0.06;
+  for (let c = 0; c < s.owner.length; c++) {
+    const { x, y } = xy(s.board, c);
+    const o = s.owner[c] as number;
+    roundRect(ctx, ox + x * cell + inset, oy + y * cell + inset, cell - inset * 2, cell - inset * 2, cell * 0.12);
+    ctx.fillStyle = o === NEUTRAL ? THEME.cellNeutral : THEME.playerSoft[o as 0 | 1];
+    ctx.fill();
+  }
+
+  // Claim ripples.
+  if (!opts.reducedMotion) {
+    for (const f of game.claims) {
+      const t = (game.clock - f.at) / 450;
+      if (t < 0 || t > 1) continue;
+      const p = center(f.cell);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, cell * (0.2 + 0.45 * t), 0, Math.PI * 2);
+      ctx.strokeStyle = THEME.player[f.player as 0 | 1];
+      ctx.globalAlpha = (1 - t) * 0.7;
+      ctx.lineWidth = Math.max(1, cell * 0.05 * (1 - t));
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Path network: each connection drawn once, coloured when both ends share an owner.
+  ctx.lineCap = "round";
+  const pathW = Math.max(2, cell * 0.13);
+  for (let c = 0; c < s.owner.length; c++) {
+    const a = center(c);
+    for (const d of [Dir.E, Dir.S] as const) {
+      const n = step(s.board, c, d);
+      if (n < 0) continue;
+      const b = center(n);
+      const oa = s.owner[c] as number;
+      const ob = s.owner[n] as number;
+      ctx.strokeStyle = oa !== NEUTRAL && oa === ob ? THEME.playerPath[oa as 0 | 1] : THEME.path;
+      ctx.lineWidth = pathW;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  }
+  // Nodes: junctions are emphasized because they are where decisions happen.
+  for (let c = 0; c < s.owner.length; c++) {
+    const p = center(c);
+    const o = s.owner[c] as number;
+    const junction = degree(s.board, c) >= 3;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, junction ? pathW * 0.95 : pathW * 0.5, 0, Math.PI * 2);
+    ctx.fillStyle = o === NEUTRAL ? (junction ? THEME.pathJunction : THEME.path) : THEME.player[o as 0 | 1];
+    ctx.fill();
+  }
+
+  // Collision flashes.
+  for (const f of game.bumps) {
+    const t = (game.clock - f.at) / 300;
+    if (t < 0 || t > 1) continue;
+    const p = center(f.cell);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, cell * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${0.35 * (1 - t)})`;
+    ctx.fill();
+  }
+
+  // Pieces, interpolated between squares.
+  for (const pc of s.pieces) {
+    let p = center(pc.cell);
+    if (pc.heading !== null && step(s.board, pc.cell, pc.heading) >= 0 && !s.result) {
+      const frac = Math.min(1, (pc.progress + (game.paused ? 0 : game.alpha)) / s.rules.traversalTicks);
+      const { dx, dy } = delta(pc.heading);
+      p = { x: p.x + dx * cell * frac, y: p.y + dy * cell * frac };
+    }
+    const color = THEME.player[pc.owner];
+    const r = cell * 0.27;
+    if (!opts.reducedMotion) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = cell * 0.45;
+    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = "#f4fbff";
+    ctx.fill();
+    if (pc.heading !== null) drawChevron(ctx, p.x, p.y, pc.heading, r * 1.45, r * 0.42, color, 1);
+    if (pc.buffered !== null && pc.owner === 0) drawChevron(ctx, p.x, p.y, pc.buffered, r * 2.1, r * 0.36, color, 0.55);
+  }
+
+  // Exit hints for the stopped human piece.
+  const me = s.pieces[0];
+  if (me && me.heading === null && !s.result && game.countdownMs === 0) {
+    const p = center(me.cell);
+    for (const d of exits(s.board, me.cell)) {
+      drawChevron(ctx, p.x, p.y, d, cell * 0.62, cell * 0.1, THEME.player[0], 0.5);
+    }
+  }
+}
+
+function drawChevron(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  d: Direction,
+  dist: number,
+  size: number,
+  color: string,
+  alpha: number,
+): void {
+  const { dx, dy } = delta(d);
+  const cx = x + dx * dist;
+  const cy = y + dy * dist;
+  const px = -dy;
+  const py = dx;
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.moveTo(cx + dx * size, cy + dy * size);
+  ctx.lineTo(cx - dx * size * 0.4 + px * size, cy - dy * size * 0.4 + py * size);
+  ctx.lineTo(cx - dx * size * 0.4 - px * size, cy - dy * size * 0.4 - py * size);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+export type { ArcadeState };
