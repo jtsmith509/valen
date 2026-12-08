@@ -77,7 +77,13 @@ export function rotateCell180(b: Pick<Board, "width" | "height">, cell: number):
  * The slide continues through straight corridors and forced corners, and stops at junctions
  * (more than one onward choice) and dead ends.
  */
-export function slidePath(b: Board, from: number, d: Direction, maxLen = cellCount(b) * 4): number[] {
+export function slidePath(
+  b: Board,
+  from: number,
+  d: Direction,
+  maxLen = cellCount(b) * 4,
+  junctionDefault: "stop" | "straight" = "stop",
+): number[] {
   const path: number[] = [];
   let cell = from;
   let dir: Direction | null = d;
@@ -86,7 +92,9 @@ export function slidePath(b: Board, from: number, d: Direction, maxLen = cellCou
     if (next < 0) break;
     path.push(next);
     cell = next;
-    dir = autoContinue(b, cell, dir);
+    const auto: Direction | null = autoContinue(b, cell, dir);
+    if (auto === null && junctionDefault === "straight" && degree(b, cell) >= 3 && connected(b, cell, dir)) continue;
+    dir = auto;
   }
   return path;
 }

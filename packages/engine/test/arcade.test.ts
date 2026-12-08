@@ -9,6 +9,7 @@ import {
   type Direction,
   generateBoard,
   MICRO_RULES_V0_1,
+  MICRO_STRAIGHT_RULES_V0_1,
   NEUTRAL,
   rotate180,
   rotateCell180,
@@ -303,5 +304,66 @@ describe("buffered straight-on", () => {
     stepMatch(s, [[move(Dir.E)], []]);
     run(s, 2 * T, NONE);
     expect(s.pieces[0]!.cell).toBe(2);
+  });
+});
+
+describe("experimental keep-straight junction rule", () => {
+  const STRAIGHT = MICRO_STRAIGHT_RULES_V0_1;
+
+  it("carries straight through junctions when no turn is queued", () => {
+    const s = createMatch(STRAIGHT, fullGrid(4, 4, [0, 15]));
+    run(s, 3 * T, [[move(Dir.E)], []]);
+    expect(s.pieces[0]!.cell).toBe(3);
+  });
+
+  it("still takes a queued turn at the next junction", () => {
+    const s = createMatch(STRAIGHT, fullGrid(4, 4, [0, 15]));
+    stepMatch(s, [[move(Dir.E)], []]);
+    stepMatch(s, [[move(Dir.S)], []]);
+    run(s, 2 * T, NONE);
+    expect(s.pieces[0]!.cell).toBe(5);
+  });
+
+  it("stops where there is no straight exit (T-junction stem)", () => {
+    // Stem at (1,1) going north into (1,0), which connects only east and west.
+    const b = makeBoard(
+      3,
+      2,
+      [
+        [0, 0, Dir.E],
+        [1, 0, Dir.E],
+        [1, 1, Dir.N],
+      ],
+      [4, 0],
+    );
+    const s = createMatch(STRAIGHT, b);
+    run(s, 3 * T, [[move(Dir.N)], []]);
+    expect(s.pieces[0]!.cell).toBe(1);
+    expect(s.pieces[0]!.heading).toBeNull();
+  });
+
+  it("is registered as an experimental ruleset", () => {
+    expect(STRAIGHT.maturity).toBe("experimental");
+    expect(MICRO_RULES_V0_1.junctionDefault).toBe("stop");
+  });
+
+  it("mirrored inputs give mirrored outcomes (property)", () => {
+    const dirs = [Dir.N, Dir.E, Dir.S, Dir.W] as const;
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 100000 }),
+        fc.array(fc.record({ at: fc.integer({ min: 0, max: 400 }), d: fc.constantFrom(...dirs) }), { maxLength: 40 }),
+        (seed, plan) => {
+          const s = createMatch(STRAIGHT, generateBoard(seed));
+          for (let t = 0; t < 400 && !s.result; t++) {
+            const ds = plan.filter((p) => p.at === t).map((p) => p.d);
+            stepMatch(s, [ds.map(move), ds.map((d) => move(rotate180(d)))]);
+            if (s.counts[0] !== s.counts[1]) throw new Error(`asymmetric counts at tick ${t}`);
+            checkInvariants(s);
+          }
+        },
+      ),
+      { numRuns: 100 },
+    );
   });
 });
