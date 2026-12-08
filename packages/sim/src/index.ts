@@ -6,6 +6,7 @@ import {
   createMatch,
   createRng,
   deriveSeed,
+  exits,
   generateBoard,
   MICRO_RULES_V0_1,
   stepMatch,
@@ -33,6 +34,12 @@ export interface GameRecord {
   readonly squaresA: number;
   readonly squaresB: number;
   readonly ticks: number;
+  /** Times each competitor's piece stopped at a junction for want of a usable turn (a missed decision deadline). */
+  readonly junctionStopsA: number;
+  readonly junctionStopsB: number;
+  /** Times each competitor filled the second slot of a two-turn queue. */
+  readonly secondTurnsA: number;
+  readonly secondTurnsB: number;
 }
 
 export interface PlayOptions {
@@ -60,7 +67,17 @@ export function playGame(
   const seedB = deriveSeed(seed, 23);
   const ai0 = new ArcadeAi(0, (aIsCyan ? a : b).profile, aIsCyan ? seedA : seedB);
   const ai1 = new ArcadeAi(1, (aIsCyan ? b : a).profile, aIsCyan ? seedB : seedA);
-  while (!s.result && s.tick < maxTicks) stepMatch(s, [ai0.think(s), ai1.think(s)] as [Command[], Command[]]);
+  const stops = [0, 0];
+  const second = [0, 0];
+  while (!s.result && s.tick < maxTicks) {
+    const queuedBefore = s.pieces.map((p) => p.queued);
+    stepMatch(s, [ai0.think(s), ai1.think(s)] as [Command[], Command[]]);
+    for (const e of s.events)
+      if (e.type === "stopped" && exits(s.board, e.cell).length >= 3) stops[e.piece] = (stops[e.piece] as number) + 1;
+    s.pieces.forEach((p, i) => {
+      if (p.queued !== null && p.queued !== queuedBefore[i]) second[i] = (second[i] as number) + 1;
+    });
+  }
   const aSide = aIsCyan ? 0 : 1;
   const r = s.result;
   return {
@@ -72,6 +89,10 @@ export function playGame(
     squaresA: s.counts[aSide],
     squaresB: s.counts[1 - aSide] as number,
     ticks: s.tick,
+    junctionStopsA: stops[aSide] as number,
+    junctionStopsB: stops[1 - aSide] as number,
+    secondTurnsA: second[aSide] as number,
+    secondTurnsB: second[1 - aSide] as number,
   };
 }
 
@@ -85,13 +106,21 @@ export function playPairing(a: Competitor, b: Competitor, seeds: readonly number
   return games;
 }
 
+/**
+ * Summary of games from competitor A's point of view. Games stopped by the harness budget (censored) are
+ * counted in `games` and `censored` but excluded from the score, the win/draw/loss counts and the intervals.
+ */
 export interface Summary {
   games: number;
+  /** Games with a result (games - censored): the base of every rate below. */
+  decided: number;
   /** Distinct board seeds: the independent units (each seed's games are correlated). */
   seeds: number;
   scoreRate: number;
   /** 95% interval for the score rate from a bootstrap that resamples whole seeds (see `clusterBootstrap`). */
   ci95: readonly [number, number];
+  /** True when every seed went the same way, so `ci95` is the exact one-sided seed-level bound, not a bootstrap. */
+  sweep: boolean;
   wins: number;
   draws: number;
   losses: number;
@@ -135,9 +164,18 @@ export function clusterBootstrap(clusters: readonly (readonly [number, number])[
   return [stats[Math.floor(0.025 * replicates)] as number, stats[Math.ceil(0.975 * replicates) - 1] as number] as const;
 }
 
+/** Is this set of clusters a sweep (every seed scored exactly 0 or exactly 1)? */
+export function isSweep(clusters: readonly (readonly [number, number])[]): boolean {
+  if (clusters.length === 0) return false;
+  const first = (clusters[0] as readonly [number, number])[0] / (clusters[0] as readonly [number, number])[1];
+  return (first === 0 || first === 1) && clusters.every(([s, g]) => s / g === first);
+}
+
+/** [points, games] per seed, over decided games only. */
 export function clustersBySeed(games: readonly GameRecord[]): [number, number][] {
   const by = new Map<number, [number, number]>();
   for (const g of games) {
+    if (g.censored) continue;
     const c = by.get(g.seed) ?? [0, 0];
     c[0] += g.scoreA;
     c[1] += 1;
@@ -147,22 +185,76 @@ export function clustersBySeed(games: readonly GameRecord[]): [number, number][]
 }
 
 export function summarize(games: readonly GameRecord[]): Summary {
-  const n = games.length;
-  const total = games.reduce((t, g) => t + g.scoreA, 0);
+  const done = games.filter((g) => !g.censored);
+  const n = done.length;
+  const total = done.reduce((t, g) => t + g.scoreA, 0);
   const clusters = clustersBySeed(games);
   return {
-    games: n,
+    games: games.length,
+    decided: n,
     seeds: clusters.length,
-    scoreRate: total / n,
+    scoreRate: n ? total / n : 0.5,
     ci95: clusterBootstrap(clusters),
-    wins: games.filter((g) => g.scoreA === 1).length,
-    draws: games.filter((g) => g.scoreA === 0.5).length,
-    losses: games.filter((g) => g.scoreA === 0).length,
-    censored: games.filter((g) => g.censored).length,
-    cyanScore: games.reduce((t, g) => t + (g.cyan === "a" ? g.scoreA : 1 - g.scoreA), 0) / n,
-    meanSquareMargin: games.reduce((t, g) => t + g.squaresA - g.squaresB, 0) / n,
-    dominanceWins: games.filter((g) => g.reason === "dominance").length,
+    sweep: isSweep(clusters),
+    wins: done.filter((g) => g.scoreA === 1).length,
+    draws: done.filter((g) => g.scoreA === 0.5).length,
+    losses: done.filter((g) => g.scoreA === 0).length,
+    censored: games.length - n,
+    cyanScore: n ? done.reduce((t, g) => t + (g.cyan === "a" ? g.scoreA : 1 - g.scoreA), 0) / n : 0.5,
+    meanSquareMargin: n ? done.reduce((t, g) => t + g.squaresA - g.squaresB, 0) / n : 0,
+    dominanceWins: done.filter((g) => g.reason === "dominance").length,
   };
+}
+
+/**
+ * Paired change in A's score between two conditions played on the same seeds (e.g. one pairing under two
+ * rulesets): the mean per-seed difference (second minus first) with a 95% bootstrap interval over seeds.
+ */
+export function pairedEffect(
+  first: readonly GameRecord[],
+  second: readonly GameRecord[],
+  replicates = BOOTSTRAP_REPLICATES,
+): { diff: number; ci95: readonly [number, number]; seeds: number } {
+  const perSeed = (games: readonly GameRecord[]) => {
+    const m = new Map<number, [number, number]>();
+    for (const g of games) {
+      if (g.censored) continue;
+      const c = m.get(g.seed) ?? [0, 0];
+      c[0] += g.scoreA;
+      c[1] += 1;
+      m.set(g.seed, c);
+    }
+    return m;
+  };
+  const a = perSeed(first);
+  const b = perSeed(second);
+  const diffs: number[] = [];
+  for (const [seed, [s, g]] of a) {
+    const o = b.get(seed);
+    if (o) diffs.push(o[0] / o[1] - s / g);
+  }
+  const n = diffs.length;
+  if (n === 0) return { diff: 0, ci95: [0, 0], seeds: 0 };
+  const mean = diffs.reduce((t, x) => t + x, 0) / n;
+  const rng = createRng(0xd1ff);
+  const stats: number[] = [];
+  for (let r = 0; r < replicates; r++) {
+    let t = 0;
+    for (let i = 0; i < n; i++) t += diffs[rng.int(n)] as number;
+    stats.push(t / n);
+  }
+  stats.sort((x, y) => x - y);
+  return {
+    diff: mean,
+    ci95: [stats[Math.floor(0.025 * replicates)] as number, stats[Math.ceil(0.975 * replicates) - 1] as number],
+    seeds: n,
+  };
+}
+
+/** "−37.4 pts [−45.0, −30.1]": a paired score change in percentage points. */
+export function fmtEffect(e: { diff: number; ci95: readonly [number, number] }): string {
+  const p = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(100 * x).toFixed(1)}`;
+  return `${p(e.diff)} pts [${p(e.ci95[0])}, ${p(e.ci95[1])}]`;
 }
 
 /**
@@ -178,13 +270,25 @@ export function scoreEquivalentElo(p: number): number {
 
 export const pct = (x: number) => `${(100 * x).toFixed(1)}%`;
 
-/** "62.5% [58.1–66.9%]" with the seed-cluster bootstrap interval. */
+/**
+ * "62.5% [58.1–66.9%]" with the seed-cluster bootstrap interval. For a sweep the interval is the exact one-sided
+ * 95% bound on the seed level, marked "≥" or "≤".
+ */
 export function fmtScore(s: Summary): string {
+  if (s.sweep)
+    return s.scoreRate >= 0.5 ? `${pct(s.scoreRate)} [≥${pct(s.ci95[0])}]` : `${pct(s.scoreRate)} [≤${pct(s.ci95[1])}]`;
   return `${pct(s.scoreRate)} [${(100 * s.ci95[0]).toFixed(1)}–${pct(s.ci95[1])}]`;
 }
 
-/** Score-equivalent Elo with the interval carried through the same transform. */
+/** "134-100-66" wins, draws and losses of decided games, plus censored games when there are any. */
+export function fmtWdl(s: Summary): string {
+  return `${s.wins}-${s.draws}-${s.losses}${s.censored ? ` (+${s.censored} unfinished)` : ""}`;
+}
+
+/** Score-equivalent Elo with the interval carried through the same transform (one-sided for a sweep). */
 export function fmtElo(s: Summary): string {
   const e = (x: number) => scoreEquivalentElo(x).toFixed(0);
+  if (s.sweep)
+    return s.scoreRate >= 0.5 ? `${e(s.scoreRate)} [≥${e(s.ci95[0])}]` : `${e(s.scoreRate)} [≤${e(s.ci95[1])}]`;
   return `${e(s.scoreRate)} [${e(s.ci95[0])}, ${e(s.ci95[1])}]`;
 }

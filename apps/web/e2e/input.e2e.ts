@@ -42,7 +42,10 @@ const commands = async (page: Page) =>
   Number((await page.locator(".stat", { hasText: "Your commands" }).locator(".v").textContent())?.replace(/\D/g, ""));
 /** Wait for the pre-match countdown (it starts on every new match) to show and then finish. */
 async function afterCountdown(page: Page) {
-  await page.locator(".overlay .count").waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  await page
+    .locator(".overlay .count")
+    .waitFor({ state: "visible", timeout: 5000 })
+    .catch(() => {});
   await page.locator(".overlay .count").waitFor({ state: "detached", timeout: 10000 });
 }
 

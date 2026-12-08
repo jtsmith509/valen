@@ -1,8 +1,16 @@
 import { AI_PROFILES } from "@valen/ai";
 import { MICRO_RULES_V0_1 } from "@valen/engine";
 import { describe, expect, it } from "vitest";
-import { clusterBootstrap, playGame, playPairing, scoreEquivalentElo, summarize } from "../src/index.js";
-import { fieldStandings } from "../src/round-robin.js";
+import {
+  clusterBootstrap,
+  type GameRecord,
+  pairedEffect,
+  playGame,
+  playPairing,
+  scoreEquivalentElo,
+  summarize,
+} from "../src/index.js";
+import { fieldStandings, jointFieldReplicates } from "../src/round-robin.js";
 
 const novice = { id: "novice", profile: AI_PROFILES[1]! };
 const expert = { id: "expert", profile: AI_PROFILES[4]! };
@@ -33,8 +41,12 @@ describe("simulation harness", () => {
   it("stops unfinished games at the harness budget and reports them as censored", () => {
     const rules = { ...MICRO_RULES_V0_1, version: "untimed-test", durationTicks: null, dominanceCells: 64 };
     const g = playGame(novice, expert, 1, true, { rules, maxTicks: 3000 });
-    expect(g).toMatchObject({ reason: "budget", censored: true, ticks: 3000, scoreA: 0.5 });
-    expect(summarize([g]).censored).toBe(1);
+    expect(g).toMatchObject({ reason: "budget", censored: true, ticks: 3000 });
+    const decided = playGame(novice, expert, 2, true);
+    const sum = summarize([g, decided]);
+    // Unfinished games are reported apart: not a draw, not half a point.
+    expect(sum).toMatchObject({ games: 2, decided: 1, censored: 1, draws: decided.scoreA === 0.5 ? 1 : 0 });
+    expect(sum.scoreRate).toBe(decided.scoreA);
   });
 
   it("summarizes by seed clusters and reports seeds alongside games", () => {
@@ -54,6 +66,37 @@ describe("simulation harness", () => {
     const sweep = clusterBootstrap(Array.from({ length: 200 }, () => [0, 2] as [number, number]));
     expect(sweep[0]).toBe(0);
     expect(sweep[1]).toBeCloseTo(1 - 0.05 ** (1 / 200), 10); // ~1.5%, the seed-level rule of three
+  });
+
+  it("the joint field bootstrap keeps cross-pairing correlation (three entrants)", () => {
+    const intermediate = { id: "intermediate", profile: AI_PROFILES[2]! };
+    const comps = [expert, intermediate, novice];
+    const seeds = [1, 2, 3, 4, 5];
+    const table = new Map<string, GameRecord[]>();
+    for (let i = 0; i < 3; i++)
+      for (let j = i + 1; j < 3; j++) table.set(`${i}:${j}`, playPairing(comps[i]!, comps[j]!, seeds));
+    const lookup = (i: number, j: number) =>
+      i < j ? table.get(`${i}:${j}`)! : table.get(`${j}:${i}`)!.map((g) => ({ ...g, scoreA: 1 - g.scoreA }));
+    // Every competitor plays 4 games per seed and each game shares one point, so in any replicate that applies
+    // the same seed draw to everyone the three field scores sum to exactly 6 / 4 = 1.5.
+    for (const rep of jointFieldReplicates(comps, seeds, lookup, 200))
+      expect(rep.reduce((t, x) => t + x, 0)).toBeCloseTo(1.5, 10);
+  });
+
+  it("paired effects compare the same seeds under two conditions", () => {
+    const g = (seed: number, scoreA: number) => ({
+      ...playGame(novice, expert, 1, true),
+      seed,
+      scoreA,
+      censored: false,
+    });
+    const before = [g(1, 0), g(1, 0), g(2, 0), g(2, 1), g(3, 1), g(3, 1)];
+    const after = [g(1, 1), g(1, 1), g(2, 1), g(2, 1), g(3, 1), g(3, 1)];
+    const e = pairedEffect(before, after, 500);
+    expect(e.seeds).toBe(3);
+    expect(e.diff).toBeCloseTo((1 + 0.5 + 0) / 3, 10);
+    expect(e.ci95[0]).toBeLessThanOrEqual(e.diff);
+    expect(e.ci95[1]).toBeGreaterThanOrEqual(e.diff);
   });
 
   it("field standings use a joint seed bootstrap", () => {
