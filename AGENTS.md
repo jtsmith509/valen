@@ -17,6 +17,7 @@ pnpm install
 pnpm check   # typecheck + lint + tests + build (same as CI)
 pnpm dev     # play locally
 pnpm sim:skill 100 advanced   # skill-vs-speed simulation
+pnpm sim:junction 100 advanced --slow   # junction-rule comparison
 ```
 
 ## Architecture in one paragraph
@@ -34,5 +35,7 @@ server yet; multiplayer is Milestone 6.
 - Both players' commands for a tick are applied before movement is resolved from a shared snapshot.
   Never introduce processing-order advantages; the mirrored-fairness property test guards this.
 - Add a test for every rule change. Keep property tests fast (avoid `expect` inside hot loops).
+- Every PR is reviewed by Codex (`@codex review`) before the owner approves a merge. Reviewers: focus on
+  rule correctness, determinism, fairness between players, and test coverage.
 - Small, descriptive commits on feature branches. Update docs and `CHANGELOG.md` with behaviour changes.
 - Do not add a license, deploy publicly, commit secrets, or add third-party assets.

@@ -76,6 +76,12 @@ A finished match accepts no further ticks.
 A replay stores the ruleset key, the full board topology (with seed and generator version), and every
 command with its tick. Re-simulating it reproduces the final state hash exactly.
 
+## Experimental ruleset `micro-straight@0.1.0`
+
+Identical to `micro@0.1.0` except at junctions: a piece with no usable queued turn **carries straight on** if
+a straight exit exists, and stops only where there is none (for example the stem of a T). Maturity:
+experimental, not recommended (see decision 0006). Selectable in the prototype under "Junctions".
+
 ## Not yet implemented
 
 Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces, deployment,

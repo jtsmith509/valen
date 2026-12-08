@@ -1,6 +1,6 @@
 import { autoContinue, type Board, cellCount, exits, step as pathStep } from "./board.js";
 import { type Direction, opposite } from "./directions.js";
-import { type ArcadeRules, plateauIndex } from "./rules.js";
+import { type ArcadeRules, type JunctionDefault, plateauIndex } from "./rules.js";
 
 /** 0 = Cyan, 1 = Amber. */
 export type PlayerId = 0 | 1;
@@ -247,7 +247,7 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
       s.events.push({ type: "claim", cell: target, player: pc.owner, previous });
     }
     // Assisted sliding (spec 7.4).
-    const next = nextHeading(s.board, pc, heading);
+    const next = nextHeading(s.board, pc, heading, s.rules.junctionDefault);
     if (next === null) stopPiece(s, pc);
     else pc.heading = next;
   }
@@ -259,17 +259,19 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
 
 /**
  * Decide how a piece continues after entering a square:
- * - at a junction, take the buffered turn if it is a legal exit, otherwise stop for a decision;
+ * - at a junction, take the buffered turn if it is a legal exit; otherwise stop for a decision
+ *   ("stop" rules) or carry straight on when possible ("straight" rules);
  * - in corridors and forced corners, keep following the path (the buffer is kept for later);
  * - at dead ends, stop.
  */
-function nextHeading(b: Board, pc: Piece, heading: Direction): Direction | null {
+function nextHeading(b: Board, pc: Piece, heading: Direction, junctionDefault: JunctionDefault): Direction | null {
   const back = opposite(heading);
   const onward = exits(b, pc.cell).filter((d) => d !== back);
   if (onward.length >= 2) {
     const buffered = pc.buffered;
     pc.buffered = null;
-    return buffered !== null && onward.includes(buffered) ? buffered : null;
+    if (buffered !== null && onward.includes(buffered)) return buffered;
+    return junctionDefault === "straight" && onward.includes(heading) ? heading : null;
   }
   return autoContinue(b, pc.cell, heading);
 }

@@ -16,9 +16,11 @@ Last updated: 2026-12-08 (Milestone 1).
 | Simulation harness: paired seeds, swapped sides, parallel workers, score/CI/Elo summaries; skill-vs-speed experiment | `packages/sim` | `harness.test.ts` |
 | CI: install, typecheck, lint, tests, build | `.github/workflows/ci.yml` | |
 
-Test count: 44 passing (`pnpm test`).
+Test count: 49 passing (`pnpm test`).
 
-Experiments: see `docs/experiments/`.
+Experiments: see `docs/experiments/` (skill vs speed; junction rule).
+
+Experimental rulesets: `micro-straight@0.1.0` (opt-in in the web prototype).
 
 ## Measured AI ladder (16 games per pairing, paired seeds, swapped sides)
 
