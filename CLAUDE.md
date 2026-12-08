@@ -28,5 +28,7 @@ Workflow rules: `docs/development-workflow.md`. Current progress: `docs/implemen
 - Record notable design/architecture choices in `docs/decisions/` and update `docs/implementation-status.md`,
   `docs/known-issues.md` and `CHANGELOG.md` with each milestone.
 - Branding lives in `apps/web/src/brand.ts`; visual tokens in `apps/web/src/theme.ts`.
+- Every PR: green CI, then comment `@codex review`, address findings, then ask Josh to approve the merge;
+  merge it yourself only after his yes.
 - Feature branches and PRs for milestones; never force-push `main`; no license file; no public deploys;
   no references to the project's original creative inspiration.

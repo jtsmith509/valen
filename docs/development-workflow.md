@@ -38,6 +38,16 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
 checking, linting, unit and engine-invariant tests, and the production build. A milestone is not complete
 while its required tests fail.
 
+## Code review cadence
+
+Every pull request gets an independent Codex review before the owner is asked to merge:
+
+1. When the PR is ready and CI is green, comment `@codex review` on it.
+2. Address real findings with follow-up commits; answer the rest on their threads.
+3. Then ask the owner for merge approval. After the owner approves, the agent that opened the PR merges it.
+
+Never merge without the owner's explicit approval.
+
 ## Milestone reporting
 
 At the end of each milestone: run all relevant tests, fix regressions, update `docs/implementation-status.md`,

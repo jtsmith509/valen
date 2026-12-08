@@ -11,7 +11,8 @@
 - **Reaction speed snowballs (measured).** In `docs/experiments/2026-12-skill-vs-speed.md`, any consistent
   reaction-time edge at junction stops (even 100 ms) wins almost every game between players of equal judgement.
   Anticipation (queuing turns) and route choice outweigh reflexes, but deeper planning is only a modest edge.
-  Design options are listed in the experiment write-up.
+  Design options are listed in the experiment write-up. The keep-straight junction rule did not fix it
+  (`docs/experiments/2026-12-junction-rule.md`); the next candidates target the snowball itself.
 
 ## Technical
 
