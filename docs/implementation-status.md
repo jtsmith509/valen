@@ -16,12 +16,13 @@ Last updated: 2026-12-08 (Milestone 1).
 | Simulation harness: paired seeds, swapped sides, parallel workers with failure handling, tick budget, seed-clustered bootstrap intervals; skill-vs-speed and junction-rule experiments | `packages/sim` | `harness.test.ts` |
 | CI: install, typecheck, lint, tests, build | `.github/workflows/ci.yml` | |
 
-Test count: 69 passing (`pnpm test`).
+Test count: 85 passing (`pnpm test`).
 
-Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules).
+Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density).
 
 Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-straight`, `micro-fortify`,
-`micro-shield`, `micro-slowraid`, `micro-antisnowball` (all @0.1.0).
+`micro-shield`, `micro-slowraid`, `micro-antisnowball`, `micro-slow`, `micro-grace`, `micro-queue2`, `micro-flow`
+(all @0.1.0).
 
 ## Measured AI ladder (16 games per pairing, paired seeds, swapped sides)
 

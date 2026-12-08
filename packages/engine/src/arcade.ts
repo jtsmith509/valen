@@ -22,6 +22,10 @@ export interface Piece {
   progress: number;
   /** Buffered turn to take at the next decision point (spec 7.4). */
   buffered: Direction | null;
+  /** Turn for the junction after that (only when the ruleset's turnQueue is 2). */
+  queued: Direction | null;
+  /** Ticks left of a junction grace hold (stopped piece; 0 = none). */
+  grace: number;
 }
 
 export interface PlayerStats {
@@ -104,8 +108,8 @@ export function createMatch(rules: ArcadeRules, board: Board): ArcadeState {
     claimedAt: new Array<number>(owner.length).fill(0),
     breach: new Array<number>(owner.length).fill(NEUTRAL),
     pieces: [
-      { id: 0, owner: 0, cell: s0, heading: null, progress: 0, buffered: null },
-      { id: 1, owner: 1, cell: s1, heading: null, progress: 0, buffered: null },
+      { id: 0, owner: 0, cell: s0, heading: null, progress: 0, buffered: null, queued: null, grace: 0 },
+      { id: 1, owner: 1, cell: s1, heading: null, progress: 0, buffered: null, queued: null, grace: 0 },
     ],
     stats: [emptyStats(), emptyStats()],
     dominance: { player: null, ticks: 0 },
@@ -160,11 +164,18 @@ function applyCommand(s: ArcadeState, player: PlayerId, cmd: Command): void {
   if (cmd.type === "resign") return; // handled in the terminal phase of stepMatch
   const piece = pieceOf(s, player);
   if (cmd.type === "stop") {
-    if (piece.heading !== null || piece.buffered !== null) s.stats[player].commands++;
+    if (piece.heading !== null || piece.buffered !== null || piece.grace > 0) s.stats[player].commands++;
     stopPiece(s, piece);
     return;
   }
   const dir = cmd.dir;
+  if (piece.heading === null && piece.grace > 0) {
+    // Junction grace hold: the turn is taken when the hold ends (any exit, including back).
+    if (pathStep(s.board, piece.cell, dir) < 0 || piece.buffered === dir) return;
+    piece.buffered = dir;
+    s.stats[player].commands++;
+    return;
+  }
   if (piece.heading === null) {
     if (pathStep(s.board, piece.cell, dir) < 0) return; // no path that way
     piece.heading = dir;
@@ -173,20 +184,22 @@ function applyCommand(s: ArcadeState, player: PlayerId, cmd: Command): void {
     s.stats[player].commands++;
     return;
   }
-  if (dir === piece.heading) {
-    // "Keep going straight at the next junction."
-    if (piece.buffered !== dir) {
-      piece.buffered = dir;
-      s.stats[player].commands++;
-    }
-    return;
-  }
   if (dir === opposite(piece.heading)) {
     // Immediate reversal: the piece is still on its current square, so it simply turns around.
     piece.heading = dir;
     piece.progress = 0;
     piece.buffered = null;
+    piece.queued = null;
     s.stats[player].commands++;
+    return;
+  }
+  // Queue a turn (the current heading means "straight on" at that junction).
+  if ((s.rules.turnQueue ?? 1) >= 2 && piece.buffered !== null) {
+    // Two-junction queue: the first slot is kept; a later command sets the turn for the junction after.
+    if (piece.queued !== dir) {
+      piece.queued = dir;
+      s.stats[player].commands++;
+    }
     return;
   }
   if (piece.buffered !== dir) {
@@ -202,6 +215,8 @@ function stopPiece(s: ArcadeState, piece: Piece): void {
   piece.heading = null;
   piece.progress = 0;
   piece.buffered = null;
+  piece.queued = null;
+  piece.grace = 0;
   s.stats[piece.owner].currentChain = 0;
 }
 
@@ -229,6 +244,15 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
   // 1. Advance timers and collect movement intents from a shared snapshot (spec 7.9).
   const intents = new Map<number, number>(); // piece index -> target cell
   s.pieces.forEach((pc, i) => {
+    if (pc.heading === null && pc.grace > 0) {
+      // Junction grace hold: release with the turn given during the hold, or become an ordinary stop.
+      pc.grace--;
+      if (pc.grace === 0 && pc.buffered !== null) {
+        pc.heading = pc.buffered;
+        pc.buffered = null;
+        pc.progress = 0;
+      }
+    }
     if (pc.heading === null) return;
     pc.progress++;
     const target = pathStep(s.board, pc.cell, pc.heading);
@@ -286,8 +310,11 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
     claimSquare(s, pc.owner, target);
     // Assisted sliding (spec 7.4).
     const next = nextHeading(s.board, pc, heading, s.rules.junctionDefault);
-    if (next === null) stopPiece(s, pc);
-    else pc.heading = next;
+    if (next === null) {
+      const atJunction = exits(s.board, pc.cell).filter((d) => d !== opposite(heading)).length >= 2;
+      stopPiece(s, pc);
+      if (atJunction && (s.rules.junctionGraceTicks ?? 0) > 0) pc.grace = s.rules.junctionGraceTicks as number;
+    } else pc.heading = next;
   }
 
   s.tick++;
@@ -366,7 +393,12 @@ function nextHeading(b: Board, pc: Piece, heading: Direction, junctionDefault: J
   if (onward.length >= 2) {
     const buffered = pc.buffered;
     pc.buffered = null;
-    if (buffered !== null && onward.includes(buffered)) return buffered;
+    if (buffered !== null && onward.includes(buffered)) {
+      pc.buffered = pc.queued; // the next queued turn moves up
+      pc.queued = null;
+      return buffered;
+    }
+    pc.queued = null;
     return junctionDefault === "straight" && onward.includes(heading) ? heading : null;
   }
   return autoContinue(b, pc.cell, heading);
@@ -414,9 +446,14 @@ export function canonicalState(s: ArcadeState): string {
     r.fortify ? `f${r.fortify.afterTicks}` : "-",
     r.shieldTicks ?? 0,
     r.enemyExtraTicks ?? 0,
+    r.junctionGraceTicks ?? 0,
+    r.turnQueue ?? 1,
   ].join("/");
   const board = `${s.board.width}x${s.board.height}:${s.board.masks.map((m) => m.toString(16)).join("")}:${s.board.starts.join(",")}`;
-  const pcs = s.pieces.map((p) => `${p.id}.${p.owner}.${p.cell}.${p.heading ?? 0}.${p.progress}.${p.buffered ?? 0}`);
+  const pcs = s.pieces.map(
+    (p) =>
+      `${p.id}.${p.owner}.${p.cell}.${p.heading ?? 0}.${p.progress}.${p.buffered ?? 0}.${p.queued ?? 0}.${p.grace}`,
+  );
   const st = s.stats.map((x) => `${x.traversals}.${x.commands}.${x.currentChain}.${x.longestChain}.${x.collisions}`);
   const res = s.result
     ? `${s.result.winner ?? "draw"}/${s.result.reason}/${s.result.tick}/${s.result.counts.join(",")}`

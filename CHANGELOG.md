@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Decision-density experiment
+
+- Experimental rulesets `micro-slow`, `micro-grace`, `micro-queue2` and `micro-flow` (@0.1.0): slower pieces,
+  a grace pause at junctions, a two-junction turn queue, and grace plus queue. New `ArcadeRules` fields
+  `junctionGraceTicks` and `turnQueue`; pieces gain `queued` and `grace` (in canonical and mirrored state).
+- AI: decides the junction after next while sliding when the queue allows, and holds its decision during a
+  grace pause.
+- `pnpm sim:density`. Results: `docs/experiments/2026-12-decision-density.md`, decision 0008 (slower pieces
+  cut the 140 ms reflex edge from 798 to 80 Elo on advanced boards; leading candidate, not yet adopted).
+- Web: the new rulesets in the Rules selector, a faint second chevron for a queued second turn and a ring that
+  empties during a grace pause.
+
 ### Anti-snowball experiment
 
 - Experimental rulesets `micro-fortify`, `micro-shield`, `micro-slowraid` and `micro-antisnowball` (@0.1.0):

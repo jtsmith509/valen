@@ -8,6 +8,7 @@ import {
   exits,
   NEUTRAL,
   opposite,
+  type Piece,
   type PlayerId,
   pieceOf,
   type Rng,
@@ -108,6 +109,8 @@ interface Decision {
 export class ArcadeAi {
   private readonly rng: Rng;
   private decision: Decision | null = null;
+  /** Under a two-turn queue: the decision for the junction after the current one. */
+  private next: Decision | null = null;
   /** After a collision, avoid repeating the same blocked move for a while (prevents head-on livelocks). */
   private avoid: { cell: number; dir: Direction; untilTick: number } | null = null;
   /** Ticks from now until a plan being evaluated can start moving from its site. */
@@ -130,6 +133,7 @@ export class ArcadeAi {
         const dir = directionBetween(s.board, e.cell, e.target);
         if (dir !== null) this.avoid = { cell: e.cell, dir, untilTick: s.tick + 40 + this.rng.int(40) };
         this.decision = null; // the situation changed: perceive it afresh
+        this.next = null;
       }
     }
 
@@ -139,10 +143,15 @@ export class ArcadeAi {
     let travelTicks = 0; // roughly how long until the piece is at the decision site
     if (piece.heading === null) {
       site = piece.cell;
-      if (this.decision?.site === site && this.decision.fired) this.decision = null; // a fired move did not take
+      this.next = null;
+      // A fired move that did not take (blocked or ignored) needs a fresh decision; one waiting out a
+      // junction grace hold has taken and will land when the hold ends.
+      const holding = piece.grace > 0 && piece.buffered !== null;
+      if (this.decision?.site === site && this.decision.fired && !holding) this.decision = null;
     } else {
       if (!this.profile.buffersTurns) {
         this.decision = null;
+        this.next = null;
         return [];
       }
       // The next junction (or dead end) ahead, following corridors and forced corners.
@@ -155,29 +164,60 @@ export class ArcadeAi {
       arriving = directionBetween(s.board, prev, end);
     }
 
+    // The decision for the junction after next (two-turn queue) becomes the current one on arrival.
+    if (this.next && this.next.site === site && this.decision?.site !== site) {
+      this.decision = this.next;
+      this.next = null;
+    }
     // A new decision starts when its site first becomes the one in front of us. It is planned from what
     // is visible now and lands after the decision latency, even if the piece rounds corners meanwhile.
     if (this.decision === null || this.decision.site !== site) {
-      const jitter = this.profile.reactionJitterTicks ?? 0;
-      const latency = this.profile.reactionTicks + (jitter > 0 ? this.rng.int(jitter + 1) : 0);
-      // Time-dependent square values (shield expiry) are judged at when the piece can actually get there:
-      // after the decision lands, and not before it reaches the site.
-      this.leadTicks = Math.max(latency, travelTicks);
-      const plan = this.choose(s, site, arriving);
-      this.decision = { site, dir: plan?.dir ?? null, fireTick: s.tick + latency, fired: false };
+      this.decision = this.decide(s, site, arriving, travelTicks);
+      this.next = null;
     }
     const d = this.decision;
-    if (d.fired || d.dir === null || s.tick < d.fireTick) return [];
+    if (d.dir === null) return [];
 
     if (piece.heading === null) {
+      if (d.fired || s.tick < d.fireTick) return [];
       d.fired = true;
       return exits(s.board, piece.cell).includes(d.dir) ? [{ type: "move", dir: d.dir }] : [];
     }
-    // While sliding, a turn opposite the current heading would reverse on the spot, so it waits until
-    // the piece stops at the site.
-    if (d.dir === opposite(piece.heading)) return [];
-    d.fired = true;
-    return piece.buffered === d.dir ? [] : [{ type: "move", dir: d.dir }];
+    if (!d.fired) {
+      // While sliding, a turn opposite the current heading would reverse on the spot, so it waits until
+      // the piece stops at the site.
+      if (s.tick < d.fireTick || d.dir === opposite(piece.heading)) return [];
+      d.fired = true;
+      return piece.buffered === d.dir ? [] : [{ type: "move", dir: d.dir }];
+    }
+    return this.queueSecondTurn(s, piece, d, travelTicks);
+  }
+
+  /** Under a two-turn queue, plan and queue the turn for the junction after the current site. */
+  private queueSecondTurn(s: ArcadeState, piece: Piece, d: Decision, travelTicks: number): Command[] {
+    if ((s.rules.turnQueue ?? 1) < 2 || d.dir === null || piece.heading === null || piece.buffered !== d.dir) return [];
+    const path = slidePath(s.board, d.site, d.dir);
+    const site2 = path[path.length - 1];
+    if (site2 === undefined) return [];
+    if (this.next === null || this.next.site !== site2) {
+      const prev = path.length >= 2 ? (path[path.length - 2] as number) : d.site;
+      const travel = travelTicks + path.length * s.rules.traversalTicks;
+      this.next = this.decide(s, site2, directionBetween(s.board, prev, site2), travel);
+    }
+    const n = this.next;
+    if (n.fired || n.dir === null || s.tick < n.fireTick || n.dir === opposite(piece.heading)) return [];
+    n.fired = true;
+    return piece.queued === n.dir ? [] : [{ type: "move", dir: n.dir }];
+  }
+
+  private decide(s: ArcadeState, site: number, arriving: Direction | null, travelTicks: number): Decision {
+    const jitter = this.profile.reactionJitterTicks ?? 0;
+    const latency = this.profile.reactionTicks + (jitter > 0 ? this.rng.int(jitter + 1) : 0);
+    // Time-dependent square values (shield expiry) are judged at when the piece can actually get there:
+    // after the decision lands, and not before it reaches the site.
+    this.leadTicks = Math.max(latency, travelTicks);
+    const plan = this.choose(s, site, arriving);
+    return { site, dir: plan?.dir ?? null, fireTick: s.tick + latency, fired: false };
   }
 
   private choose(s: ArcadeState, from: number, arriving: Direction | null): Plan | null {

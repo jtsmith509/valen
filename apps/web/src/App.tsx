@@ -51,6 +51,10 @@ const RULE_LABELS: Record<string, string> = {
   "micro-shield@0.1.0": "Shield fresh claims",
   "micro-slowraid@0.1.0": "Slower on enemy ground",
   "micro-antisnowball@0.1.0": "All three anti-snowball rules",
+  "micro-slow@0.1.0": "Slower pieces (240 ms per square)",
+  "micro-grace@0.1.0": "Grace pause at junctions",
+  "micro-queue2@0.1.0": "Queue turns two junctions ahead",
+  "micro-flow@0.1.0": "Grace pause + two-turn queue",
 };
 
 const DIR_NAMES: Record<Direction, string> = { [Dir.N]: "north", [Dir.E]: "east", [Dir.S]: "south", [Dir.W]: "west" };
@@ -505,6 +509,17 @@ export function App() {
         )}
         {(s.rules.enemyExtraTicks ?? 0) > 0 && (
           <> Pieces move more slowly into the opponent's squares than into neutral or their own.</>
+        )}
+        {(s.rules.junctionGraceTicks ?? 0) > 0 && (
+          <>
+            {" "}
+            Arriving at a junction with no turn queued, a piece holds for{" "}
+            {((s.rules.junctionGraceTicks ?? 0) * s.rules.tickMs) / 1000}s (ring around it); a direction pressed during
+            the hold is taken when it ends.
+          </>
+        )}
+        {(s.rules.turnQueue ?? 1) >= 2 && (
+          <> While sliding you can queue turns for the next two junctions: the second press sets the second turn.</>
         )}
       </footer>
     </div>

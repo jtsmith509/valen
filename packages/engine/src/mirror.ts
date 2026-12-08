@@ -34,6 +34,8 @@ export function mirrorState(s: ArcadeState): ArcadeState {
       heading: rotD(src.heading),
       progress: src.progress,
       buffered: rotD(src.buffered),
+      queued: rotD(src.queued),
+      grace: src.grace,
     };
   });
   m.stats = [{ ...s.stats[1] }, { ...s.stats[0] }];
