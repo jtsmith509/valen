@@ -112,7 +112,11 @@ export function App() {
       setSetup(next);
       game.restart(next);
       const q = new URLSearchParams({ seed: String(next.seed), board: next.complexity, ai: next.difficulty });
-      window.history.replaceState(null, "", `?${q}`);
+      try {
+        window.history.replaceState(null, "", `?${q}`);
+      } catch {
+        // Sandboxed frames may refuse URL changes; sharing the seed is a convenience only.
+      }
     },
     [game],
   );
