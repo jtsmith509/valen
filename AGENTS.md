@@ -19,6 +19,7 @@ pnpm dev     # play locally
 pnpm sim:skill 100 advanced   # skill-vs-speed simulation
 pnpm sim:junction 100 advanced --slow   # junction-rule comparison
 pnpm sim:antisnowball 100 advanced     # anti-snowball rules comparison
+pnpm sim:density 150 advanced          # decision-density rules comparison
 ```
 
 ## Architecture in one paragraph

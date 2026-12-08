@@ -27,6 +27,15 @@ export interface ArcadeRules {
   readonly fortify?: { readonly afterTicks: number };
   readonly shieldTicks?: number;
   readonly enemyExtraTicks?: number;
+  /**
+   * Decision-density experiments (docs/experiments/2026-12-decision-density.md). Omitted = off.
+   * junctionGraceTicks: a piece that reaches a junction with no usable queued turn holds there this many
+   *   ticks; a turn given during the hold is taken when it ends, so any reaction faster than the hold
+   *   costs the same.
+   * turnQueue: how many upcoming junction turns can be queued while sliding (default 1).
+   */
+  readonly junctionGraceTicks?: number;
+  readonly turnQueue?: 1 | 2;
   /** Simulation tick length in milliseconds (spec 7.3). */
   readonly tickMs: number;
   /** Ticks needed to traverse one square (120 ms at 20 ms ticks). */
@@ -103,6 +112,24 @@ export const MICRO_ANTISNOWBALL_RULES_V0_1 = experimental(
   },
 );
 
+/** Pieces take 240 ms per square instead of 120 ms, so junctions come half as often. */
+export const MICRO_SLOW_RULES_V0_1 = experimental("micro-slow", "Slower pieces (experimental)", {
+  traversalTicks: 12,
+});
+/** A piece arriving at a junction without a queued turn holds 300 ms; a turn given meanwhile lands then. */
+export const MICRO_GRACE_RULES_V0_1 = experimental("micro-grace", "Junction grace pause (experimental)", {
+  junctionGraceTicks: 15,
+});
+/** Turns can be queued for the next two junctions. */
+export const MICRO_QUEUE2_RULES_V0_1 = experimental("micro-queue2", "Two-junction turn queue (experimental)", {
+  turnQueue: 2,
+});
+/** Grace pause and two-junction queue together. */
+export const MICRO_FLOW_RULES_V0_1 = experimental("micro-flow", "Grace pause and two-turn queue (experimental)", {
+  junctionGraceTicks: 15,
+  turnQueue: 2,
+});
+
 export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.fromEntries(
   [
     MICRO_RULES_V0_1,
@@ -111,6 +138,10 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.fromEntrie
     MICRO_SHIELD_RULES_V0_1,
     MICRO_SLOWRAID_RULES_V0_1,
     MICRO_ANTISNOWBALL_RULES_V0_1,
+    MICRO_SLOW_RULES_V0_1,
+    MICRO_GRACE_RULES_V0_1,
+    MICRO_QUEUE2_RULES_V0_1,
+    MICRO_FLOW_RULES_V0_1,
   ].map((r) => [`${r.id}@${r.version}`, r]),
 );
 

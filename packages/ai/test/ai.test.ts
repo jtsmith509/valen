@@ -9,7 +9,6 @@ import {
   exits,
   generateBoard,
   MICRO_RULES_V0_1,
-  MICRO_STRAIGHT_RULES_V0_1,
   mirrorState,
   opposite,
   pieceOf,
@@ -35,13 +34,18 @@ function illegal(s: ArcadeState, player: 0 | 1, cmd: Command): string | null {
   if (pc.heading === null) return exits(s.board, pc.cell).includes(cmd.dir) ? null : "no exit that way";
   if (cmd.dir === opposite(pc.heading)) return "reverses mid-slide";
   const site = slidePath(s.board, pc.cell, pc.heading).at(-1);
-  if (site === undefined || !exits(s.board, site).includes(cmd.dir)) return "turn not available at the next junction";
-  return null;
+  if (site !== undefined && exits(s.board, site).includes(cmd.dir)) return null;
+  // Under a two-turn queue, a second command is for the junction after the queued turn.
+  if (site !== undefined && (s.rules.turnQueue ?? 1) >= 2 && pc.buffered !== null) {
+    const site2 = slidePath(s.board, site, pc.buffered).at(-1);
+    if (site2 !== undefined && exits(s.board, site2).includes(cmd.dir)) return null;
+  }
+  return "turn not available at the next junction";
 }
 
 describe("Arcade AI", () => {
   it("only emits legal commands, never mutates the state it reads, and finishes every match", () => {
-    for (const rules of [MICRO_RULES_V0_1, MICRO_STRAIGHT_RULES_V0_1])
+    for (const rules of Object.values(RULESETS))
       for (const p of AI_PROFILES) {
         const s = createMatch(rules, generateBoard(11));
         const ais = [new ArcadeAi(0, p, 1), new ArcadeAi(1, p, 2)] as const;
@@ -87,15 +91,16 @@ describe("Arcade AI", () => {
   });
 
   it("makes mirrored decisions in mirrored positions (swap sides and seeds: the mirrored game)", () => {
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
+    for (const seed of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
       for (const [pa, pb] of [
         ["expert", "beginner"],
         ["advanced", "intermediate"],
         ["novice", "novice"],
       ] as const) {
         const board = generateBoard(seed);
-        const x = createMatch(MICRO_RULES_V0_1, board);
-        const y = createMatch(MICRO_RULES_V0_1, board);
+        const rules = Object.values(RULESETS)[seed % Object.keys(RULESETS).length]!;
+        const x = createMatch(rules, board);
+        const y = createMatch(rules, board);
         const xa = [new ArcadeAi(0, aiProfile(pa), 100 + seed), new ArcadeAi(1, aiProfile(pb), 200 + seed)];
         const ya = [new ArcadeAi(0, aiProfile(pb), 200 + seed), new ArcadeAi(1, aiProfile(pa), 100 + seed)];
         while (!x.result) {
@@ -206,5 +211,32 @@ describe("Arcade AI", () => {
     const ai = new ArcadeAi(0, profile, 1);
     ai.think(s);
     expect((ai as unknown as { decision: { dir: Direction } }).decision.dir).toBe(Dir.W);
+  });
+});
+
+describe("AI under the decision-density rules", () => {
+  it("uses the two-turn queue: it queues a second turn while sliding", () => {
+    const s = createMatch(RULESETS["micro-queue2@0.1.0"]!, generateBoard(3));
+    const a = new ArcadeAi(0, aiProfile("expert"), 1);
+    const b = new ArcadeAi(1, aiProfile("expert"), 2);
+    let sawQueued = false;
+    while (!s.result) {
+      stepMatch(s, [a.think(s), b.think(s)]);
+      if (pieceOf(s, 0).queued !== null) sawQueued = true;
+    }
+    expect(sawQueued).toBe(true);
+  });
+
+  it("waits out a grace hold without re-deciding", () => {
+    const s = createMatch(RULESETS["micro-grace@0.1.0"]!, generateBoard(3));
+    const a = new ArcadeAi(0, { ...aiProfile("advanced"), buffersTurns: false, reactionTicks: 4 }, 1);
+    let commandsDuringHolds = 0;
+    while (!s.result && s.tick < 2000) {
+      const cmds = a.think(s);
+      if (pieceOf(s, 0).grace > 0 && pieceOf(s, 0).buffered !== null) commandsDuringHolds += cmds.length;
+      stepMatch(s, [cmds, []]);
+    }
+    expect(commandsDuringHolds).toBe(0);
+    expect(s.stats[0].traversals).toBeGreaterThan(50);
   });
 });

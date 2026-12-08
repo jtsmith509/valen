@@ -114,6 +114,23 @@ Each is `micro@0.1.0` plus the rules below; `micro-antisnowball` has all three. 
 Claim, breach and repair are resolved per entering piece after the simultaneous movement step, so they cannot
 depend on processing order (covered by the mirrored-fairness property test over every registered ruleset).
 
+## Experimental decision-density rulesets (@0.1.0)
+
+Each is `micro@0.1.0` plus the rules below; `micro-flow` has grace and queue together. Experimental, not adopted
+(decision 0008).
+
+- **Slower pieces (`micro-slow`, `traversalTicks` = 12):** a square takes 12 ticks (240 ms) instead of 6.
+- **Grace pause (`micro-grace`, `junctionGraceTicks` = 15):** a piece that stops at a junction because it has
+  no usable buffered turn holds for 15 ticks. A legal move command during the hold is buffered (the piece stays
+  put) and the piece sets off in that direction when the hold ends; a stop command during the hold still
+  counts. If the hold ends with nothing buffered, the piece is simply stopped and later moves start at once.
+- **Two-turn queue (`micro-queue2`, `turnQueue` = 2):** while a turn is already buffered, a further turn
+  command fills a second slot for the junction after next. When the first turn is taken the second moves up;
+  if the first turn is not used at its junction, the second is dropped. A reversal clears both. With the
+  standard queue of 1 a new turn replaces the buffered one.
+
+The mirrored-fairness property test covers each of these rulesets.
+
 ## Not yet implemented
 
 Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces, deployment,

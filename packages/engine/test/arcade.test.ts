@@ -240,6 +240,8 @@ function expectMirrored(a: ArcadeState, b: ArcadeState) {
     if (pb.heading !== rotH(pa.heading)) fail(`piece ${p} heading`);
     if (pb.progress !== pa.progress) fail(`piece ${p} progress`);
     if (pb.buffered !== rotH(pa.buffered)) fail(`piece ${p} buffered`);
+    if (pb.queued !== rotH(pa.queued)) fail(`piece ${p} queued`);
+    if (pb.grace !== pa.grace) fail(`piece ${p} grace`);
     if (JSON.stringify(a.stats[p]) !== JSON.stringify(b.stats[1 - p])) fail(`stats ${p}`);
     if (a.counts[p] !== b.counts[1 - p]) fail(`counts ${p}`);
   }
@@ -593,5 +595,72 @@ describe("experimental anti-snowball rules", () => {
       ),
       { numRuns: 100 },
     );
+  });
+});
+
+describe("experimental decision-density rules", () => {
+  const GRACE = RULESETS["micro-grace@0.1.0"]!;
+  const QUEUE2 = RULESETS["micro-queue2@0.1.0"]!;
+  const G = GRACE.junctionGraceTicks!;
+
+  it("holds a piece at a junction for the grace period, then takes the turn given during it", () => {
+    const s = createMatch(GRACE, fullGrid(4, 4, [0, 15]));
+    run(s, T, [[move(Dir.E)], []]); // arrives at the junction (1,0) on tick T
+    expect(s.pieces[0]!).toMatchObject({ cell: 1, heading: null, grace: G });
+    run(s, 3, NONE);
+    stepMatch(s, [[move(Dir.S)], []]); // a quick decision is queued, not applied
+    expect(s.pieces[0]!).toMatchObject({ cell: 1, heading: null, buffered: Dir.S });
+    run(s, G - 5, NONE);
+    expect(s.pieces[0]!.heading).toBeNull();
+    stepMatch(s, NONE); // the hold ends: the turn lands now
+    expect(s.pieces[0]!).toMatchObject({ heading: Dir.S, grace: 0, buffered: null });
+  });
+
+  it("makes every reaction faster than the hold equivalent", () => {
+    const leaveTick = (reaction: number) => {
+      const s = createMatch(GRACE, fullGrid(4, 4, [0, 15]));
+      run(s, T, [[move(Dir.E)], []]);
+      run(s, reaction, NONE);
+      stepMatch(s, [[move(Dir.S)], []]);
+      while (s.pieces[0]!.cell === 1) stepMatch(s, NONE);
+      return s.tick;
+    };
+    expect(leaveTick(1)).toBe(leaveTick(G - 3));
+    expect(leaveTick(G + 4)).toBeGreaterThan(leaveTick(1));
+  });
+
+  it("becomes an ordinary stop when the hold ends with no turn", () => {
+    const s = createMatch(GRACE, fullGrid(4, 4, [0, 15]));
+    run(s, T + G + 2, [[move(Dir.E)], []]);
+    expect(s.pieces[0]!).toMatchObject({ cell: 1, heading: null, grace: 0 });
+    stepMatch(s, [[move(Dir.S)], []]);
+    expect(s.pieces[0]!.heading).toBe(Dir.S); // immediate, as usual
+  });
+
+  it("queues turns for the next two junctions", () => {
+    const s = createMatch(QUEUE2, fullGrid(4, 4, [0, 15]));
+    stepMatch(s, [[move(Dir.E)], []]);
+    stepMatch(s, [[move(Dir.S)], []]);
+    stepMatch(s, [[move(Dir.E)], []]);
+    expect(s.pieces[0]!).toMatchObject({ buffered: Dir.S, queued: Dir.E });
+    run(s, 3 * T, NONE);
+    expect(s.pieces[0]!.cell).toBe(6); // (1,0) south to (1,1), then east to (2,1)
+  });
+
+  it("keeps a single-slot buffer under the standard rules", () => {
+    const s = createMatch(MICRO_RULES_V0_1, fullGrid(4, 4, [0, 15]));
+    stepMatch(s, [[move(Dir.E)], []]);
+    stepMatch(s, [[move(Dir.S)], []]);
+    stepMatch(s, [[move(Dir.E)], []]);
+    expect(s.pieces[0]!).toMatchObject({ buffered: Dir.E, queued: null });
+  });
+
+  it("drops the queue when the first queued turn cannot be taken", () => {
+    const s = createMatch(QUEUE2, fullGrid(4, 4, [0, 15]));
+    stepMatch(s, [[move(Dir.E)], []]);
+    stepMatch(s, [[move(Dir.N)], []]); // no north exit at (1,0)
+    stepMatch(s, [[move(Dir.E)], []]);
+    run(s, 2 * T, NONE);
+    expect(s.pieces[0]!).toMatchObject({ cell: 1, heading: null, buffered: null, queued: null });
   });
 });

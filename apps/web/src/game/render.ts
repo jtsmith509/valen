@@ -142,6 +142,18 @@ export function renderBoard(
     ctx.fill();
     if (pc.heading !== null) drawChevron(ctx, p.x, p.y, pc.heading, r * 1.45, r * 0.42, color, 1);
     if (pc.buffered !== null && pc.owner === 0) drawChevron(ctx, p.x, p.y, pc.buffered, r * 2.1, r * 0.36, color, 0.55);
+    if (pc.queued !== null && pc.owner === 0) drawChevron(ctx, p.x, p.y, pc.queued, r * 2.75, r * 0.3, color, 0.3);
+    const hold = s.rules.junctionGraceTicks ?? 0;
+    if (pc.grace > 0 && hold > 0) {
+      // Grace hold: a ring that empties as the hold runs out.
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 1.6, -Math.PI / 2, -Math.PI / 2 + (2 * Math.PI * pc.grace) / hold);
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.7;
+      ctx.lineWidth = Math.max(1.5, r * 0.18);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
   }
 
   // Exit hints for the stopped human piece.

@@ -14,7 +14,9 @@
   turn while still sliding beats a 140 ms faster player who waits, and route choice matters, but deeper
   planning is only a modest edge. (Re-measured after the review fixes with one decision-latency model and
   seed-clustered intervals; the conclusion held.) Anti-snowball territory rules did not fix it either
-  (`docs/experiments/2026-12-anti-snowball.md`); the next candidates target decision density.
+  (`docs/experiments/2026-12-anti-snowball.md`). Slower pieces (`micro-slow`) largely fix it in simulation
+  (`docs/experiments/2026-12-decision-density.md`, 798 → 80 Elo for a 140 ms edge); the stable ruleset is
+  unchanged until a speed sweep and hands-on play (decision 0008).
   Design options are listed in the experiment write-up. The keep-straight junction rule did not fix it
   (`docs/experiments/2026-12-junction-rule.md`); the next candidates target the snowball itself.
 
