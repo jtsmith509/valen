@@ -40,6 +40,7 @@ function readInitialSetup(): MatchSetup {
     seed: Number.isFinite(seed) && seed > 0 ? seed : randomSeed(),
     complexity: complexity && ["beginner", "advanced", "expert"].includes(complexity) ? complexity : "beginner",
     difficulty: q.get("ai") ?? "novice",
+    junctions: q.get("junctions") === "straight" ? "straight" : "stop",
   };
 }
 
@@ -111,7 +112,12 @@ export function App() {
     (next: MatchSetup) => {
       setSetup(next);
       game.restart(next);
-      const q = new URLSearchParams({ seed: String(next.seed), board: next.complexity, ai: next.difficulty });
+      const q = new URLSearchParams({
+        seed: String(next.seed),
+        board: next.complexity,
+        ai: next.difficulty,
+        junctions: next.junctions,
+      });
       try {
         window.history.replaceState(null, "", `?${q}`);
       } catch {
@@ -183,7 +189,9 @@ export function App() {
           <span className="wordmark">{BRAND.name.toUpperCase()}</span>
           <span className="tagline">{BRAND.tagline}</span>
         </div>
-        <div className="mode">Micro · one panel · prototype</div>
+        <div className="mode">
+          Micro · one panel · {setup.junctions === "straight" ? "keep-straight junctions (experimental)" : "prototype"}
+        </div>
       </header>
 
       <section className="scoreboard" aria-live="polite">
@@ -352,6 +360,16 @@ export function App() {
             <option value="expert">Expert paths</option>
           </select>
         </label>
+        <label>
+          Junctions
+          <select
+            value={setup.junctions}
+            onChange={(e) => startMatch({ ...setup, junctions: e.target.value as MatchSetup["junctions"] })}
+          >
+            <option value="stop">Stop and wait</option>
+            <option value="straight">Keep straight (experimental)</option>
+          </select>
+        </label>
         <span className="seed">Board #{setup.seed}</span>
         <button type="button" onClick={rematch}>
           Restart
@@ -372,8 +390,9 @@ export function App() {
       </section>
 
       <footer className="help">
-        Every square your piece passes through becomes yours. Pieces slide along paths and stop at junctions; press a
-        direction early to take that turn at the next junction. The larger territory at the end of two minutes wins.
+        Every square your piece passes through becomes yours. Pieces slide along paths and{" "}
+        {setup.junctions === "straight" ? "carry straight through junctions" : "stop at junctions"}; press a direction
+        early to take that turn at the next junction. The larger territory at the end of two minutes wins.
       </footer>
     </div>
   );

@@ -9,6 +9,7 @@ import {
   generateBoard,
   MatchRecorder,
   MICRO_RULES_V0_1,
+  MICRO_STRAIGHT_RULES_V0_1,
   type Replay,
   stepMatch,
 } from "@valen/engine";
@@ -17,6 +18,8 @@ export interface MatchSetup {
   seed: number;
   complexity: BoardComplexity;
   difficulty: string;
+  /** Junction rule: "stop" is the stable ruleset; "straight" is the experimental one. */
+  junctions: "stop" | "straight";
 }
 
 export interface CellFx {
@@ -33,7 +36,7 @@ const FX_LIFETIME_MS = 800;
  * applied at the next tick boundary, exactly like AI input, so neither side gets processing priority.
  */
 export class GameController {
-  readonly rules: ArcadeRules = MICRO_RULES_V0_1;
+  rules: ArcadeRules = MICRO_RULES_V0_1;
   state!: ArcadeState;
   setup!: MatchSetup;
   private ai!: ArcadeAi;
@@ -55,6 +58,7 @@ export class GameController {
 
   restart(setup: MatchSetup = this.setup): void {
     this.setup = setup;
+    this.rules = setup.junctions === "straight" ? MICRO_STRAIGHT_RULES_V0_1 : MICRO_RULES_V0_1;
     const board = generateBoard(setup.seed, { complexity: setup.complexity });
     this.state = createMatch(this.rules, board);
     this.ai = new ArcadeAi(1, aiProfile(setup.difficulty), (setup.seed ^ 0x5bd1e995) >>> 0);
