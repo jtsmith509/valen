@@ -11,7 +11,7 @@
  *   --strong adds a sim-only variant with all anti-snowball rules at much stronger settings.
  */
 import type { AiProfile } from "@valen/ai";
-import { type ArcadeRules, type BoardComplexity, MICRO_RULES_V0_1, RULESETS } from "@valen/engine";
+import { type ArcadeRules, type BoardComplexity, getRuleset, MICRO_RULES_V0_1, RULESETS } from "@valen/engine";
 import { type Competitor, fmtElo, fmtScore, type GameRecord, pct, summarize } from "./index.js";
 import { type RoundRobin, roundRobin } from "./round-robin.js";
 
@@ -66,7 +66,7 @@ async function main() {
   const rulesArg = process.argv.find((a) => a.startsWith("--rules="))?.slice("--rules=".length);
   const keys = (rulesArg ?? "micro@0.1.0,micro-straight@0.1.0").split(",");
   const rulesets: ArcadeRules[] = keys.map((k) => {
-    const r = RULESETS[k];
+    const r = getRuleset(k);
     if (!r) throw new Error(`unknown ruleset ${k}; known: ${Object.keys(RULESETS).join(", ")}`);
     return r;
   });

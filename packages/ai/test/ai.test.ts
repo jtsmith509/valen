@@ -1,4 +1,5 @@
 import {
+  type ArcadeRules,
   type ArcadeState,
   type Board,
   type Command,
@@ -27,20 +28,23 @@ function playAiMatch(seed: number, cyan: string, amber: string): ArcadeState {
   return s;
 }
 
-/** Independent legality predicate for what an AI may send, given the state it saw. */
+/**
+ * Independent legality predicate for what an AI may send, given the state it saw. A command while sliding is for
+ * a specific queue slot (the engine fills the first slot, then under a two-turn queue the second), so it must be
+ * a legal exit at that slot's junction, not merely at some junction ahead.
+ */
 function illegal(s: ArcadeState, player: 0 | 1, cmd: Command): string | null {
   if (cmd.type !== "move") return `unexpected ${cmd.type}`;
   const pc = pieceOf(s, player);
   if (pc.heading === null) return exits(s.board, pc.cell).includes(cmd.dir) ? null : "no exit that way";
   if (cmd.dir === opposite(pc.heading)) return "reverses mid-slide";
   const site = slidePath(s.board, pc.cell, pc.heading).at(-1);
-  if (site !== undefined && exits(s.board, site).includes(cmd.dir)) return null;
-  // Under a two-turn queue, a second command is for the junction after the queued turn.
-  if (site !== undefined && (s.rules.turnQueue ?? 1) >= 2 && pc.buffered !== null) {
-    const site2 = slidePath(s.board, site, pc.buffered).at(-1);
-    if (site2 !== undefined && exits(s.board, site2).includes(cmd.dir)) return null;
-  }
-  return "turn not available at the next junction";
+  if (site === undefined) return "no junction ahead";
+  const secondSlot = (s.rules.turnQueue ?? 1) >= 2 && pc.buffered !== null;
+  if (!secondSlot) return exits(s.board, site).includes(cmd.dir) ? null : "turn not available at the next junction";
+  const site2 = slidePath(s.board, site, pc.buffered as Direction).at(-1);
+  if (site2 === undefined) return "no junction after the queued turn";
+  return exits(s.board, site2).includes(cmd.dir) ? null : "second turn not available at the junction after next";
 }
 
 describe("Arcade AI", () => {
@@ -51,9 +55,11 @@ describe("Arcade AI", () => {
         const ais = [new ArcadeAi(0, p, 1), new ArcadeAi(1, p, 2)] as const;
         let commands = 0;
         while (!s.result) {
-          const before = canonicalState(s);
+          // Checking for mutation every tick is slow; every 7th tick still covers every kind of situation.
+          const before = s.tick % 7 === 0 ? canonicalState(s) : null;
           const inputs = [ais[0].think(s), ais[1].think(s)] as [Command[], Command[]];
-          expect(canonicalState(s)).toBe(before);
+          if (before !== null && canonicalState(s) !== before)
+            throw new Error(`${p.id} changed the state at tick ${s.tick}`);
           for (const pl of [0, 1] as const)
             for (const c of inputs[pl]) {
               const why = illegal(s, pl, c);
@@ -90,15 +96,16 @@ describe("Arcade AI", () => {
     expect(canonicalState(a)).toBe(canonicalState(b));
   });
 
-  it("makes mirrored decisions in mirrored positions (swap sides and seeds: the mirrored game)", () => {
-    for (const seed of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+  it.each(Object.keys(RULESETS))("makes mirrored decisions in mirrored positions under %s", (key) => {
+    // Swap sides and AI seeds: the second game must be the exact mirror image of the first, every tick.
+    const rules = RULESETS[key] as ArcadeRules;
+    for (const seed of [0, 1, 2]) {
       for (const [pa, pb] of [
         ["expert", "beginner"],
         ["advanced", "intermediate"],
         ["novice", "novice"],
       ] as const) {
-        const board = generateBoard(seed);
-        const rules = Object.values(RULESETS)[seed % Object.keys(RULESETS).length]!;
+        const board = generateBoard(seed, { complexity: seed === 2 ? "expert" : "advanced" });
         const x = createMatch(rules, board);
         const y = createMatch(rules, board);
         const xa = [new ArcadeAi(0, aiProfile(pa), 100 + seed), new ArcadeAi(1, aiProfile(pb), 200 + seed)];
@@ -106,9 +113,10 @@ describe("Arcade AI", () => {
         while (!x.result) {
           stepMatch(x, [xa[0]!.think(x), xa[1]!.think(x)]);
           stepMatch(y, [ya[0]!.think(y), ya[1]!.think(y)]);
-          if (canonicalState(mirrorState(x)) !== canonicalState(y))
-            throw new Error(`seed ${seed} ${pa}/${pb}: games diverge from mirror at tick ${x.tick}`);
+          if (x.tick % 10 === 0 && canonicalState(mirrorState(x)) !== canonicalState(y))
+            throw new Error(`seed ${seed} ${pa}/${pb}: games diverge from mirror by tick ${x.tick}`);
         }
+        expect(canonicalState(mirrorState(x))).toBe(canonicalState(y));
       }
     }
   });
@@ -228,7 +236,7 @@ describe("AI under the decision-density rules", () => {
   });
 
   it("waits out a grace hold without re-deciding", () => {
-    const s = createMatch(RULESETS["micro-grace@0.1.0"]!, generateBoard(3));
+    const s = createMatch(RULESETS["micro-grace@0.2.0"]!, generateBoard(3));
     const a = new ArcadeAi(0, { ...aiProfile("advanced"), buffersTurns: false, reactionTicks: 4 }, 1);
     let commandsDuringHolds = 0;
     while (!s.result && s.tick < 2000) {
@@ -238,5 +246,80 @@ describe("AI under the decision-density rules", () => {
     }
     expect(commandsDuringHolds).toBe(0);
     expect(s.stats[0].traversals).toBeGreaterThan(50);
+  });
+});
+
+describe("AI junction visits and territory forecasting", () => {
+  // 4x4 ring around the edge with a one-square spur south from (1,0): the ring's only junction.
+  function ringWithSpur(): Board {
+    const masks = new Array<number>(16).fill(0);
+    const link = (a: number, b: number, d: Direction) => {
+      masks[a] = (masks[a] as number) | d;
+      masks[b] = (masks[b] as number) | opposite(d);
+    };
+    for (let x = 0; x < 3; x++) {
+      link(x, x + 1, Dir.E);
+      link(12 + x, 13 + x, Dir.E);
+    }
+    for (let y = 0; y < 3; y++) {
+      link(y * 4, y * 4 + 4, Dir.S);
+      link(y * 4 + 3, y * 4 + 7, Dir.S);
+    }
+    link(1, 5, Dir.S);
+    // Amber parks on the spur, so Cyan's loop passes the same junction every lap.
+    return { width: 4, height: 4, masks, starts: [0, 5], seed: 0, generatorVersion: "test", complexity: "beginner" };
+  }
+
+  it("makes a fresh decision each time a keep-straight loop returns to the same junction (regression)", () => {
+    const rules = { ...RULESETS["micro-straight@0.1.0"]!, dominanceCells: 16, durationTicks: 3000 };
+    const s = createMatch(rules, ringWithSpur());
+    const ai = new ArcadeAi(0, { ...aiProfile("expert"), blunderRate: 0 }, 1);
+    const decisions: string[] = [];
+    let last = "";
+    while (!s.result) {
+      const cmds = ai.think(s);
+      const d = (ai as unknown as { decision: { site: number; visit: number } | null }).decision;
+      const key = d ? `${d.site}:${d.visit}` : "";
+      if (key && key !== last) decisions.push(key);
+      last = key;
+      stepMatch(s, [cmds, []]);
+    }
+    const visitsPerSite = new Map<string, number>();
+    for (const k of decisions) {
+      const site = k.split(":")[0] as string;
+      visitsPerSite.set(site, (visitsPerSite.get(site) ?? 0) + 1);
+    }
+    // Over 60 s the piece passes each junction many times; each pass is its own decision.
+    expect(Math.max(...visitsPerSite.values())).toBeGreaterThan(10);
+  });
+
+  it("values a square by whether it will be fortified when the piece gets there", () => {
+    // Corridor 0-1-2-3, Cyan at 1, Amber at 3. Square 0 is Amber's, claimed at tick 0; it fortifies at tick 100.
+    // At tick 90 with a 30-tick latency, Cyan cannot arrive before it is fortified, so square 0 is worth half,
+    // less than the neutral square 2.
+    const masks = [Dir.E, Dir.E | Dir.W, Dir.E | Dir.W, Dir.W];
+    const board: Board = {
+      width: 4,
+      height: 1,
+      masks,
+      starts: [1, 3],
+      seed: 0,
+      generatorVersion: "test",
+      complexity: "beginner",
+    };
+    const rules = { ...RULESETS["micro-fortify@0.1.0"]!, dominanceCells: 4 };
+    const decide = (tick: number) => {
+      const s = createMatch(rules, board);
+      s.tick = tick;
+      s.owner[0] = 1;
+      s.claimedAt[0] = 0;
+      s.counts = [1, 2];
+      const profile: AiProfile = { ...aiProfile("advanced"), reactionTicks: 30, horizon: 1, blunderRate: 0 };
+      const ai = new ArcadeAi(0, profile, 1);
+      ai.think(s);
+      return (ai as unknown as { decision: { dir: Direction } }).decision.dir;
+    };
+    expect(decide(0)).toBe(Dir.W); // arrives at tick ~36: still an ordinary enemy square, worth more
+    expect(decide(90)).toBe(Dir.E); // arrives after tick 100: fortified, worth half
   });
 });

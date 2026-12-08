@@ -82,10 +82,20 @@ export function compatibilityProblems(rules: ArcadeRules, board: Board): string[
   const posInt = (x: number) => Number.isInteger(x) && x > 0;
   if (board.masks.length !== n) problems.push(`board has ${board.masks.length} masks for ${n} cells`);
   const [a, b] = board.starts;
-  if (!(a >= 0 && a < n && b >= 0 && b < n) || a === b) problems.push("start squares must be two distinct cells");
+  const cellIndex = (x: number) => Number.isInteger(x) && x >= 0 && x < n;
+  if (!cellIndex(a) || !cellIndex(b) || a === b) problems.push("start squares must be two distinct cell indices");
   if (!posInt(rules.tickMs) || !posInt(rules.traversalTicks) || !posInt(rules.dominanceTicks))
     problems.push("tickMs, traversalTicks and dominanceTicks must be positive integers");
   if (rules.durationTicks !== null && !posInt(rules.durationTicks)) problems.push("durationTicks must be positive");
+  const nonNegInt = (x: number | undefined) => x === undefined || (Number.isInteger(x) && x >= 0);
+  if (!nonNegInt(rules.shieldTicks) || !nonNegInt(rules.enemyExtraTicks) || !nonNegInt(rules.junctionGraceTicks))
+    problems.push("shieldTicks, enemyExtraTicks and junctionGraceTicks must be non-negative integers");
+  if (rules.fortify !== undefined && !posInt(rules.fortify.afterTicks))
+    problems.push("fortify.afterTicks must be a positive integer");
+  if (rules.turnQueue !== undefined && rules.turnQueue !== 1 && rules.turnQueue !== 2)
+    problems.push("turnQueue must be 1 or 2");
+  if (!rules.plateauThresholds.every((x, i, xs) => posInt(x) && (i === 0 || x > (xs[i - 1] as number))))
+    problems.push("plateauThresholds must be increasing positive integers");
   if (!(Number.isInteger(rules.dominanceCells) && rules.dominanceCells > n / 2 && rules.dominanceCells <= n))
     problems.push(`dominanceCells ${rules.dominanceCells} must be a majority of the ${n} cells and at most ${n}`);
   return problems;
@@ -164,7 +174,14 @@ function applyCommand(s: ArcadeState, player: PlayerId, cmd: Command): void {
   if (cmd.type === "resign") return; // handled in the terminal phase of stepMatch
   const piece = pieceOf(s, player);
   if (cmd.type === "stop") {
-    if (piece.heading !== null || piece.buffered !== null || piece.grace > 0) s.stats[player].commands++;
+    if (piece.heading === null && piece.grace > 0) {
+      // Junction grace hold: stop withdraws a turn given during the hold but does not end the hold.
+      if (piece.buffered !== null) s.stats[player].commands++;
+      piece.buffered = null;
+      piece.queued = null;
+      return;
+    }
+    if (piece.heading !== null || piece.buffered !== null) s.stats[player].commands++;
     stopPiece(s, piece);
     return;
   }
@@ -245,13 +262,15 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
   const intents = new Map<number, number>(); // piece index -> target cell
   s.pieces.forEach((pc, i) => {
     if (pc.heading === null && pc.grace > 0) {
-      // Junction grace hold: release with the turn given during the hold, or become an ordinary stop.
+      // Junction grace hold: no progress during the hold's ticks. On its last tick the piece takes the turn
+      // given during the hold (moving from the next tick) or becomes an ordinary stopped piece.
       pc.grace--;
       if (pc.grace === 0 && pc.buffered !== null) {
         pc.heading = pc.buffered;
         pc.buffered = null;
         pc.progress = 0;
       }
+      return;
     }
     if (pc.heading === null) return;
     pc.progress++;
@@ -338,16 +357,25 @@ export type SquareStatus =
   | "breached-by-me"
   | "breached-by-enemy";
 
-/** How a square currently looks to `player` under the active anti-snowball rules. */
-export function squareStatus(s: ArcadeState, player: PlayerId, cell: number): SquareStatus {
+/**
+ * How a square looks to `player` under the active anti-snowball rules, now or (with `atTick`) at a later tick
+ * if nothing else changes in between. Presentation and AI use this rather than re-deriving the rules.
+ */
+export function squareStatus(s: ArcadeState, player: PlayerId, cell: number, atTick = s.tick): SquareStatus {
   const o = s.owner[cell] as number;
   if (o === NEUTRAL) return "neutral";
   if (o === player) return s.breach[cell] === NEUTRAL ? "own" : "breached-by-enemy";
-  const age = s.tick - (s.claimedAt[cell] as number);
+  const age = atTick - (s.claimedAt[cell] as number);
   if (s.rules.shieldTicks !== undefined && age < s.rules.shieldTicks) return "shielded";
   if (s.breach[cell] === player) return "breached-by-me";
   if (s.rules.fortify && age >= s.rules.fortify.afterTicks) return "fortified";
   return "enemy";
+}
+
+/** Ticks of shield left on `cell` (0 when unshielded or shields are off). */
+export function shieldTicksLeft(s: ArcadeState, cell: number): number {
+  if (s.rules.shieldTicks === undefined || s.owner[cell] === NEUTRAL) return 0;
+  return Math.max(0, (s.claimedAt[cell] as number) + s.rules.shieldTicks - s.tick);
 }
 
 /** Apply the effect of `player` entering `cell` (spec 7.5 plus experimental anti-snowball rules). */

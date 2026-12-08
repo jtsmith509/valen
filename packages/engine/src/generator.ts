@@ -52,6 +52,10 @@ export function complexityLimits(c: BoardComplexity): ValidationLimits {
 }
 
 const MAX_ATTEMPTS = 200;
+export const MAX_UINT32 = 0xffffffff;
+/** Board seeds are unsigned 32-bit integers everywhere (generator, URLs, replays). */
+export const isUint32 = (x: unknown): x is number =>
+  Number.isInteger(x) && (x as number) >= 0 && (x as number) <= MAX_UINT32;
 
 /**
  * Generate a single-panel path network that is reproducible from `seed`, fully connected,
@@ -61,6 +65,8 @@ export function generateBoard(seed: number, opts: GeneratorOptions = {}): Board 
   const width = opts.width ?? 8;
   const height = opts.height ?? 8;
   const complexity = opts.complexity ?? "advanced";
+  if (!isUint32(seed)) throw new RangeError(`board seed must be an integer from 0 to ${MAX_UINT32}, got ${seed}`);
+  if (!Object.hasOwn(PROFILES, complexity)) throw new RangeError(`unknown board complexity ${String(complexity)}`);
   if (width < 4 || height < 4) throw new Error("panels must be at least 4x4");
   if ((width * height) % 2 !== 0) throw new Error("panel must have an even number of cells for 180-degree symmetry");
   const profile = PROFILES[complexity];

@@ -29,9 +29,9 @@ export interface ArcadeRules {
   readonly enemyExtraTicks?: number;
   /**
    * Decision-density experiments (docs/experiments/2026-12-decision-density.md). Omitted = off.
-   * junctionGraceTicks: a piece that reaches a junction with no usable queued turn holds there this many
-   *   ticks; a turn given during the hold is taken when it ends, so any reaction faster than the hold
-   *   costs the same.
+   * junctionGraceTicks: a piece that stops at a junction because it has no usable queued turn holds there
+   *   for this many ticks without moving. A move given during the hold is taken when it ends; stop withdraws
+   *   it but does not end the hold. So any reaction faster than the hold costs the same.
    * turnQueue: how many upcoming junction turns can be queued while sliding (default 1).
    */
   readonly junctionGraceTicks?: number;
@@ -50,10 +50,19 @@ export interface ArcadeRules {
   readonly plateauThresholds: readonly number[];
 }
 
+/** Recursively freeze a published configuration so it cannot be changed at runtime either. */
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const v of Object.values(value)) deepFreeze(v);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 export const PLATEAU_NAMES = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"] as const;
 
 /** Single 8x8 panel, one piece each. Used for Milestone 1 (one-panel Arcade) and Valen Micro. */
-export const MICRO_RULES_V0_1: ArcadeRules = {
+export const MICRO_RULES_V0_1: ArcadeRules = deepFreeze({
   id: "micro",
   version: "0.1.0",
   name: "Valen Micro (one panel)",
@@ -65,29 +74,32 @@ export const MICRO_RULES_V0_1: ArcadeRules = {
   dominanceCells: 58,
   dominanceTicks: 150, // 3 s
   plateauThresholds: [40, 100, 200, 400, 800, 1600, 3200],
-};
+});
 
 /**
  * Experiment (docs/experiments/2026-12-junction-rule.md): pieces keep going straight through junctions
  * unless a turn is queued, so a late reaction costs a missed turn rather than lost movement.
  */
-export const MICRO_STRAIGHT_RULES_V0_1: ArcadeRules = {
+export const MICRO_STRAIGHT_RULES_V0_1: ArcadeRules = deepFreeze({
   ...MICRO_RULES_V0_1,
+  plateauThresholds: [...MICRO_RULES_V0_1.plateauThresholds],
   id: "micro-straight",
   version: "0.1.0",
   name: "Valen Micro, keep straight at junctions (experimental)",
   maturity: "experimental",
   junctionDefault: "straight",
-};
-
-const experimental = (id: string, name: string, extra: Partial<ArcadeRules>): ArcadeRules => ({
-  ...MICRO_RULES_V0_1,
-  id,
-  version: "0.1.0",
-  name,
-  maturity: "experimental",
-  ...extra,
 });
+
+const experimental = (id: string, name: string, extra: Partial<ArcadeRules>, version = "0.1.0"): ArcadeRules =>
+  deepFreeze({
+    ...MICRO_RULES_V0_1,
+    plateauThresholds: [...MICRO_RULES_V0_1.plateauThresholds],
+    id,
+    version,
+    name,
+    maturity: "experimental",
+    ...extra,
+  });
 
 /** Squares owned for 2 s take two passes to steal. */
 export const MICRO_FORTIFY_RULES_V0_1 = experimental("micro-fortify", "Fortified squares (experimental)", {
@@ -116,34 +128,62 @@ export const MICRO_ANTISNOWBALL_RULES_V0_1 = experimental(
 export const MICRO_SLOW_RULES_V0_1 = experimental("micro-slow", "Slower pieces (experimental)", {
   traversalTicks: 12,
 });
-/** A piece arriving at a junction without a queued turn holds 300 ms; a turn given meanwhile lands then. */
-export const MICRO_GRACE_RULES_V0_1 = experimental("micro-grace", "Junction grace pause (experimental)", {
-  junctionGraceTicks: 15,
-});
+/**
+ * A piece stopping at a junction without a usable queued turn holds there 300 ms; a turn given meanwhile is
+ * taken when the hold ends. Version 0.2.0: stop no longer ends the hold, and the piece makes no progress on the
+ * hold's last tick (0.1.0 was withdrawn; see decision 0009).
+ */
+export const MICRO_GRACE_RULES_V0_2 = experimental(
+  "micro-grace",
+  "Junction grace pause (experimental)",
+  { junctionGraceTicks: 15 },
+  "0.2.0",
+);
 /** Turns can be queued for the next two junctions. */
 export const MICRO_QUEUE2_RULES_V0_1 = experimental("micro-queue2", "Two-junction turn queue (experimental)", {
   turnQueue: 2,
 });
-/** Grace pause and two-junction queue together. */
-export const MICRO_FLOW_RULES_V0_1 = experimental("micro-flow", "Grace pause and two-turn queue (experimental)", {
-  junctionGraceTicks: 15,
-  turnQueue: 2,
+/** Grace pause and two-junction queue together (0.2.0: the grace hold fix above). */
+export const MICRO_FLOW_RULES_V0_2 = experimental(
+  "micro-flow",
+  "Grace pause and two-turn queue (experimental)",
+  { junctionGraceTicks: 15, turnQueue: 2 },
+  "0.2.0",
+);
+
+/** Every playable ruleset by `id@version`. Look rulesets up with `getRuleset`, which ignores inherited keys. */
+export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
+  Object.fromEntries(
+    [
+      MICRO_RULES_V0_1,
+      MICRO_STRAIGHT_RULES_V0_1,
+      MICRO_FORTIFY_RULES_V0_1,
+      MICRO_SHIELD_RULES_V0_1,
+      MICRO_SLOWRAID_RULES_V0_1,
+      MICRO_ANTISNOWBALL_RULES_V0_1,
+      MICRO_SLOW_RULES_V0_1,
+      MICRO_GRACE_RULES_V0_2,
+      MICRO_QUEUE2_RULES_V0_1,
+      MICRO_FLOW_RULES_V0_2,
+    ].map((r) => [`${r.id}@${r.version}`, r]),
+  ),
+);
+
+/**
+ * Versions that were published and later withdrawn because their behaviour had to change. They cannot be
+ * played or replayed; the reason is shown instead.
+ */
+export const WITHDRAWN_RULESETS: Readonly<Record<string, string>> = Object.freeze({
+  "micro-grace@0.1.0": "withdrawn: stop could end the grace hold (decision 0009); use micro-grace@0.2.0",
+  "micro-flow@0.1.0": "withdrawn: stop could end the grace hold (decision 0009); use micro-flow@0.2.0",
 });
 
-export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.fromEntries(
-  [
-    MICRO_RULES_V0_1,
-    MICRO_STRAIGHT_RULES_V0_1,
-    MICRO_FORTIFY_RULES_V0_1,
-    MICRO_SHIELD_RULES_V0_1,
-    MICRO_SLOWRAID_RULES_V0_1,
-    MICRO_ANTISNOWBALL_RULES_V0_1,
-    MICRO_SLOW_RULES_V0_1,
-    MICRO_GRACE_RULES_V0_1,
-    MICRO_QUEUE2_RULES_V0_1,
-    MICRO_FLOW_RULES_V0_1,
-  ].map((r) => [`${r.id}@${r.version}`, r]),
-);
+export const rulesKey = (r: ArcadeRules): string => `${r.id}@${r.version}`;
+
+/** The registered ruleset for `id@version`, or undefined (never an inherited object property). */
+export function getRuleset(key: string | null | undefined): ArcadeRules | undefined {
+  return typeof key === "string" && Object.hasOwn(RULESETS, key) ? RULESETS[key] : undefined;
+}
 
 /** Scale the 58/64 dominance ratio to another panel size (spec 8.4). */
 export function dominanceCellsFor(totalCells: number): number {

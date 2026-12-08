@@ -52,9 +52,9 @@ const RULE_LABELS: Record<string, string> = {
   "micro-slowraid@0.1.0": "Slower on enemy ground",
   "micro-antisnowball@0.1.0": "All three anti-snowball rules",
   "micro-slow@0.1.0": "Slower pieces (240 ms per square)",
-  "micro-grace@0.1.0": "Grace pause at junctions",
+  "micro-grace@0.2.0": "Grace pause at junctions",
   "micro-queue2@0.1.0": "Queue turns two junctions ahead",
-  "micro-flow@0.1.0": "Grace pause + two-turn queue",
+  "micro-flow@0.2.0": "Grace pause + two-turn queue",
 };
 
 const DIR_NAMES: Record<Direction, string> = { [Dir.N]: "north", [Dir.E]: "east", [Dir.S]: "south", [Dir.W]: "west" };

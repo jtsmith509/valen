@@ -6,6 +6,8 @@ import {
   delta,
   exits,
   NEUTRAL,
+  shieldTicksLeft,
+  squareStatus,
   step,
   ticksToEnter,
   xy,
@@ -213,16 +215,15 @@ function drawSquareState(
   y: number,
   size: number,
 ): void {
-  const r = s.rules;
-  const age = s.tick - (s.claimedAt[c] as number);
-  const breach = s.breach[c] as number;
+  // How the square looks to the owner's opponent, as the engine defines it.
+  const status = squareStatus(s, (1 - o) as 0 | 1, c);
   const m = size * 0.14;
-  if (r.fortify && (breach !== NEUTRAL || age >= r.fortify.afterTicks)) {
+  if (status === "fortified" || status === "breached-by-me") {
     ctx.save();
     ctx.lineWidth = Math.max(1.5, size * 0.07);
-    if (breach !== NEUTRAL) {
+    if (status === "breached-by-me") {
       ctx.setLineDash([size * 0.12, size * 0.1]);
-      ctx.strokeStyle = THEME.playerPath[breach as 0 | 1];
+      ctx.strokeStyle = THEME.playerPath[(1 - o) as 0 | 1];
     } else {
       ctx.strokeStyle = THEME.playerPath[o];
     }
@@ -230,10 +231,10 @@ function drawSquareState(
     ctx.stroke();
     ctx.restore();
   }
-  const shield = r.shieldTicks ?? 0;
-  if (shield > 0 && age < shield) {
+  const left = shieldTicksLeft(s, c);
+  if (left > 0) {
     ctx.save();
-    ctx.globalAlpha = 0.25 + 0.6 * (1 - age / shield);
+    ctx.globalAlpha = 0.25 + 0.6 * (left / (s.rules.shieldTicks as number));
     ctx.strokeStyle = THEME.player[o];
     ctx.lineWidth = Math.max(1, size * 0.035);
     roundRect(ctx, x + 1, y + 1, size - 2, size - 2, size * 0.12);

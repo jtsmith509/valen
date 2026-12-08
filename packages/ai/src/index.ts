@@ -6,7 +6,6 @@ import {
   type Direction,
   directionBetween,
   exits,
-  NEUTRAL,
   opposite,
   type Piece,
   type PlayerId,
@@ -14,6 +13,7 @@ import {
   type Rng,
   slidePath,
   squareStatus,
+  ticksToEnter,
 } from "@valen/engine";
 
 /**
@@ -98,9 +98,14 @@ interface Plan {
   value: number;
 }
 
-/** One decision in progress: where it applies, what was chosen at onset, and when it may land. */
+/**
+ * One decision in progress: where it applies, what was chosen at onset, and when it may land.
+ * A decision belongs to one visit of its junction: `visit` is the piece's traversal count on arrival there,
+ * so returning to the same junction after a loop is a new decision.
+ */
 interface Decision {
   site: number;
+  visit: number;
   dir: Direction | null;
   fireTick: number;
   fired: boolean;
@@ -139,8 +144,9 @@ export class ArcadeAi {
 
     // Where is the next decision, and which way will the piece arrive there?
     let site: number;
+    let visit = s.stats[this.player].traversals;
     let arriving: Direction | null = null;
-    let travelTicks = 0; // roughly how long until the piece is at the decision site
+    let travelTicks = 0; // how long until the piece is at the decision site, by the engine's timing
     if (piece.heading === null) {
       site = piece.cell;
       this.next = null;
@@ -149,7 +155,7 @@ export class ArcadeAi {
       const holding = piece.grace > 0 && piece.buffered !== null;
       if (this.decision?.site === site && this.decision.fired && !holding) this.decision = null;
     } else {
-      if (!this.profile.buffersTurns) {
+      if (!this.profile.buffersTurns && s.rules.junctionDefault !== "straight") {
         this.decision = null;
         this.next = null;
         return [];
@@ -159,23 +165,35 @@ export class ArcadeAi {
       const end = path[path.length - 1];
       if (end === undefined) return [];
       site = end;
-      travelTicks = path.length * s.rules.traversalTicks - piece.progress;
+      visit += path.length;
+      travelTicks = this.pathTicks(s, path) - piece.progress;
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : piece.cell;
       arriving = directionBetween(s.board, prev, end);
+      if (!this.profile.buffersTurns) {
+        // A player who does not plan ahead only reacts on reaching a junction. Where pieces stop there, that is
+        // the stopped case above; under keep-straight rules the piece carries on, so arriving at a junction
+        // starts the decision for the next one, which lands after the usual latency.
+        const heading = piece.heading;
+        const atJunction =
+          piece.progress <= 1 && exits(s.board, piece.cell).filter((x) => x !== opposite(heading)).length >= 2;
+        const pending = this.decision !== null && this.decision.site === site && this.decision.visit === visit;
+        if (!pending && !atJunction) return [];
+      }
     }
 
     // The decision for the junction after next (two-turn queue) becomes the current one on arrival.
-    if (this.next && this.next.site === site && this.decision?.site !== site) {
+    const current = (d: Decision | null) => d !== null && d.site === site && d.visit === visit;
+    if (current(this.next) && !current(this.decision)) {
       this.decision = this.next;
       this.next = null;
     }
     // A new decision starts when its site first becomes the one in front of us. It is planned from what
     // is visible now and lands after the decision latency, even if the piece rounds corners meanwhile.
-    if (this.decision === null || this.decision.site !== site) {
-      this.decision = this.decide(s, site, arriving, travelTicks);
+    if (!current(this.decision)) {
+      this.decision = this.decide(s, site, visit, arriving, travelTicks);
       this.next = null;
     }
-    const d = this.decision;
+    const d = this.decision as Decision;
     if (d.dir === null) return [];
 
     if (piece.heading === null) {
@@ -199,10 +217,11 @@ export class ArcadeAi {
     const path = slidePath(s.board, d.site, d.dir);
     const site2 = path[path.length - 1];
     if (site2 === undefined) return [];
-    if (this.next === null || this.next.site !== site2) {
+    const visit2 = d.visit + path.length;
+    if (this.next === null || this.next.site !== site2 || this.next.visit !== visit2) {
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : d.site;
-      const travel = travelTicks + path.length * s.rules.traversalTicks;
-      this.next = this.decide(s, site2, directionBetween(s.board, prev, site2), travel);
+      const travel = travelTicks + this.pathTicks(s, path);
+      this.next = this.decide(s, site2, visit2, directionBetween(s.board, prev, site2), travel);
     }
     const n = this.next;
     if (n.fired || n.dir === null || s.tick < n.fireTick || n.dir === opposite(piece.heading)) return [];
@@ -210,14 +229,27 @@ export class ArcadeAi {
     return piece.queued === n.dir ? [] : [{ type: "move", dir: n.dir }];
   }
 
-  private decide(s: ArcadeState, site: number, arriving: Direction | null, travelTicks: number): Decision {
+  /** Ticks to travel `path` square by square under the active rules (slower entry into enemy squares included). */
+  private pathTicks(s: ArcadeState, path: readonly number[]): number {
+    let t = 0;
+    for (const c of path) t += ticksToEnter(s, this.player, c);
+    return t;
+  }
+
+  private decide(
+    s: ArcadeState,
+    site: number,
+    visit: number,
+    arriving: Direction | null,
+    travelTicks: number,
+  ): Decision {
     const jitter = this.profile.reactionJitterTicks ?? 0;
     const latency = this.profile.reactionTicks + (jitter > 0 ? this.rng.int(jitter + 1) : 0);
     // Time-dependent square values (shield expiry) are judged at when the piece can actually get there:
     // after the decision lands, and not before it reaches the site.
     this.leadTicks = Math.max(latency, travelTicks);
     const plan = this.choose(s, site, arriving);
-    return { site, dir: plan?.dir ?? null, fireTick: s.tick + latency, fired: false };
+    return { site, visit, dir: plan?.dir ?? null, fireTick: s.tick + latency, fired: false };
   }
 
   private choose(s: ArcadeState, from: number, arriving: Direction | null): Plan | null {
@@ -238,7 +270,7 @@ export class ArcadeAi {
     const targetDist = distanceToUnowned(s, this.player);
     let best: Plan | null = null;
     for (const d of options) {
-      const v = this.evaluate(s, from, d, this.profile.horizon, new Set<number>(), opponentCell, targetDist, 0, 0);
+      const v = this.evaluate(s, from, d, this.profile.horizon, new Set(), new Set(), opponentCell, targetDist, 0, 0);
       // Tiny deterministic jitter breaks ties without systematic bias.
       const value = v + this.rng.next() * 1e-6;
       if (!best || value > best.value) best = { dir: d, value };
@@ -253,16 +285,17 @@ export class ArcadeAi {
   }
 
   /**
-   * Value of entering a square, given the active rules. `etaTicks` is roughly when the piece would arrive,
-   * so a shield that will have expired by then is ignored. Fortified squares need two passes, so count half.
+   * Value of entering a square, judged as it will be when the piece gets there (`etaTicks` from now), if
+   * nothing else changes first: a shield that will have expired is ignored, and a square that will have been
+   * fortified by then needs two passes.
    */
   private squareValue(s: ArcadeState, c: number, etaTicks: number): number {
-    const st = squareStatus(s, this.player, c);
     const w = this.profile.enemyWeight;
-    switch (st) {
+    switch (squareStatus(s, this.player, c, s.tick + etaTicks)) {
       case "neutral":
         return 1;
       case "own":
+      case "shielded":
         return 0;
       case "breached-by-enemy":
         return 0.5;
@@ -270,21 +303,22 @@ export class ArcadeAi {
       case "breached-by-me":
         return w;
       case "fortified":
+        // Half the value per pass: the first breaches it, a second pass in the same plan takes it.
         return w * 0.5;
-      case "shielded": {
-        const age = s.tick + etaTicks - (s.claimedAt[c] as number);
-        return age >= (s.rules.shieldTicks ?? 0) ? w : 0;
-      }
     }
   }
 
-  /** Best achievable claim rate (value per square travelled) along slide sequences. */
+  /**
+   * Best achievable claim rate (value per square-time travelled) along slide sequences. Time is in units of one
+   * standard traversal and follows the engine's entry timing, so slower entry into enemy squares costs time.
+   */
   private evaluate(
     s: ArcadeState,
     from: number,
     d: Direction,
     depth: number,
     claimed: Set<number>,
+    breached: Set<number>,
     opponentCell: number,
     targetDist: number[],
     gainSoFar: number,
@@ -297,19 +331,26 @@ export class ArcadeAi {
 
     let gain = gainSoFar;
     const added: number[] = [];
-    let extraTime = 0;
+    const addedBreach: number[] = [];
     const T = s.rules.traversalTicks;
-    for (const [k, c] of path.entries()) {
-      const o = s.owner[c] as number;
-      if (o !== NEUTRAL && o !== this.player) extraTime += (s.rules.enemyExtraTicks ?? 0) / T;
+    let time = timeSoFar;
+    for (const c of path) {
+      time += ticksToEnter(s, this.player, c) / T;
       if (claimed.has(c)) continue;
-      const v = this.squareValue(s, c, this.leadTicks + (timeSoFar + k + 1) * T);
+      const eta = this.leadTicks + time * T;
+      const v = this.squareValue(s, c, eta);
       if (v <= 0) continue;
       gain += v;
-      claimed.add(c);
-      added.push(c);
+      const fortified = squareStatus(s, this.player, c, s.tick + eta) === "fortified";
+      if (fortified && !breached.has(c)) {
+        breached.add(c); // first pass breaches it; a later pass in this plan can still take it
+        addedBreach.push(c);
+      } else {
+        claimed.add(c);
+        added.push(c);
+      }
     }
-    const time = timeSoFar + path.length + extraTime + 1;
+    time += 1;
     const end = path[path.length - 1] as number;
     // When nothing is left to claim nearby, steer toward the closest unclaimed territory.
     let best = (gain + 0.5 / (1 + (targetDist[end] ?? 64))) / time;
@@ -318,10 +359,14 @@ export class ArcadeAi {
       const arriving = directionBetween(s.board, prev, end);
       for (const nd of exits(s.board, end)) {
         if (arriving !== null && nd === opposite(arriving)) continue;
-        best = Math.max(best, this.evaluate(s, end, nd, depth - 1, claimed, opponentCell, targetDist, gain, time));
+        best = Math.max(
+          best,
+          this.evaluate(s, end, nd, depth - 1, claimed, breached, opponentCell, targetDist, gain, time),
+        );
       }
     }
     for (const c of added) claimed.delete(c);
+    for (const c of addedBreach) breached.delete(c);
     return best;
   }
 }
