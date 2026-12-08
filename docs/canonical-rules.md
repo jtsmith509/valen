@@ -28,8 +28,11 @@ This file describes the rules the code actually enforces. The machine-readable s
 
 ### Commands
 
-`move(direction)`, `stop`, `resign`. Commands for a tick are applied before movement resolution. A command
-affects only its issuer's piece, so the order the two players' commands are applied cannot matter.
+`move(direction)`, `stop`, `resign`. Each tick first runs the **terminal phase**: if either player's
+commands for that tick include `resign`, the match ends on that tick (see End of match) and none of that
+tick's movement commands are applied. Otherwise movement commands are applied before movement resolution. A
+movement command affects only its issuer's piece, so the order the two players' commands are applied cannot
+matter.
 Illegal commands (no path in that direction while stopped) are ignored and change nothing.
 
 - **Stopped piece + move:** starts travelling that way if a path exists.
@@ -62,19 +65,31 @@ friendly squares are unchanged. Ownership persists after the piece leaves. Start
 
 ### End of match
 
-Checked after every tick, in this order:
+1. **Resignation (terminal phase, before movement):** a resignation consumes its tick: the tick counter
+   advances, no piece moves, and the match ends in the opponent's favour. If both players resign in the same
+   tick, the match is a **draw**. The result's tick is the tick after the resignation (like every other result).
 
-1. **Dominance:** a player holding at least 58 squares for 150 consecutive ticks wins. Dropping below 58
-   resets the count.
-2. **Time:** at tick 6,000 the player with more squares wins; equal squares is a draw.
-3. **Resignation** ends the match immediately in the opponent's favour.
+Then, after movement on every tick, in this order:
 
-A finished match accepts no further ticks.
+2. **Dominance:** a player holding at least 58 squares for 150 consecutive ticks wins. Dropping below 58
+   resets the count. (Under a valid ruleset only one player can qualify; if both ever did, neither leads.)
+3. **Time:** at tick 6,000 the player with more squares wins; equal squares is a draw.
+
+A finished match accepts no further ticks or commands.
+
+A ruleset must fit its board: `createMatch` rejects combinations where the dominance threshold is not a
+strict majority of the board's squares, the start squares are invalid, or timing values are not positive.
 
 ### Replays
 
 A replay stores the ruleset key, the full board topology (with seed and generator version), and every
-command with its tick. Re-simulating it reproduces the final state hash exactly.
+command with the tick it was issued for. Commands recorded at tick *t* are applied by the step from *t* to
+*t*+1, and the replay runs until the recorded final tick, so every ending, resignation included, is
+reproduced. Verification compares a digest of the canonical state (`canonicalState`): ruleset identity and
+parameters, board topology, tick, ownership, counts, every piece field, all player statistics, dominance and
+the result. The digest detects divergence; it is not a cryptographic integrity check.
+
+Board seeds are unsigned 32-bit integers (0 to 4,294,967,295) everywhere: generator, URLs and replays.
 
 ## Experimental ruleset `micro-straight@0.1.0`
 

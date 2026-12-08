@@ -2,9 +2,29 @@
 
 ## Unreleased
 
+### Correctness fixes from the Milestone 1 code review (`docs/reviews/2026-12-m1-code-review.md`)
+
+- Engine: resignation is a terminal phase that sees both players' inputs, consumes a tick, and blocks that
+  tick's movement. Simultaneous resignation is a draw. Replays now reproduce resignations (they did not).
+- Engine: `canonicalState` / `stateHash` cover all consequential state (statistics, counts, rules, board).
+- Engine: `createMatch` validates that the ruleset fits the board; simultaneous dominance cannot favour player 0.
+- Engine: `mirrorState` helper; mirrored-fairness tests now use independent schedules with stops and
+  resignations, swapped players and a rotated panel, full-state comparison every tick, full-length matches
+  and collision-heavy panels. Stronger slide-path, dead-end, reversal, stop and immutability tests.
+- AI: one decision-latency model (`reactionTicks`) for moving and stopped pieces, replacing
+  `anticipationTicks`; decisions keep their deadline through forced corners; orientation-relative
+  tie-breaking (mirrored positions give mirrored decisions); optional `reactionJitterTicks`; unknown
+  difficulty ids resolve to the profile actually used. Legality, non-mutation and mirror tests.
+- Sim: seed-clustered bootstrap intervals (joint across the matrix for field standings, exact bound for
+  sweeps), seed counts in reports, harness tick budget with censored games, AI seeds tied to competitors, worker
+  error/exit handling, "score-equivalent Elo" naming. `skill-vs-speed` uses the shared round robin.
+- Web: always-visible touch pad (can be hidden), swipe with single-pointer ownership and pointer capture,
+  keyboard-activatable pad, Space/Enter keep working on focused buttons, key repeat ignored, pause on hidden
+  page, bounded simulation debt with a lag notice, clamped interpolation, resign works while paused or counting
+  down, seed 0 and the full uint32 seed range in URLs, safe board generation fallback, fewer live announcements.
+
 - Experimental ruleset `micro-straight@0.1.0` (keep straight at junctions) behind a `junctionDefault` rules
   field and a "Junctions" selector in the web prototype. Rulesets now carry a feature maturity.
-- AI profiles gained `anticipationTicks` (reaction delay on queued turns). Existing profiles are unchanged (0).
 - `pnpm sim:junction` experiment and a reusable worker-thread round robin (`packages/sim/src/round-robin.ts`).
 
 - `@valen/sim`: designer simulation harness (paired seeds, swapped sides, worker threads) and the

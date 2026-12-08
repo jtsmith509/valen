@@ -12,7 +12,7 @@
  */
 import type { AiProfile } from "@valen/ai";
 import { type ArcadeRules, type BoardComplexity, MICRO_RULES_V0_1, MICRO_STRAIGHT_RULES_V0_1 } from "@valen/engine";
-import { type Competitor, eloFromScore, type GameRecord, summarize } from "./index.js";
+import { type Competitor, fmtElo, fmtScore, type GameRecord, pct, summarize } from "./index.js";
 import { type RoundRobin, roundRobin } from "./round-robin.js";
 
 const SPEEDS = [
@@ -35,7 +35,6 @@ function competitors(): Competitor[] {
         id: `${b.id}-${sp.id}`,
         label: `${b.label}, ${sp.label}`,
         reactionTicks: sp.ticks,
-        anticipationTicks: sp.ticks,
         horizon: b.horizon,
         blunderRate: b.blunderRate,
         buffersTurns: true,
@@ -49,7 +48,6 @@ function competitors(): Competitor[] {
       id: "planner-240-noplan",
       label: "Planner, 240 ms, never plans ahead",
       reactionTicks: 12,
-      anticipationTicks: 12,
       horizon: 3,
       blunderRate: 0,
       buffersTurns: false,
@@ -58,8 +56,6 @@ function competitors(): Competitor[] {
   });
   return list;
 }
-
-const pct = (x: number) => `${(100 * x).toFixed(1)}%`;
 
 async function main() {
   const perSeed = Number(process.argv[2] ?? 100);
@@ -82,19 +78,26 @@ async function main() {
   for (const r of rulesets) runs.push(await roundRobin(comps, seeds, complexity, r));
 
   const idx = (id: string) => comps.findIndex((c) => c.id === id);
-  const vsField = (rr: RoundRobin, i: number) => summarize(comps.flatMap((_, j) => (i === j ? [] : rr.games(i, j))));
+  const fieldCi = (rr: RoundRobin, id: string) => {
+    const st = rr.standings().find((x) => x.competitor.id === id);
+    return st ? fmtScore({ ...st.summary, ci95: st.fieldCi95 }) : "";
+  };
   const h2h = (rr: RoundRobin, a: string, b: string) => summarize(rr.games(idx(a), idx(b)));
   const out: string[] = [];
   const total = runs.reduce((t, r) => t + r.all().length, 0);
   out.push(`# Junction rule experiment: ${complexity} boards`);
   out.push("");
   out.push(
-    `${total.toLocaleString()} games (${perSeed} seeds per pairing per ruleset, sides swapped). ` +
+    `${total.toLocaleString()} games (${perSeed} board seeds per pairing per ruleset, sides swapped). ` +
+      "Intervals: 95% bootstrap resampling whole seeds. " +
       `Rulesets: ${rulesets.map((r) => `${r.id}@${r.version}`).join(" vs ")}. ` +
       `Runtime ${runs.reduce((t, r) => t + r.seconds, 0).toFixed(0)} s.`,
   );
   out.push("");
-  out.push("All competitors plan their next turn while sliding; the decision lands after their reaction delay.");
+  out.push(
+    "All competitors start deciding the next junction as soon as it is the next one ahead; each decision lands " +
+      "after the competitor's decision latency, moving or stopped.",
+  );
   out.push("");
 
   for (const [ri, rr] of runs.entries()) {
@@ -103,11 +106,9 @@ async function main() {
     out.push(`| | ${SPEEDS.map((s) => s.label).join(" | ")} |`);
     out.push(`| --- | ${SPEEDS.map(() => "---:").join(" | ")} |`);
     for (const b of BRAINS) {
-      out.push(
-        `| ${b.label} | ${SPEEDS.map((sp) => pct(vsField(rr, idx(`${b.id}-${sp.id}`)).scoreRate)).join(" | ")} |`,
-      );
+      out.push(`| ${b.label} | ${SPEEDS.map((sp) => fieldCi(rr, `${b.id}-${sp.id}`)).join(" | ")} |`);
     }
-    out.push(`| Planner, 240 ms, never plans ahead | | | ${pct(vsField(rr, idx("planner-240-noplan")).scoreRate)} | |`);
+    out.push(`| Planner, 240 ms, never plans ahead | | | ${fieldCi(rr, "planner-240-noplan")} | |`);
     out.push("");
   }
 
@@ -131,7 +132,7 @@ async function main() {
   for (const [a, b] of pairs) {
     const cells = runs.map((rr) => {
       const s = h2h(rr, a, b);
-      return `${pct(s.scoreRate)} ± ${pct(s.ci95)}`;
+      return fmtScore(s);
     });
     out.push(`| ${comps[idx(a)]?.profile.label} | ${comps[idx(b)]?.profile.label} | ${cells.join(" | ")} |`);
   }
@@ -142,14 +143,16 @@ async function main() {
   out.push(`| Measure | ${rulesets.map((r) => r.id).join(" | ")} |`);
   out.push(`| --- | ${rulesets.map(() => "---:").join(" | ")} |`);
   const metric = (name: string, f: (rr: RoundRobin) => string) => out.push(`| ${name} | ${runs.map(f).join(" | ")} |`);
-  const eloGap = (rr: RoundRobin, a: string, b: string) => eloFromScore(h2h(rr, a, b).scoreRate).toFixed(0);
-  metric("Elo value of 140 ms faster reflexes (planner 100 vs 240 ms)", (rr) =>
+  const eloGap = (rr: RoundRobin, a: string, b: string) => fmtElo(h2h(rr, a, b));
+  metric("Score-equivalent Elo of 140 ms faster reflexes (planner 100 vs 240 ms)", (rr) =>
     eloGap(rr, "planner-100", "planner-240"),
   );
-  metric("Elo value of better judgement (planner vs greedy, both 240 ms)", (rr) =>
+  metric("Score-equivalent Elo of better judgement (planner vs greedy, both 240 ms)", (rr) =>
     eloGap(rr, "planner-240", "greedy-240"),
   );
-  metric("Elo value of route sense (greedy vs random, both 240 ms)", (rr) => eloGap(rr, "greedy-240", "random-240"));
+  metric("Score-equivalent Elo of route sense (greedy vs random, both 240 ms)", (rr) =>
+    eloGap(rr, "greedy-240", "random-240"),
+  );
   const all = (rr: RoundRobin): GameRecord[] => rr.all();
   metric("Cyan (southern start) score", (rr) =>
     pct(all(rr).reduce((t, g) => t + (g.cyan === "a" ? g.scoreA : 1 - g.scoreA), 0) / all(rr).length),

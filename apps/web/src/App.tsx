@@ -1,18 +1,20 @@
-import { AI_PROFILES } from "@valen/ai";
+import { AI_PROFILES, resolveAiProfileId } from "@valen/ai";
 import {
   type BoardComplexity,
   type Command,
   combinedTraversals,
   Dir,
   type Direction,
+  exits,
   PLATEAU_NAMES,
+  pieceOf,
   plateau,
   remainingTicks,
   score,
 } from "@valen/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BRAND } from "./brand.js";
-import { GameController, type MatchSetup } from "./game/controller.js";
+import { GameController, type MatchSetup, parseSeed, randomSeed } from "./game/controller.js";
 import { renderBoard } from "./game/render.js";
 
 const KEY_DIRS: Record<string, Direction> = {
@@ -30,19 +32,44 @@ const KEY_DIRS: Record<string, Direction> = {
   A: Dir.W,
 };
 
-const randomSeed = () => Math.floor(Math.random() * 1_000_000);
-
 function readInitialSetup(): MatchSetup {
   const q = new URLSearchParams(window.location.search);
-  const seed = Number(q.get("seed"));
   const complexity = q.get("board") as BoardComplexity | null;
   return {
-    seed: Number.isFinite(seed) && seed > 0 ? seed : randomSeed(),
+    seed: parseSeed(q.get("seed")) ?? randomSeed(),
     complexity: complexity && ["beginner", "advanced", "expert"].includes(complexity) ? complexity : "beginner",
-    difficulty: q.get("ai") ?? "novice",
+    difficulty: q.has("ai") ? resolveAiProfileId(q.get("ai")) : "novice",
     junctions: q.get("junctions") === "straight" ? "straight" : "stop",
   };
 }
+
+const DIR_NAMES: Record<Direction, string> = { [Dir.N]: "north", [Dir.E]: "east", [Dir.S]: "south", [Dir.W]: "west" };
+
+/** Touch pad visibility: shown everywhere by default; desktop players can hide it. */
+function useTouchPadSetting(): [boolean, (v: boolean) => void] {
+  const [show, setShow] = useState(() => {
+    try {
+      return window.localStorage.getItem("valen.touchpad") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const update = (v: boolean) => {
+    setShow(v);
+    try {
+      window.localStorage.setItem("valen.touchpad", v ? "on" : "off");
+    } catch {
+      // Storage may be unavailable in sandboxed frames; the setting then lasts for this visit.
+    }
+  };
+  return [show, update];
+}
+
+/** Activate a control without leaving keyboard focus on it after a mouse or touch press. */
+const pressed = (fn: () => void) => (e: React.MouseEvent<HTMLElement>) => {
+  fn();
+  if (e.detail > 0) e.currentTarget.blur();
+};
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(
@@ -106,17 +133,34 @@ export function App() {
     return () => cancelAnimationFrame(raf);
   }, [game]);
 
+  // Pause when the page is hidden instead of letting the clock skew (tab switch, phone lock).
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden) game.pauseForBackground();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [game]);
+
   const send = useCallback((cmd: Command) => game.input(cmd), [game]);
+  const [showPad, setShowPad] = useTouchPadSetting();
 
   const startMatch = useCallback(
     (next: MatchSetup) => {
-      setSetup(next);
-      game.restart(next);
+      try {
+        game.restart(next);
+      } catch (e) {
+        console.error("could not start that board", e);
+        return;
+      }
+      swipe.current = null;
+      const used = game.setup; // the board and opponent actually in play
+      setSetup(used);
       const q = new URLSearchParams({
-        seed: String(next.seed),
-        board: next.complexity,
-        ai: next.difficulty,
-        junctions: next.junctions,
+        seed: String(used.seed),
+        board: used.complexity,
+        ai: used.difficulty,
+        junctions: used.junctions,
       });
       try {
         window.history.replaceState(null, "", `?${q}`);
@@ -133,6 +177,15 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Space and Enter on a focused button activate that button, as usual.
+      if (e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter")) return;
+      // Movement is edge-triggered: operating-system key repeat must not re-queue turns or toggle
+      // pause/restart/new board, so repeats are swallowed.
+      if (e.repeat) {
+        if (KEY_DIRS[e.key] !== undefined || e.key === " ") e.preventDefault();
+        return;
+      }
       const dir = KEY_DIRS[e.key];
       if (dir !== undefined) {
         e.preventDefault();
@@ -152,10 +205,19 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [game, send, rematch, newBoard]);
 
-  // Swipes on the board: broad gestures, never precise taps on cells (spec 11, 12.2).
+  // Swipes on the board: broad gestures, never precise taps on cells (spec 11, 12.2). One pointer owns
+  // the gesture at a time; other fingers are ignored, and only the owner ending or being cancelled
+  // clears it. Holding and changing direction chains turns without lifting.
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
-  const onPointerDown = (e: React.PointerEvent) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (swipe.current !== null) return; // another finger already owns the gesture
+    if ((e.target as HTMLElement).closest("button")) return; // overlay buttons keep normal clicks
     swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Capture is best effort (unsupported pointer types).
+    }
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const st = swipe.current;
@@ -167,9 +229,19 @@ export function App() {
     send({ type: "move", dir });
     swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
   };
-  const onPointerUp = () => {
-    swipe.current = null;
+  const onPointerEnd = (e: React.PointerEvent) => {
+    if (swipe.current?.id === e.pointerId) swipe.current = null;
   };
+  const padPress = (cmd: Command) => ({
+    // Pointer down for touch latency; keyboard activation (Enter/Space, detail 0) through click.
+    onPointerDown: (e: React.PointerEvent) => {
+      e.preventDefault();
+      send(cmd);
+    },
+    onClick: (e: React.MouseEvent) => {
+      if (e.detail === 0) send(cmd);
+    },
+  });
 
   const s = game.state;
   const remaining = remainingTicks(s);
@@ -181,6 +253,20 @@ export function App() {
   const domFrac = dom.player === null ? 0 : dom.ticks / s.rules.dominanceTicks;
   const countdown = game.countdownMs > 0 ? Math.ceil(game.countdownMs / 800) : 0;
   const result = s.result;
+  const me = pieceOf(s, 0);
+  const pos = `column ${(me.cell % s.board.width) + 1}, row ${Math.floor(me.cell / s.board.width) + 1}`;
+  const boardLabel =
+    `Game board. Your piece is at ${pos}, ${me.heading === null ? "stopped" : `moving ${DIR_NAMES[me.heading]}`}. ` +
+    `Paths from here: ${exits(s.board, me.cell)
+      .map((d) => DIR_NAMES[d])
+      .join(", ")}.`;
+  const announcement = result
+    ? `${result.winner === null ? "Draw" : result.winner === 0 ? "Victory" : "Defeat"}.`
+    : game.paused
+      ? "Paused."
+      : countdown > 0
+        ? "Get ready."
+        : "";
 
   return (
     <div className="app">
@@ -194,7 +280,10 @@ export function App() {
         </div>
       </header>
 
-      <section className="scoreboard" aria-live="polite">
+      <div className="sr-only" aria-live="polite">
+        {announcement}
+      </div>
+      <section className="scoreboard">
         <div className="side cyan">
           <div className="label">{BRAND.players[0]} · You</div>
           <div className="score">{cyan.toFixed(1)}</div>
@@ -208,7 +297,7 @@ export function App() {
         </div>
         <div className="side amber">
           <div className="label">
-            {BRAND.players[1]} · {AI_PROFILES.find((p) => p.id === setup.difficulty)?.label ?? "AI"}
+            {BRAND.players[1]} · {AI_PROFILES.find((p) => p.id === setup.difficulty)?.label}
           </div>
           <div className="score">{amber.toFixed(1)}</div>
           <div className="sub">{s.counts[1]} squares</div>
@@ -248,14 +337,15 @@ export function App() {
         ref={wrapRef}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onLostPointerCapture={onPointerEnd}
       >
-        <canvas ref={canvasRef} className="board" aria-label="Game board" />
+        <canvas ref={canvasRef} className="board" role="img" aria-label={boardLabel} />
         {countdown > 0 && !result && (
           <div className="overlay soft">
             <div className="count">{countdown}</div>
-            <div className="hint">Arrows / WASD or swipe to move · Space stops</div>
+            <div className="hint">Swipe on the board or use the touch pad · Arrows / WASD · Space stops</div>
           </div>
         )}
         {game.paused && !result && (
@@ -292,43 +382,25 @@ export function App() {
         )}
       </main>
 
-      <nav className="dpad" aria-label="Movement controls">
-        <button
-          type="button"
-          className="up"
-          aria-label="Move north"
-          onPointerDown={() => send({ type: "move", dir: Dir.N })}
-        >
-          ▲
-        </button>
-        <button
-          type="button"
-          className="left"
-          aria-label="Move west"
-          onPointerDown={() => send({ type: "move", dir: Dir.W })}
-        >
-          ◀
-        </button>
-        <button type="button" className="stop" aria-label="Stop" onPointerDown={() => send({ type: "stop" })}>
-          ■
-        </button>
-        <button
-          type="button"
-          className="right"
-          aria-label="Move east"
-          onPointerDown={() => send({ type: "move", dir: Dir.E })}
-        >
-          ▶
-        </button>
-        <button
-          type="button"
-          className="down"
-          aria-label="Move south"
-          onPointerDown={() => send({ type: "move", dir: Dir.S })}
-        >
-          ▼
-        </button>
-      </nav>
+      {showPad && (
+        <nav className="dpad" aria-label="Touch pad">
+          <button type="button" className="up" aria-label="Move north" {...padPress({ type: "move", dir: Dir.N })}>
+            ▲
+          </button>
+          <button type="button" className="left" aria-label="Move west" {...padPress({ type: "move", dir: Dir.W })}>
+            ◀
+          </button>
+          <button type="button" className="stop" aria-label="Stop" {...padPress({ type: "stop" })}>
+            ■
+          </button>
+          <button type="button" className="right" aria-label="Move east" {...padPress({ type: "move", dir: Dir.E })}>
+            ▶
+          </button>
+          <button type="button" className="down" aria-label="Move south" {...padPress({ type: "move", dir: Dir.S })}>
+            ▼
+          </button>
+        </nav>
+      )}
 
       <section className="telemetry">
         <Stat label="Your traversals" value={s.stats[0].traversals} />
@@ -371,23 +443,33 @@ export function App() {
           </select>
         </label>
         <span className="seed">Board #{setup.seed}</span>
-        <button type="button" onClick={rematch}>
+        <button type="button" onClick={pressed(rematch)}>
           Restart
         </button>
-        <button type="button" onClick={newBoard}>
+        <button type="button" onClick={pressed(newBoard)}>
           New board
         </button>
-        <button type="button" onClick={() => game.togglePause()} disabled={!!result}>
+        <button type="button" onClick={pressed(() => game.togglePause())} disabled={!!result}>
           {game.paused ? "Resume" : "Pause"}
         </button>
-        <button type="button" onClick={() => send({ type: "resign" })} disabled={!!result}>
+        <button type="button" onClick={pressed(() => game.resign())} disabled={!!result}>
           Resign
         </button>
+        <label className="check">
+          <input type="checkbox" checked={showPad} onChange={(e) => setShowPad(e.target.checked)} />
+          Touch pad
+        </label>
         <label className="check">
           <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedMotion(e.target.checked)} />
           Reduced effects
         </label>
       </section>
+
+      {game.lagMs > 500 && (
+        <div className="lag" role="status">
+          This device fell {(game.lagMs / 1000).toFixed(1)} s behind real time; the match clock ran slower.
+        </div>
+      )}
 
       <footer className="help">
         Every square your piece passes through becomes yours. Pieces slide along paths and{" "}

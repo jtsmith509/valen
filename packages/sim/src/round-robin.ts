@@ -1,10 +1,18 @@
 /// <reference types="node" />
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
-import type { ArcadeRules, BoardComplexity } from "@valen/engine";
-import { type Competitor, type GameRecord, playPairing } from "./index.js";
+import { type ArcadeRules, type BoardComplexity, createRng } from "@valen/engine";
+import {
+  BOOTSTRAP_REPLICATES,
+  type Competitor,
+  type GameRecord,
+  playPairing,
+  type Summary,
+  summarize,
+} from "./index.js";
 
 interface Job {
+  id: number;
   key: string;
   a: Competitor;
   b: Competitor;
@@ -13,32 +21,58 @@ interface Job {
   rules: ArcadeRules;
 }
 
+type WorkerReply = { id: number; key: string; games: GameRecord[] } | { id: number; key: string; error: string };
+
 if (!isMainThread && parentPort) {
   parentPort.on("message", (job: Job | null) => {
     if (job === null) process.exit(0);
-    parentPort?.postMessage({ key: job.key, games: playPairing(job.a, job.b, job.seeds, job.complexity, job.rules) });
+    try {
+      const games = playPairing(job.a, job.b, job.seeds, { complexity: job.complexity, rules: job.rules });
+      parentPort?.postMessage({ id: job.id, key: job.key, games } satisfies WorkerReply);
+    } catch (e) {
+      parentPort?.postMessage({
+        id: job.id,
+        key: job.key,
+        error: String((e as Error)?.stack ?? e),
+      } satisfies WorkerReply);
+    }
   });
+}
+
+export interface Standing {
+  readonly competitor: Competitor;
+  readonly summary: Summary;
+  /** 95% interval resampling the same seeds across the whole matchup matrix. */
+  readonly fieldCi95: readonly [number, number];
 }
 
 export interface RoundRobin {
   readonly competitors: readonly Competitor[];
+  readonly seeds: readonly number[];
+  readonly rules: ArcadeRules;
   /** Games between i and j from i's point of view. */
   games(i: number, j: number): GameRecord[];
   all(): GameRecord[];
+  standings(): Standing[];
   seconds: number;
 }
 
-/** Full round robin across worker threads. Competitors and rules are plain data, so they cross threads. */
+/**
+ * Full round robin across worker threads. Competitors and rules are plain data, so they cross threads.
+ * A worker error, a failed job or a worker exiting early rejects with the job that failed.
+ */
 export async function roundRobin(
   competitors: readonly Competitor[],
   seeds: number[],
   complexity: BoardComplexity,
   rules: ArcadeRules,
+  progress?: (done: number, total: number) => void,
 ): Promise<RoundRobin> {
   const jobs: Job[] = [];
   for (let a = 0; a < competitors.length; a++)
     for (let b = a + 1; b < competitors.length; b++)
       jobs.push({
+        id: jobs.length,
         key: `${a}:${b}`,
         a: competitors[a] as Competitor,
         b: competitors[b] as Competitor,
@@ -48,21 +82,40 @@ export async function roundRobin(
       });
   const results = new Map<string, GameRecord[]>();
   const started = Date.now();
-  await new Promise<void>((resolve, reject) => {
-    let next = 0;
-    let done = 0;
-    for (let t = 0; t < Math.max(1, availableParallelism()); t++) {
-      const w = new Worker(new URL(import.meta.url), { execArgv: ["--import", "tsx"] });
-      const feed = () => w.postMessage(next < jobs.length ? jobs[next++] : null);
-      w.on("error", reject);
-      w.on("message", (m: { key: string; games: GameRecord[] }) => {
-        results.set(m.key, m.games);
-        if (++done === jobs.length) resolve();
-        feed();
+  if (jobs.length > 0) {
+    const workers: Worker[] = [];
+    try {
+      await new Promise<void>((resolve, reject) => {
+        let next = 0;
+        let done = 0;
+        const threads = Math.max(1, Math.min(availableParallelism(), jobs.length));
+        for (let t = 0; t < threads; t++) {
+          const w = new Worker(new URL(import.meta.url), { execArgv: ["--import", "tsx"] });
+          workers.push(w);
+          let current: Job | null = null;
+          const feed = () => {
+            current = next < jobs.length ? (jobs[next++] as Job) : null;
+            w.postMessage(current);
+          };
+          w.on("error", (e) => reject(new Error(`worker failed on job ${current?.key ?? "-"}: ${e.message}`)));
+          w.on("exit", (code) => {
+            if (current !== null) reject(new Error(`worker exited (code ${code}) during job ${current.key}`));
+          });
+          w.on("message", (m: WorkerReply) => {
+            if ("error" in m) return reject(new Error(`job ${m.key} failed: ${m.error}`));
+            results.set(m.key, m.games);
+            done++;
+            progress?.(done, jobs.length);
+            if (done === jobs.length) resolve();
+            feed();
+          });
+          feed();
+        }
       });
-      feed();
+    } finally {
+      await Promise.all(workers.map((w) => w.terminate()));
     }
-  });
+  }
   const games = (i: number, j: number): GameRecord[] => {
     if (i < j) return results.get(`${i}:${j}`) ?? [];
     return (results.get(`${j}:${i}`) ?? []).map((g) => ({
@@ -73,5 +126,55 @@ export async function roundRobin(
       cyan: g.cyan === "a" ? "b" : "a",
     }));
   };
-  return { competitors, games, all: () => [...results.values()].flat(), seconds: (Date.now() - started) / 1000 };
+  const standings = (): Standing[] => fieldStandings(competitors, seeds, games);
+  return {
+    competitors,
+    seeds,
+    rules,
+    games,
+    all: () => [...results.values()].flat(),
+    standings,
+    seconds: (Date.now() - started) / 1000,
+  };
+}
+
+/**
+ * Score against the whole field with a joint seed bootstrap: each replicate resamples board seeds once
+ * and applies the same draw to every pairing, so the shared-seed correlation across the matrix is kept.
+ */
+export function fieldStandings(
+  competitors: readonly Competitor[],
+  seeds: readonly number[],
+  games: (i: number, j: number) => GameRecord[],
+  replicates = BOOTSTRAP_REPLICATES,
+): Standing[] {
+  const seedIndex = new Map(seeds.map((s, i) => [s, i]));
+  return competitors.map((competitor, i) => {
+    const all = competitors.flatMap((_, j) => (i === j ? [] : games(i, j)));
+    const sum = new Array<number>(seeds.length).fill(0);
+    const cnt = new Array<number>(seeds.length).fill(0);
+    for (const g of all) {
+      const k = seedIndex.get(g.seed) as number;
+      sum[k] = (sum[k] as number) + g.scoreA;
+      cnt[k] = (cnt[k] as number) + 1;
+    }
+    const rng = createRng(0xf1e1d); // the same seed draws for every competitor
+    const stats: number[] = [];
+    for (let r = 0; r < replicates; r++) {
+      let s = 0;
+      let c = 0;
+      for (let n = 0; n < seeds.length; n++) {
+        const k = rng.int(seeds.length);
+        s += sum[k] as number;
+        c += cnt[k] as number;
+      }
+      stats.push(c ? s / c : 0.5);
+    }
+    stats.sort((x, y) => x - y);
+    return {
+      competitor,
+      summary: summarize(all),
+      fieldCi95: [stats[Math.floor(0.025 * replicates)] as number, stats[Math.ceil(0.975 * replicates) - 1] as number],
+    };
+  });
 }

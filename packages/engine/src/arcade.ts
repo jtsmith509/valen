@@ -61,7 +61,29 @@ export interface ArcadeState {
 
 const emptyStats = (): PlayerStats => ({ traversals: 0, commands: 0, currentChain: 0, longestChain: 0, collisions: 0 });
 
+/**
+ * Reasons a ruleset cannot be played on a board, or an empty list. Guards experiments that combine
+ * alternate panel sizes with fixed rules (e.g. a 58-square dominance threshold on a 36-square panel).
+ */
+export function compatibilityProblems(rules: ArcadeRules, board: Board): string[] {
+  const n = cellCount(board);
+  const problems: string[] = [];
+  const posInt = (x: number) => Number.isInteger(x) && x > 0;
+  if (board.masks.length !== n) problems.push(`board has ${board.masks.length} masks for ${n} cells`);
+  const [a, b] = board.starts;
+  if (!(a >= 0 && a < n && b >= 0 && b < n) || a === b) problems.push("start squares must be two distinct cells");
+  if (!posInt(rules.tickMs) || !posInt(rules.traversalTicks) || !posInt(rules.dominanceTicks))
+    problems.push("tickMs, traversalTicks and dominanceTicks must be positive integers");
+  if (rules.durationTicks !== null && !posInt(rules.durationTicks)) problems.push("durationTicks must be positive");
+  if (!(Number.isInteger(rules.dominanceCells) && rules.dominanceCells > n / 2 && rules.dominanceCells <= n))
+    problems.push(`dominanceCells ${rules.dominanceCells} must be a majority of the ${n} cells and at most ${n}`);
+  return problems;
+}
+
 export function createMatch(rules: ArcadeRules, board: Board): ArcadeState {
+  const problems = compatibilityProblems(rules, board);
+  if (problems.length > 0)
+    throw new Error(`ruleset ${rules.id}@${rules.version} incompatible with board: ${problems.join("; ")}`);
   const owner = new Array<number>(cellCount(board)).fill(NEUTRAL);
   const [s0, s1] = board.starts;
   owner[s0] = 0;
@@ -118,17 +140,13 @@ export function pieceOf(s: ArcadeState, p: PlayerId): Piece {
 }
 
 /**
- * Apply one command for one player. Commands only ever touch the issuing player's own piece, so the
- * order in which the two players' commands are applied within a tick cannot matter.
- * Illegal commands are ignored and do not mutate state.
+ * Apply one movement command for one player. Commands only ever touch the issuing player's own piece,
+ * so the order in which the two players' commands are applied within a tick cannot matter.
+ * Illegal commands are ignored and do not mutate state. Resignation is not handled here: it is a
+ * separate terminal phase that sees both players' inputs at once (see stepMatch).
  */
 function applyCommand(s: ArcadeState, player: PlayerId, cmd: Command): void {
-  if (cmd.type === "resign") {
-    if (!s.result) {
-      s.result = { winner: (1 - player) as PlayerId, reason: "resignation", tick: s.tick, counts: [...s.counts] };
-    }
-    return;
-  }
+  if (cmd.type === "resign") return; // handled in the terminal phase of stepMatch
   const piece = pieceOf(s, player);
   if (cmd.type === "stop") {
     if (piece.heading !== null || piece.buffered !== null) s.stats[player].commands++;
@@ -166,6 +184,8 @@ function applyCommand(s: ArcadeState, player: PlayerId, cmd: Command): void {
   }
 }
 
+const isResign = (c: Command): boolean => c.type === "resign";
+
 function stopPiece(s: ArcadeState, piece: Piece): void {
   if (piece.heading !== null) s.events.push({ type: "stopped", piece: piece.id, cell: piece.cell });
   piece.heading = null;
@@ -182,8 +202,18 @@ function stopPiece(s: ArcadeState, piece: Piece): void {
 export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], readonly Command[]]): ArcadeState {
   if (s.result) return s;
   s.events = [];
+  // 0. Terminal phase (canonical rules: resignation). Both players' inputs are read together, so a
+  // simultaneous resignation is a draw rather than a win for whichever player is processed first.
+  // A resignation consumes the tick: it is a step like any other, so replays reproduce it, and no
+  // movement command in the same batch is applied after the match has been decided.
+  const resigned = [inputs[0].some(isResign), inputs[1].some(isResign)] as const;
+  if (resigned[0] || resigned[1]) {
+    s.tick++;
+    const winner: PlayerId | null = resigned[0] && resigned[1] ? null : resigned[0] ? 1 : 0;
+    s.result = { winner, reason: "resignation", tick: s.tick, counts: [s.counts[0], s.counts[1]] };
+    return s;
+  }
   for (const p of [0, 1] as const) for (const cmd of inputs[p]) applyCommand(s, p, cmd);
-  if (s.result) return s;
 
   // 1. Advance timers and collect movement intents from a shared snapshot (spec 7.9).
   const intents = new Map<number, number>(); // piece index -> target cell
@@ -278,8 +308,11 @@ function nextHeading(b: Board, pc: Piece, heading: Direction, junctionDefault: J
 
 function evaluateTerminal(s: ArcadeState): void {
   const { rules } = s;
-  const leader: PlayerId | null =
-    s.counts[0] >= rules.dominanceCells ? 0 : s.counts[1] >= rules.dominanceCells ? 1 : null;
+  // Both players can only qualify at once under a malformed ruleset (rejected by createMatch); treat
+  // it as no leader rather than favouring player 0.
+  const q0 = s.counts[0] >= rules.dominanceCells;
+  const q1 = s.counts[1] >= rules.dominanceCells;
+  const leader: PlayerId | null = q0 === q1 ? null : q0 ? 0 : 1;
   if (leader === null) s.dominance = { player: null, ticks: 0 };
   else if (s.dominance.player === leader) s.dominance.ticks++;
   else s.dominance = { player: leader, ticks: 1 };
@@ -294,10 +327,61 @@ function evaluateTerminal(s: ArcadeState): void {
   }
 }
 
-/** Compact fingerprint of all rule-relevant state, for determinism and replay checks. */
+/**
+ * Canonical serialization of every consequential piece of match state: ruleset identity and
+ * parameters, board topology, tick, ownership, pieces, counts, statistics, dominance and result.
+ * Two states with the same canonical form behave identically from here on and have identical
+ * histories as far as any rule or statistic can tell.
+ */
+export function canonicalState(s: ArcadeState): string {
+  const r = s.rules;
+  const rules = [
+    r.id,
+    r.version,
+    r.junctionDefault,
+    r.tickMs,
+    r.traversalTicks,
+    r.durationTicks ?? "untimed",
+    r.dominanceCells,
+    r.dominanceTicks,
+    r.plateauThresholds.join(","),
+  ].join("/");
+  const board = `${s.board.width}x${s.board.height}:${s.board.masks.map((m) => m.toString(16)).join("")}:${s.board.starts.join(",")}`;
+  const pcs = s.pieces.map((p) => `${p.id}.${p.owner}.${p.cell}.${p.heading ?? 0}.${p.progress}.${p.buffered ?? 0}`);
+  const st = s.stats.map((x) => `${x.traversals}.${x.commands}.${x.currentChain}.${x.longestChain}.${x.collisions}`);
+  const res = s.result
+    ? `${s.result.winner ?? "draw"}/${s.result.reason}/${s.result.tick}/${s.result.counts.join(",")}`
+    : "live";
+  return [
+    rules,
+    board,
+    `t${s.tick}`,
+    s.owner.map((o) => o + 1).join(""),
+    s.counts.join(","),
+    pcs.join("|"),
+    st.join("|"),
+    `${s.dominance.player ?? "-"}${s.dominance.ticks}`,
+    res,
+  ].join(";");
+}
+
+/**
+ * Fingerprint of `canonicalState` for determinism and replay checks: tick plus a 64-bit FNV-1a digest.
+ * This detects divergence; it is not a cryptographic integrity mechanism.
+ */
 export function stateHash(s: ArcadeState): string {
-  const pcs = s.pieces.map((p) => `${p.cell}.${p.heading ?? 0}.${p.progress}.${p.buffered ?? 0}`).join("|");
-  return `${s.tick}:${s.owner.map((o) => o + 1).join("")}:${pcs}:${s.dominance.player ?? "-"}${s.dominance.ticks}:${
-    s.result ? `${s.result.winner}/${s.result.reason}` : "live"
-  }`;
+  return `${s.tick}:${fnv1a64(canonicalState(s))}`;
+}
+
+function fnv1a64(text: string): string {
+  // Two independent 32-bit FNV-1a lanes (different offsets) for a 64-bit digest without BigInt.
+  let a = 0x811c9dc5;
+  let b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x01000193) >>> 0;
+    b = (b ^ (b >>> 15)) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
 }

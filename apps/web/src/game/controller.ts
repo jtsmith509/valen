@@ -1,10 +1,11 @@
-import { ArcadeAi, aiProfile } from "@valen/ai";
+import { ArcadeAi, aiProfile, resolveAiProfileId } from "@valen/ai";
 import {
   type ArcadeRules,
   type ArcadeState,
   type BoardComplexity,
   type Command,
   createMatch,
+  deriveSeed,
   type GameEvent,
   generateBoard,
   MatchRecorder,
@@ -30,6 +31,43 @@ export interface CellFx {
 
 const COUNTDOWN_MS = 2400;
 const FX_LIFETIME_MS = 800;
+const MAX_STEPS_PER_FRAME = 12;
+
+/** Board seeds are unsigned 32-bit integers everywhere: generator, URLs and replays. */
+export const MAX_SEED = 0xffffffff;
+
+export function parseSeed(text: string | null): number | null {
+  if (text === null || !/^\d{1,10}$/.test(text)) return null;
+  const n = Number(text);
+  return n <= MAX_SEED ? n : null;
+}
+
+export function randomSeed(): number {
+  const buf = new Uint32Array(1);
+  globalThis.crypto?.getRandomValues?.(buf);
+  return buf[0] || Math.floor(Math.random() * (MAX_SEED + 1));
+}
+
+/**
+ * Generate the board and match for a setup. If the generator cannot produce a valid board for the seed
+ * (possible by contract, never observed in a 60,000-board sweep), fall back to derived seeds so the
+ * player always gets a playable board; the returned setup names the board actually used.
+ */
+function buildMatch(requested: MatchSetup): { setup: MatchSetup; rules: ArcadeRules; state: ArcadeState } {
+  const setup = { ...requested, difficulty: resolveAiProfileId(requested.difficulty) };
+  const rules = setup.junctions === "straight" ? MICRO_STRAIGHT_RULES_V0_1 : MICRO_RULES_V0_1;
+  let lastError: unknown;
+  for (let k = 0; k < 8; k++) {
+    const seed = k === 0 ? setup.seed : deriveSeed(setup.seed, 0xfa11 + k);
+    try {
+      const board = generateBoard(seed, { complexity: setup.complexity });
+      return { setup: { ...setup, seed }, rules, state: createMatch(rules, board) };
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError;
+}
 
 /**
  * Runs the deterministic fixed-timestep simulation in the browser. Human input is queued and
@@ -57,14 +95,17 @@ export class GameController {
   }
 
   restart(setup: MatchSetup = this.setup): void {
-    this.setup = setup;
-    this.rules = setup.junctions === "straight" ? MICRO_STRAIGHT_RULES_V0_1 : MICRO_RULES_V0_1;
-    const board = generateBoard(setup.seed, { complexity: setup.complexity });
-    this.state = createMatch(this.rules, board);
-    this.ai = new ArcadeAi(1, aiProfile(setup.difficulty), (setup.seed ^ 0x5bd1e995) >>> 0);
-    this.recorder = new MatchRecorder(this.rules, board);
+    // Build the whole replacement match before touching the current one, so a failure leaves the
+    // running game intact.
+    const next = buildMatch(setup);
+    this.setup = next.setup;
+    this.rules = next.rules;
+    this.state = next.state;
+    this.ai = new ArcadeAi(1, aiProfile(next.setup.difficulty), (next.setup.seed ^ 0x5bd1e995) >>> 0);
+    this.recorder = new MatchRecorder(next.rules, next.state.board);
     this.pending = [];
     this.accumulator = 0;
+    this.lagMs = 0;
     this.countdownMs = COUNTDOWN_MS;
     this.paused = false;
     this.claims = [];
@@ -72,9 +113,25 @@ export class GameController {
     this.lastReplay = null;
   }
 
+  /** Queue a movement command for the next tick. Ignored while paused, counting down or finished. */
   input(cmd: Command): void {
+    if (cmd.type === "resign") {
+      this.resign();
+      return;
+    }
     if (this.state.result || this.paused || this.countdownMs > 0) return;
     this.pending.push(cmd);
+  }
+
+  /**
+   * Resignation is always available while the match is live, including while paused or counting
+   * down. It is applied as a recorded tick of its own, so replays reproduce it.
+   */
+  resign(): void {
+    if (this.state.result) return;
+    this.pending = [];
+    this.step([[{ type: "resign" }], []]);
+    this.finishIfOver();
   }
 
   togglePause(): void {
@@ -83,10 +140,21 @@ export class GameController {
     this.pending = [];
   }
 
-  /** Fraction of the way through the current tick, for interpolation. */
-  get alpha(): number {
-    return this.accumulator / this.rules.tickMs;
+  /** Pause when the page is hidden (tab switch, phone lock), rather than silently losing time. */
+  pauseForBackground(): void {
+    if (!this.state.result && !this.paused) {
+      this.paused = true;
+      this.pending = [];
+    }
   }
+
+  /** Fraction of the way through the current tick, for interpolation (always within 0..1). */
+  get alpha(): number {
+    return Math.min(1, Math.max(0, this.accumulator / this.rules.tickMs));
+  }
+
+  /** Simulation time this device could not keep up with and dropped, in ms (0 on healthy devices). */
+  lagMs = 0;
 
   advance(dtMs: number): void {
     this.clock += dtMs;
@@ -95,19 +163,36 @@ export class GameController {
       this.countdownMs = Math.max(0, this.countdownMs - dtMs);
       return;
     }
-    // Clamp long frames (tab switches) so the simulation never spirals.
-    this.accumulator += Math.min(dtMs, 250);
+    // Bound the work per frame. Frames longer than this (e.g. a stalled device) are not caught up:
+    // the dropped time is measured in lagMs instead of silently skewing the clock.
+    const budget = MAX_STEPS_PER_FRAME * this.rules.tickMs;
+    if (dtMs > budget) this.lagMs += dtMs - budget;
+    this.accumulator += Math.min(dtMs, budget);
     let steps = 0;
-    while (this.accumulator >= this.rules.tickMs && steps < 12 && !this.state.result) {
+    while (this.accumulator >= this.rules.tickMs && steps < MAX_STEPS_PER_FRAME && !this.state.result) {
       this.accumulator -= this.rules.tickMs;
       steps++;
       const inputs: [Command[], Command[]] = [this.pending, this.ai.think(this.state)];
       this.pending = [];
-      this.recorder.record(this.state.tick, inputs);
-      stepMatch(this.state, inputs);
-      this.collectFx(this.state.events);
+      this.step(inputs);
     }
-    if (this.state.result) {
+    if (this.accumulator >= this.rules.tickMs) {
+      // Debt beyond one tick is dropped and reported, keeping interpolation meaningful.
+      const excess = this.accumulator - (this.accumulator % this.rules.tickMs);
+      this.lagMs += excess;
+      this.accumulator -= excess;
+    }
+    this.finishIfOver();
+  }
+
+  private step(inputs: [Command[], Command[]]): void {
+    this.recorder.record(this.state.tick, inputs);
+    stepMatch(this.state, inputs);
+    this.collectFx(this.state.events);
+  }
+
+  private finishIfOver(): void {
+    if (this.state.result && !this.lastReplay) {
       this.accumulator = 0;
       this.lastReplay = this.recorder.finish(this.state);
     }
