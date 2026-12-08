@@ -16,6 +16,7 @@ Instructions for any coding agent (Codex, Claude Code, others) working in this r
 pnpm install
 pnpm check   # typecheck + lint + tests + build (same as CI)
 pnpm dev     # play locally
+pnpm sim:skill 100 advanced   # skill-vs-speed simulation
 ```
 
 ## Architecture in one paragraph

@@ -17,6 +17,7 @@ Workflow rules: `docs/development-workflow.md`. Current progress: `docs/implemen
 - `packages/engine` — deterministic rules: board model, generator, Arcade/Micro simulation, rulesets, replay.
   No DOM, no rendering, no `Math.random`, no wall-clock time. Use `createRng(seed)`.
 - `packages/ai` — opponent AI. Must only emit the same `Command`s a human can.
+- `packages/sim` — designer simulation harness (Node, worker threads). Experiments write to `docs/experiments/`.
 - `apps/web` — React + Canvas 2D client. Renders authoritative state; never implements rules.
 
 ## Rules for changes

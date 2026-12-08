@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `@valen/sim`: designer simulation harness (paired seeds, swapped sides, worker threads) and the
+  skill-vs-speed experiment (`pnpm sim:skill`). Results in `docs/experiments/`.
+
 ## 0.1.0 — Milestone 0 and 1 (2026-12-08)
 
 - Monorepo (pnpm, TypeScript strict, Vite, React, Vitest, fast-check, Biome) and CI.

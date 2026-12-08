@@ -8,8 +8,10 @@
   other's squares while interior squares stay neutral. The AI under-values safe neutral territory.
 - **Reverse vs queued turn ambiguity.** Pressing the direction opposite to the current heading always reverses
   immediately; it cannot be used to queue a turn at a later junction that happens to point that way.
-- **Raw input speed:** not yet measured. Humans who queue turns early avoid stopping at junctions; the
-  intermediate+ AI does the same.
+- **Reaction speed snowballs (measured).** In `docs/experiments/2026-12-skill-vs-speed.md`, any consistent
+  reaction-time edge at junction stops (even 100 ms) wins almost every game between players of equal judgement.
+  Anticipation (queuing turns) and route choice outweigh reflexes, but deeper planning is only a modest edge.
+  Design options are listed in the experiment write-up.
 
 ## Technical
 

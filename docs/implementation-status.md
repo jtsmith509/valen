@@ -13,9 +13,12 @@ Last updated: 2026-12-08 (Milestone 1).
 | Deterministic replay recording, re-simulation, verification, seek to tick | `packages/engine/src/replay.ts` | `replay.test.ts` |
 | AI opponent, 5 difficulty levels (beginner → expert), segment look-ahead planning, collision memory | `packages/ai/src/index.ts` | `ai.test.ts` (legality, strength ordering, determinism) |
 | Web client: canvas renderer with interpolation, claim ripples, keyboard/swipe/on-screen controls, HUD, dominance meter, countdown, pause, rematch, new board, difficulty and board selectors, reduced effects, shareable seed URLs | `apps/web` | manual + scripted browser check (not yet in CI) |
+| Simulation harness: paired seeds, swapped sides, parallel workers, score/CI/Elo summaries; skill-vs-speed experiment | `packages/sim` | `harness.test.ts` |
 | CI: install, typecheck, lint, tests, build | `.github/workflows/ci.yml` | |
 
-Test count: 40 passing (`pnpm test`).
+Test count: 44 passing (`pnpm test`).
+
+Experiments: see `docs/experiments/`.
 
 ## Measured AI ladder (16 games per pairing, paired seeds, swapped sides)
 
