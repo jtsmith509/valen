@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Anti-snowball experiment
+
+- Experimental rulesets `micro-fortify`, `micro-shield`, `micro-slowraid` and `micro-antisnowball` (@0.1.0):
+  fortified squares with breach and repair, shields on fresh claims, slower entry into enemy squares.
+  Engine state gains `claimedAt` and `breach`; new events `breach`, `repair`, `shielded`; `ticksToEnter`,
+  `squareStatus`. The AI values squares by these states.
+- `pnpm sim:compare` (renamed from the junction-rule script) compares any rulesets; `pnpm sim:antisnowball`.
+  Results: `docs/experiments/2026-12-anti-snowball.md`, decision 0007 (not adopted, stays experimental).
+- Web: a Rules selector (replacing Junctions; old `junctions=` URLs still work) with fortified, breached and
+  shielded squares drawn on the board and the rules explained under it. Piece animation follows slower entry.
+
 ### Correctness fixes from the Milestone 1 code review (`docs/reviews/2026-12-m1-code-review.md`)
 
 - Engine: resignation is a terminal phase that sees both players' inputs, consumes a tick, and blocks that

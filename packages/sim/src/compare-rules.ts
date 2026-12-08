@@ -1,17 +1,17 @@
 /// <reference types="node" />
 /**
- * Experiment: does "keep going straight at junctions unless a turn is queued" reduce the reflex advantage?
+ * Ruleset comparison: the same competitor grid in a full round robin under several rulesets, reporting how much
+ * reflexes, planning and route sense are worth under each (docs/experiments/).
  *
- * Same competitor grid under two rulesets: micro@0.1.0 (stop at junctions) and micro-straight@0.1.0.
  * Every competitor plans its next turn while sliding, but its decision only lands after its reaction delay,
- * like a human reading the board and pressing a key. A late decision means a stop (stop rule) or a missed
- * turn (straight rule). One reference competitor never plans ahead.
+ * like a human reading the board and pressing a key. One reference competitor never plans ahead.
  *
- * Run: pnpm sim:junction [seedsPerPairing] [complexity] [--slow]
- * --slow adds a sim-only variant with 240 ms squares.
+ * Run: pnpm sim:compare [seedsPerPairing] [complexity] [--rules=id@ver,id@ver] [--slow]
+ *   default rules: micro@0.1.0,micro-straight@0.1.0; --slow adds a sim-only 240 ms-per-square variant;
+ *   --strong adds a sim-only variant with all anti-snowball rules at much stronger settings.
  */
 import type { AiProfile } from "@valen/ai";
-import { type ArcadeRules, type BoardComplexity, MICRO_RULES_V0_1, MICRO_STRAIGHT_RULES_V0_1 } from "@valen/engine";
+import { type ArcadeRules, type BoardComplexity, MICRO_RULES_V0_1, RULESETS } from "@valen/engine";
 import { type Competitor, fmtElo, fmtScore, type GameRecord, pct, summarize } from "./index.js";
 import { type RoundRobin, roundRobin } from "./round-robin.js";
 
@@ -58,11 +58,31 @@ function competitors(): Competitor[] {
 }
 
 async function main() {
-  const perSeed = Number(process.argv[2] ?? 100);
-  const complexity = (process.argv[3] ?? "advanced") as BoardComplexity;
+  const positional = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+  const perSeed = Number(positional[0] ?? 100);
+  const complexity = (positional[1] ?? "advanced") as BoardComplexity;
   const seeds = Array.from({ length: perSeed }, (_, i) => 5000 + i);
   const comps = competitors();
-  const rulesets: ArcadeRules[] = [MICRO_RULES_V0_1, MICRO_STRAIGHT_RULES_V0_1];
+  const rulesArg = process.argv.find((a) => a.startsWith("--rules="))?.slice("--rules=".length);
+  const keys = (rulesArg ?? "micro@0.1.0,micro-straight@0.1.0").split(",");
+  const rulesets: ArcadeRules[] = keys.map((k) => {
+    const r = RULESETS[k];
+    if (!r) throw new Error(`unknown ruleset ${k}; known: ${Object.keys(RULESETS).join(", ")}`);
+    return r;
+  });
+  if (process.argv.includes("--strong")) {
+    // Sim-only: much stronger anti-snowball settings, to see whether any setting moves the reflex gap.
+    rulesets.push({
+      ...MICRO_RULES_V0_1,
+      id: "micro-antisnowball-strong",
+      version: "sim-only",
+      name: "All anti-snowball rules, strong settings (sim only)",
+      maturity: "experimental",
+      fortify: { afterTicks: 50 },
+      shieldTicks: 150,
+      enemyExtraTicks: 6,
+    });
+  }
   if (process.argv.includes("--slow")) {
     // Sim-only variant: stop at junctions, but pieces take 240 ms per square, so decisions come half as often.
     rulesets.push({
@@ -85,7 +105,7 @@ async function main() {
   const h2h = (rr: RoundRobin, a: string, b: string) => summarize(rr.games(idx(a), idx(b)));
   const out: string[] = [];
   const total = runs.reduce((t, r) => t + r.all().length, 0);
-  out.push(`# Junction rule experiment: ${complexity} boards`);
+  out.push(`# Ruleset comparison: ${complexity} boards`);
   out.push("");
   out.push(
     `${total.toLocaleString()} games (${perSeed} board seeds per pairing per ruleset, sides swapped). ` +
@@ -144,6 +164,9 @@ async function main() {
   out.push(`| --- | ${rulesets.map(() => "---:").join(" | ")} |`);
   const metric = (name: string, f: (rr: RoundRobin) => string) => out.push(`| ${name} | ${runs.map(f).join(" | ")} |`);
   const eloGap = (rr: RoundRobin, a: string, b: string) => fmtElo(h2h(rr, a, b));
+  metric("Score-equivalent Elo of 100 ms faster reflexes (planner 0 vs 100 ms)", (rr) =>
+    eloGap(rr, "planner-0", "planner-100"),
+  );
   metric("Score-equivalent Elo of 140 ms faster reflexes (planner 100 vs 240 ms)", (rr) =>
     eloGap(rr, "planner-100", "planner-240"),
   );

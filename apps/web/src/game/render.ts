@@ -1,4 +1,15 @@
-import { type ArcadeState, Dir, type Direction, degree, delta, exits, NEUTRAL, step, xy } from "@valen/engine";
+import {
+  type ArcadeState,
+  Dir,
+  type Direction,
+  degree,
+  delta,
+  exits,
+  NEUTRAL,
+  step,
+  ticksToEnter,
+  xy,
+} from "@valen/engine";
 import { THEME } from "../theme.js";
 import type { GameController } from "./controller.js";
 
@@ -44,6 +55,8 @@ export function renderBoard(
     roundRect(ctx, ox + x * cell + inset, oy + y * cell + inset, cell - inset * 2, cell - inset * 2, cell * 0.12);
     ctx.fillStyle = o === NEUTRAL ? THEME.cellNeutral : THEME.playerSoft[o as 0 | 1];
     ctx.fill();
+    if (o !== NEUTRAL)
+      drawSquareState(ctx, s, c, o as 0 | 1, ox + x * cell + inset, oy + y * cell + inset, cell - inset * 2);
   }
 
   // Claim ripples.
@@ -107,7 +120,8 @@ export function renderBoard(
   for (const pc of s.pieces) {
     let p = center(pc.cell);
     if (pc.heading !== null && step(s.board, pc.cell, pc.heading) >= 0 && !s.result) {
-      const frac = Math.min(1, (pc.progress + (game.paused ? 0 : game.alpha)) / s.rules.traversalTicks);
+      const need = ticksToEnter(s, pc.owner, step(s.board, pc.cell, pc.heading));
+      const frac = Math.min(1, (pc.progress + (game.paused ? 0 : game.alpha)) / need);
       const { dx, dy } = delta(pc.heading);
       p = { x: p.x + dx * cell * frac, y: p.y + dy * cell * frac };
     }
@@ -172,3 +186,46 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 export type { ArcadeState };
+
+/**
+ * Experimental anti-snowball states (only drawn when the ruleset enables them):
+ * fortified = solid inner frame; breached = dashed frame in the breaker's colour;
+ * freshly claimed and shielded = a thin ring that fades as the shield runs out.
+ */
+function drawSquareState(
+  ctx: CanvasRenderingContext2D,
+  s: ArcadeState,
+  c: number,
+  o: 0 | 1,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  const r = s.rules;
+  const age = s.tick - (s.claimedAt[c] as number);
+  const breach = s.breach[c] as number;
+  const m = size * 0.14;
+  if (r.fortify && (breach !== NEUTRAL || age >= r.fortify.afterTicks)) {
+    ctx.save();
+    ctx.lineWidth = Math.max(1.5, size * 0.07);
+    if (breach !== NEUTRAL) {
+      ctx.setLineDash([size * 0.12, size * 0.1]);
+      ctx.strokeStyle = THEME.playerPath[breach as 0 | 1];
+    } else {
+      ctx.strokeStyle = THEME.playerPath[o];
+    }
+    roundRect(ctx, x + m, y + m, size - 2 * m, size - 2 * m, size * 0.1);
+    ctx.stroke();
+    ctx.restore();
+  }
+  const shield = r.shieldTicks ?? 0;
+  if (shield > 0 && age < shield && s.claimedAt[c] !== 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.25 + 0.6 * (1 - age / shield);
+    ctx.strokeStyle = THEME.player[o];
+    ctx.lineWidth = Math.max(1, size * 0.035);
+    roundRect(ctx, x + 1, y + 1, size - 2, size - 2, size * 0.12);
+    ctx.stroke();
+    ctx.restore();
+  }
+}

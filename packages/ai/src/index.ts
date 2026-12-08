@@ -12,6 +12,7 @@ import {
   pieceOf,
   type Rng,
   slidePath,
+  squareStatus,
 } from "@valen/engine";
 
 /**
@@ -204,6 +205,32 @@ export class ArcadeAi {
     return r === 1 ? 0 : r === 2 ? 1 : r === 4 ? 2 : 3;
   }
 
+  /**
+   * Value of entering a square, given the active rules. `etaTicks` is roughly when the piece would arrive,
+   * so a shield that will have expired by then is ignored. Fortified squares need two passes, so count half.
+   */
+  private squareValue(s: ArcadeState, c: number, etaTicks: number): number {
+    const st = squareStatus(s, this.player, c);
+    const w = this.profile.enemyWeight;
+    switch (st) {
+      case "neutral":
+        return 1;
+      case "own":
+        return 0;
+      case "breached-by-enemy":
+        return 0.5;
+      case "enemy":
+      case "breached-by-me":
+        return w;
+      case "fortified":
+        return w * 0.5;
+      case "shielded": {
+        const age = s.tick + etaTicks - (s.claimedAt[c] as number);
+        return age >= (s.rules.shieldTicks ?? 0) ? w : 0;
+      }
+    }
+  }
+
   /** Best achievable claim rate (value per square travelled) along slide sequences. */
   private evaluate(
     s: ArcadeState,
@@ -223,15 +250,19 @@ export class ArcadeAi {
 
     let gain = gainSoFar;
     const added: number[] = [];
-    for (const c of path) {
-      if (claimed.has(c)) continue;
+    let extraTime = 0;
+    const T = s.rules.traversalTicks;
+    for (const [k, c] of path.entries()) {
       const o = s.owner[c] as number;
-      if (o === this.player) continue;
-      gain += o === NEUTRAL ? 1 : this.profile.enemyWeight;
+      if (o !== NEUTRAL && o !== this.player) extraTime += (s.rules.enemyExtraTicks ?? 0) / T;
+      if (claimed.has(c)) continue;
+      const v = this.squareValue(s, c, (timeSoFar + k + 1) * T);
+      if (v <= 0) continue;
+      gain += v;
       claimed.add(c);
       added.push(c);
     }
-    const time = timeSoFar + path.length + 1;
+    const time = timeSoFar + path.length + extraTime + 1;
     const end = path[path.length - 1] as number;
     // When nothing is left to claim nearby, steer toward the closest unclaimed territory.
     let best = (gain + 0.5 / (1 + (targetDist[end] ?? 64))) / time;

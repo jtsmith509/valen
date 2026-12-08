@@ -13,12 +13,18 @@ import {
   type Direction,
   dominanceCellsFor,
   generateBoard,
+  MICRO_ANTISNOWBALL_RULES_V0_1,
+  MICRO_FORTIFY_RULES_V0_1,
   MICRO_RULES_V0_1,
+  MICRO_SHIELD_RULES_V0_1,
+  MICRO_SLOWRAID_RULES_V0_1,
   MICRO_STRAIGHT_RULES_V0_1,
   NEUTRAL,
+  RULESETS,
   rotate180,
   rotateCell180,
   score,
+  squareStatus,
   stepMatch,
 } from "../src/index.js";
 import { corridor, fullGrid, makeBoard } from "./helpers.js";
@@ -242,6 +248,12 @@ function expectMirrored(a: ArcadeState, b: ArcadeState) {
     const r = b.owner[rotateCell180(a.board, c)]!;
     if (r !== (o === NEUTRAL ? NEUTRAL : 1 - o)) fail(`owner of ${c}`);
   }
+  for (let c = 0; c < a.owner.length; c++) {
+    const r = rotateCell180(a.board, c);
+    if (b.claimedAt[r] !== a.claimedAt[c]) fail(`claimedAt of ${c}`);
+    const br = a.breach[c]!;
+    if (b.breach[r] !== (br === NEUTRAL ? NEUTRAL : 1 - br)) fail(`breach of ${c}`);
+  }
   if (b.dominance.player !== swapP(a.dominance.player) || b.dominance.ticks !== a.dominance.ticks) fail("dominance");
   if ((a.result === null) !== (b.result === null)) fail("result presence");
   if (a.result && b.result) {
@@ -305,6 +317,22 @@ describe("mirrored fairness (property)", () => {
         playMirroredPair(MICRO_RULES_V0_1, board, s0, s1, 450);
       }),
       { numRuns: 200 },
+    );
+  });
+
+  it("holds under every registered ruleset (anti-snowball variants included)", () => {
+    const all = Object.values(RULESETS);
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...all),
+        fc.integer({ min: 0, max: 100000 }),
+        schedule(900, 90),
+        schedule(900, 90),
+        (rules, seed, s0, s1) => {
+          playMirroredPair(rules, generateBoard(seed), s0, s1, 1000);
+        },
+      ),
+      { numRuns: 120 },
     );
   });
 
@@ -476,5 +504,94 @@ describe("experimental keep-straight junction rule", () => {
   it("is registered as an experimental ruleset", () => {
     expect(STRAIGHT.maturity).toBe("experimental");
     expect(MICRO_RULES_V0_1.junctionDefault).toBe("stop");
+  });
+});
+
+describe("experimental anti-snowball rules", () => {
+  // Corridor 0..7: Cyan at 0, Amber at 7. Cyan claims 1..3 then steps back to 0; Amber raids westward.
+  function setup(rules: ArcadeRules, waitTicks: number) {
+    const s = createMatch({ ...rules, durationTicks: null }, corridor(8, [0, 7]));
+    run(s, 3 * T, [[move(Dir.E)], []]); // Cyan owns 0..3, standing on 3
+    run(s, 3 * T, [[move(Dir.W)], []]); // back to 0
+    run(s, waitTicks, NONE);
+    return s;
+  }
+
+  it("fortified squares take two passes to steal; the owner repairs a breach", () => {
+    const s = setup(MICRO_FORTIFY_RULES_V0_1, 120);
+    expect(squareStatus(s, 1, 3)).toBe("fortified");
+    run(s, 4 * T, [[], [move(Dir.W)]]); // Amber 7 -> 3: squares 6..4 neutral, 3 is fortified
+    expect(s.owner[3]).toBe(0);
+    expect(s.breach[3]).toBe(1);
+    expect(squareStatus(s, 1, 3)).toBe("breached-by-me");
+    run(s, T, [[], [move(Dir.E)]]); // step off to 4
+    run(s, T, [[], [move(Dir.W)]]); // second pass flips it
+    expect(s.owner[3]).toBe(1);
+    expect(s.breach[3]).toBe(NEUTRAL);
+    checkInvariants(s);
+  });
+
+  it("an owner passing through repairs a breached square", () => {
+    const s = setup(MICRO_FORTIFY_RULES_V0_1, 120);
+    run(s, 4 * T, [[], [move(Dir.W)]]); // Amber breaches 3 and stands on it
+    run(s, T, [[], [move(Dir.E)]]); // Amber steps back to 4
+    run(s, 3 * T, [[move(Dir.E)], []]); // Cyan walks 0 -> 3
+    expect(s.pieces[0]!.cell).toBe(3);
+    expect(s.breach[3]).toBe(NEUTRAL);
+    expect(s.owner[3]).toBe(0);
+  });
+
+  it("squares are not fortified before the holding time", () => {
+    const s = setup(MICRO_FORTIFY_RULES_V0_1, 0);
+    run(s, 4 * T, [[], [move(Dir.W)]]);
+    expect(s.owner[3]).toBe(1);
+  });
+
+  it("fresh claims are shielded, then become stealable", () => {
+    const s = createMatch({ ...MICRO_SHIELD_RULES_V0_1, durationTicks: null }, corridor(4, [0, 3]));
+    run(s, T, [[move(Dir.E)], []]); // Cyan claims 1 at tick T-1
+    run(s, T, [[move(Dir.W)], [move(Dir.W)]]); // Amber claims 2, Cyan back to 0
+    run(s, T, [[], [move(Dir.W)]]); // Amber enters 1 within 1.5 s of Cyan's claim
+    expect(s.pieces[1]!.cell).toBe(1);
+    expect(s.owner[1]).toBe(0);
+    expect(squareStatus(s, 1, 1)).toBe("shielded");
+    run(s, 80, NONE);
+    expect(squareStatus(s, 1, 1)).toBe("enemy");
+  });
+
+  it("moving onto enemy ground is slower", () => {
+    const s = createMatch({ ...MICRO_SLOWRAID_RULES_V0_1, durationTicks: null }, corridor(3, [0, 2]));
+    s.owner[1] = 1;
+    s.counts[1]++;
+    run(s, T, [[move(Dir.E)], []]);
+    expect(s.pieces[0]!.cell).toBe(0);
+    run(s, MICRO_SLOWRAID_RULES_V0_1.enemyExtraTicks!, NONE);
+    expect(s.pieces[0]!.cell).toBe(1);
+    expect(s.owner[1]).toBe(0);
+  });
+
+  it("mirrored inputs give mirrored outcomes with all rules combined (property)", () => {
+    const dirs = [Dir.N, Dir.E, Dir.S, Dir.W] as const;
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 100000 }),
+        fc.array(fc.record({ at: fc.integer({ min: 0, max: 600 }), d: fc.constantFrom(...dirs) }), { maxLength: 60 }),
+        (seed, plan) => {
+          const s = createMatch(MICRO_ANTISNOWBALL_RULES_V0_1, generateBoard(seed));
+          for (let t = 0; t < 600 && !s.result; t++) {
+            const ds = plan.filter((p) => p.at === t).map((p) => p.d);
+            stepMatch(s, [ds.map(move), ds.map((d) => move(rotate180(d)))]);
+            if (s.counts[0] !== s.counts[1]) throw new Error(`asymmetric counts at tick ${t}`);
+            checkInvariants(s);
+          }
+          for (let c = 0; c < 64; c++) {
+            const b = s.breach[c]!;
+            const rb = s.breach[rotateCell180(s.board, c)]!;
+            if (b === NEUTRAL ? rb !== NEUTRAL : rb !== 1 - b) throw new Error("asymmetric breaches");
+          }
+        },
+      ),
+      { numRuns: 100 },
+    );
   });
 });

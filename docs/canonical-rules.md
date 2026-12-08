@@ -97,6 +97,23 @@ Identical to `micro@0.1.0` except at junctions: a piece with no usable queued tu
 a straight exit exists, and stops only where there is none (for example the stem of a T). Maturity:
 experimental, not recommended (see decision 0006). Selectable in the prototype under "Junctions".
 
+## Experimental anti-snowball rulesets (@0.1.0)
+
+Each is `micro@0.1.0` plus the rules below; `micro-antisnowball` has all three. Experimental, not adopted
+(decision 0007). Every square records the tick it was claimed (start squares: 0).
+
+- **Fortify (`micro-fortify`, `fortify.afterTicks` = 100):** a square its owner has held for at least 100
+  ticks is fortified. An enemy piece entering it only **breaches** it (ownership unchanged). Entering a square
+  you have breached takes it. The owner entering a breached square **repairs** it (the breach is cleared and
+  the hold time keeps counting from the original claim).
+- **Shield (`micro-shield`, `shieldTicks` = 75):** for 75 ticks after a square is claimed, an enemy piece
+  entering it does not take it.
+- **Slower raids (`micro-slowraid`, `enemyExtraTicks` = 2):** entering a square the opponent owns takes
+  8 ticks instead of 6. Entering neutral or own squares is unchanged.
+
+Claim, breach and repair are resolved per entering piece after the simultaneous movement step, so they cannot
+depend on processing order (covered by the mirrored-fairness property test over every registered ruleset).
+
 ## Not yet implemented
 
 Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces, deployment,

@@ -9,6 +9,7 @@ import {
   PLATEAU_NAMES,
   pieceOf,
   plateau,
+  RULESETS,
   remainingTicks,
   score,
 } from "@valen/engine";
@@ -39,9 +40,18 @@ function readInitialSetup(): MatchSetup {
     seed: parseSeed(q.get("seed")) ?? randomSeed(),
     complexity: complexity && ["beginner", "advanced", "expert"].includes(complexity) ? complexity : "beginner",
     difficulty: q.has("ai") ? resolveAiProfileId(q.get("ai")) : "novice",
-    junctions: q.get("junctions") === "straight" ? "straight" : "stop",
+    rules: q.get("rules") ?? (q.get("junctions") === "straight" ? "micro-straight@0.1.0" : "micro@0.1.0"),
   };
 }
+
+const RULE_LABELS: Record<string, string> = {
+  "micro@0.1.0": "Standard: stop at junctions",
+  "micro-straight@0.1.0": "Keep straight at junctions",
+  "micro-fortify@0.1.0": "Fortify held squares",
+  "micro-shield@0.1.0": "Shield fresh claims",
+  "micro-slowraid@0.1.0": "Slower on enemy ground",
+  "micro-antisnowball@0.1.0": "All three anti-snowball rules",
+};
 
 const DIR_NAMES: Record<Direction, string> = { [Dir.N]: "north", [Dir.E]: "east", [Dir.S]: "south", [Dir.W]: "west" };
 
@@ -160,7 +170,7 @@ export function App() {
         seed: String(used.seed),
         board: used.complexity,
         ai: used.difficulty,
-        junctions: used.junctions,
+        rules: used.rules,
       });
       try {
         window.history.replaceState(null, "", `?${q}`);
@@ -276,7 +286,10 @@ export function App() {
           <span className="tagline">{BRAND.tagline}</span>
         </div>
         <div className="mode">
-          Micro · one panel · {setup.junctions === "straight" ? "keep-straight junctions (experimental)" : "prototype"}
+          Micro · one panel ·{" "}
+          {s.rules.maturity === "experimental"
+            ? `${RULE_LABELS[setup.rules] ?? s.rules.name} (experimental)`
+            : "prototype"}
         </div>
       </header>
 
@@ -433,13 +446,14 @@ export function App() {
           </select>
         </label>
         <label>
-          Junctions
-          <select
-            value={setup.junctions}
-            onChange={(e) => startMatch({ ...setup, junctions: e.target.value as MatchSetup["junctions"] })}
-          >
-            <option value="stop">Stop and wait</option>
-            <option value="straight">Keep straight (experimental)</option>
+          Rules
+          <select value={setup.rules} onChange={(e) => startMatch({ ...setup, rules: e.target.value })}>
+            {Object.keys(RULESETS).map((key) => (
+              <option key={key} value={key}>
+                {RULE_LABELS[key] ?? RULESETS[key]?.name}
+                {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}
+              </option>
+            ))}
           </select>
         </label>
         <span className="seed">Board #{setup.seed}</span>
@@ -473,8 +487,25 @@ export function App() {
 
       <footer className="help">
         Every square your piece passes through becomes yours. Pieces slide along paths and{" "}
-        {setup.junctions === "straight" ? "carry straight through junctions" : "stop at junctions"}; press a direction
-        early to take that turn at the next junction. The larger territory at the end of two minutes wins.
+        {s.rules.junctionDefault === "straight" ? "carry straight through junctions" : "stop at junctions"}; press a
+        direction early to take that turn at the next junction. The larger territory at the end of two minutes wins.
+        {s.rules.fortify && (
+          <>
+            {" "}
+            Squares held for {(s.rules.fortify.afterTicks * s.rules.tickMs) / 1000}s become fortified (framed): it takes
+            two passes to take one, and the owner repairs a dashed, breached frame by passing over it.
+          </>
+        )}
+        {(s.rules.shieldTicks ?? 0) > 0 && (
+          <>
+            {" "}
+            Freshly claimed squares are shielded for {((s.rules.shieldTicks ?? 0) * s.rules.tickMs) / 1000}s (thin ring)
+            and cannot be taken back yet.
+          </>
+        )}
+        {(s.rules.enemyExtraTicks ?? 0) > 0 && (
+          <> Pieces move more slowly into the opponent's squares than into neutral or their own.</>
+        )}
       </footer>
     </div>
   );

@@ -31,7 +31,7 @@ are a little lower than first reported, and the intervals are wide enough that "
 
 ## Method
 
-- Harness: `pnpm sim:junction <seedsPerPairing> <complexity> [--slow]` (`packages/sim/src/junction-rule.ts`).
+- Harness: `pnpm sim:junction <seedsPerPairing> <complexity> [--slow]` (`packages/sim/src/compare-rules.ts`).
 - This uses a more realistic player model than the first experiment. Every competitor plans its next turn while
   sliding, but the decision only lands after its reaction delay (0, 100, 240 or 500 ms), as with a person who
   reads the board and then presses a key. A late decision means stopping (stop rule) or missing the turn

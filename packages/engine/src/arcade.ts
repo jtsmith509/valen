@@ -35,7 +35,10 @@ export interface PlayerStats {
 export type GameEvent =
   | { readonly type: "claim"; readonly cell: number; readonly player: PlayerId; readonly previous: number }
   | { readonly type: "blocked"; readonly piece: number; readonly cell: number; readonly target: number }
-  | { readonly type: "stopped"; readonly piece: number; readonly cell: number };
+  | { readonly type: "stopped"; readonly piece: number; readonly cell: number }
+  | { readonly type: "breach"; readonly cell: number; readonly player: PlayerId }
+  | { readonly type: "repair"; readonly cell: number; readonly player: PlayerId }
+  | { readonly type: "shielded"; readonly cell: number; readonly player: PlayerId };
 
 export interface MatchResult {
   readonly winner: PlayerId | null;
@@ -51,6 +54,10 @@ export interface ArcadeState {
   /** Territorial owner per cell: NEUTRAL, 0 or 1. Ownership is separate from occupancy (spec 7.5). */
   owner: number[];
   counts: [number, number];
+  /** Tick at which each cell's current owner claimed it (start squares: 0). */
+  claimedAt: number[];
+  /** Fortified squares: the player who has breached it once, or NEUTRAL. */
+  breach: number[];
   pieces: Piece[];
   stats: [PlayerStats, PlayerStats];
   dominance: { player: PlayerId | null; ticks: number };
@@ -94,6 +101,8 @@ export function createMatch(rules: ArcadeRules, board: Board): ArcadeState {
     tick: 0,
     owner,
     counts: [1, 1],
+    claimedAt: new Array<number>(owner.length).fill(0),
+    breach: new Array<number>(owner.length).fill(NEUTRAL),
     pieces: [
       { id: 0, owner: 0, cell: s0, heading: null, progress: 0, buffered: null },
       { id: 1, owner: 1, cell: s1, heading: null, progress: 0, buffered: null },
@@ -110,6 +119,8 @@ export function cloneState(s: ArcadeState): ArcadeState {
     ...s,
     owner: [...s.owner],
     counts: [s.counts[0], s.counts[1]],
+    claimedAt: [...s.claimedAt],
+    breach: [...s.breach],
     pieces: s.pieces.map((p) => ({ ...p })),
     stats: [{ ...s.stats[0] }, { ...s.stats[1] }],
     dominance: { ...s.dominance },
@@ -220,10 +231,13 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
   s.pieces.forEach((pc, i) => {
     if (pc.heading === null) return;
     pc.progress++;
-    if (pc.progress < s.rules.traversalTicks) return;
     const target = pathStep(s.board, pc.cell, pc.heading);
-    if (target >= 0) intents.set(i, target);
-    else stopPiece(s, pc);
+    if (target < 0) {
+      stopPiece(s, pc);
+      return;
+    }
+    if (pc.progress < ticksToEnter(s, pc.owner, target)) return;
+    intents.set(i, target);
   });
 
   // 2. Resolve conflicts symmetrically.
@@ -269,13 +283,7 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
     stats.traversals++;
     stats.currentChain++;
     stats.longestChain = Math.max(stats.longestChain, stats.currentChain);
-    const previous = s.owner[target] as number;
-    if (previous !== pc.owner) {
-      s.owner[target] = pc.owner;
-      s.counts[pc.owner]++;
-      if (previous !== NEUTRAL) s.counts[previous as PlayerId]--;
-      s.events.push({ type: "claim", cell: target, player: pc.owner, previous });
-    }
+    claimSquare(s, pc.owner, target);
     // Assisted sliding (spec 7.4).
     const next = nextHeading(s.board, pc, heading, s.rules.junctionDefault);
     if (next === null) stopPiece(s, pc);
@@ -285,6 +293,64 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
   s.tick++;
   evaluateTerminal(s);
   return s;
+}
+
+/** Ticks a piece of `player` needs to enter `target` (slower on enemy ground when enabled). */
+export function ticksToEnter(s: ArcadeState, player: PlayerId, target: number): number {
+  const o = s.owner[target] as number;
+  const extra = o !== NEUTRAL && o !== player ? (s.rules.enemyExtraTicks ?? 0) : 0;
+  return s.rules.traversalTicks + extra;
+}
+
+export type SquareStatus =
+  | "neutral"
+  | "own"
+  | "enemy"
+  | "shielded"
+  | "fortified"
+  | "breached-by-me"
+  | "breached-by-enemy";
+
+/** How a square currently looks to `player` under the active anti-snowball rules. */
+export function squareStatus(s: ArcadeState, player: PlayerId, cell: number): SquareStatus {
+  const o = s.owner[cell] as number;
+  if (o === NEUTRAL) return "neutral";
+  if (o === player) return s.breach[cell] === NEUTRAL ? "own" : "breached-by-enemy";
+  const age = s.tick - (s.claimedAt[cell] as number);
+  if (s.rules.shieldTicks !== undefined && age < s.rules.shieldTicks) return "shielded";
+  if (s.breach[cell] === player) return "breached-by-me";
+  if (s.rules.fortify && age >= s.rules.fortify.afterTicks) return "fortified";
+  return "enemy";
+}
+
+/** Apply the effect of `player` entering `cell` (spec 7.5 plus experimental anti-snowball rules). */
+function claimSquare(s: ArcadeState, player: PlayerId, cell: number): void {
+  const previous = s.owner[cell] as number;
+  if (previous === player) {
+    if (s.breach[cell] !== NEUTRAL) {
+      s.breach[cell] = NEUTRAL;
+      s.events.push({ type: "repair", cell, player });
+    }
+    return;
+  }
+  if (previous !== NEUTRAL) {
+    const status = squareStatus(s, player, cell);
+    if (status === "shielded") {
+      s.events.push({ type: "shielded", cell, player });
+      return;
+    }
+    if (status === "fortified") {
+      s.breach[cell] = player;
+      s.events.push({ type: "breach", cell, player });
+      return;
+    }
+    s.counts[previous as PlayerId]--;
+  }
+  s.owner[cell] = player;
+  s.claimedAt[cell] = s.tick;
+  s.breach[cell] = NEUTRAL;
+  s.counts[player]++;
+  s.events.push({ type: "claim", cell, player, previous });
 }
 
 /**
@@ -345,6 +411,9 @@ export function canonicalState(s: ArcadeState): string {
     r.dominanceCells,
     r.dominanceTicks,
     r.plateauThresholds.join(","),
+    r.fortify ? `f${r.fortify.afterTicks}` : "-",
+    r.shieldTicks ?? 0,
+    r.enemyExtraTicks ?? 0,
   ].join("/");
   const board = `${s.board.width}x${s.board.height}:${s.board.masks.map((m) => m.toString(16)).join("")}:${s.board.starts.join(",")}`;
   const pcs = s.pieces.map((p) => `${p.id}.${p.owner}.${p.cell}.${p.heading ?? 0}.${p.progress}.${p.buffered ?? 0}`);
@@ -357,6 +426,8 @@ export function canonicalState(s: ArcadeState): string {
     board,
     `t${s.tick}`,
     s.owner.map((o) => o + 1).join(""),
+    s.claimedAt.join(","),
+    s.breach.map((b) => b + 1).join(""),
     s.counts.join(","),
     pcs.join("|"),
     st.join("|"),
