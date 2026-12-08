@@ -11,11 +11,14 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "sim:skill": "tsx packages/sim/src/skill-vs-speed.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
+    "@types/node": "^22.20.7",
     "fast-check": "^4.11.0",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
