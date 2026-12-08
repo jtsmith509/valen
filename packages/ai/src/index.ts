@@ -110,6 +110,8 @@ export class ArcadeAi {
   private decision: Decision | null = null;
   /** After a collision, avoid repeating the same blocked move for a while (prevents head-on livelocks). */
   private avoid: { cell: number; dir: Direction; untilTick: number } | null = null;
+  /** Ticks from now until a plan being evaluated can start moving from its site. */
+  private leadTicks = 0;
 
   constructor(
     readonly player: PlayerId,
@@ -134,6 +136,7 @@ export class ArcadeAi {
     // Where is the next decision, and which way will the piece arrive there?
     let site: number;
     let arriving: Direction | null = null;
+    let travelTicks = 0; // roughly how long until the piece is at the decision site
     if (piece.heading === null) {
       site = piece.cell;
       if (this.decision?.site === site && this.decision.fired) this.decision = null; // a fired move did not take
@@ -147,6 +150,7 @@ export class ArcadeAi {
       const end = path[path.length - 1];
       if (end === undefined) return [];
       site = end;
+      travelTicks = path.length * s.rules.traversalTicks - piece.progress;
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : piece.cell;
       arriving = directionBetween(s.board, prev, end);
     }
@@ -156,6 +160,9 @@ export class ArcadeAi {
     if (this.decision === null || this.decision.site !== site) {
       const jitter = this.profile.reactionJitterTicks ?? 0;
       const latency = this.profile.reactionTicks + (jitter > 0 ? this.rng.int(jitter + 1) : 0);
+      // Time-dependent square values (shield expiry) are judged at when the piece can actually get there:
+      // after the decision lands, and not before it reaches the site.
+      this.leadTicks = Math.max(latency, travelTicks);
       const plan = this.choose(s, site, arriving);
       this.decision = { site, dir: plan?.dir ?? null, fireTick: s.tick + latency, fired: false };
     }
@@ -256,7 +263,7 @@ export class ArcadeAi {
       const o = s.owner[c] as number;
       if (o !== NEUTRAL && o !== this.player) extraTime += (s.rules.enemyExtraTicks ?? 0) / T;
       if (claimed.has(c)) continue;
-      const v = this.squareValue(s, c, (timeSoFar + k + 1) * T);
+      const v = this.squareValue(s, c, this.leadTicks + (timeSoFar + k + 1) * T);
       if (v <= 0) continue;
       gain += v;
       claimed.add(c);

@@ -219,7 +219,7 @@ function drawSquareState(
     ctx.restore();
   }
   const shield = r.shieldTicks ?? 0;
-  if (shield > 0 && age < shield && s.claimedAt[c] !== 0) {
+  if (shield > 0 && age < shield) {
     ctx.save();
     ctx.globalAlpha = 0.25 + 0.6 * (1 - age / shield);
     ctx.strokeStyle = THEME.player[o];

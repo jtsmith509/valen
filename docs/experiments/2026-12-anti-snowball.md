@@ -4,11 +4,12 @@
 between equally skilled players, because territory can be retaken just by running over it. Do rules that make
 held territory harder to take back reduce that, without making judgement matter less?
 
-**Answer: no.** All three rules, alone or combined, shrink the value of a small (100 ms) edge between already
-fast players, but none changes the result that matters for people: between equal judgement, a player who turns
-decisions into movement 140 ms faster (100 ms vs 240 ms) still wins about 97–99% of games on advanced boards.
-Fortify and the combined ruleset also make better planning worth less. None of these rules is recommended as
-the fix; they stay experimental and selectable in the prototype for hands-on feel.
+**Answer: no.** Each rule trims some speed edges, but none changes the result that matters for people: between
+equal judgement, a player who turns decisions into movement 140 ms faster (100 ms vs 240 ms) still wins about
+96–99% of games on advanced boards and every game on expert boards. Shields come closest on advanced boards and
+also make planning worth a little more, but they make the edge larger on beginner boards. Fortify and the
+combined ruleset make better planning worth less. None is recommended as the fix; they stay experimental and
+selectable in the prototype for hands-on feel.
 
 These results were produced after the Milestone 1 review fixes (one AI decision-latency model, and intervals
 from a bootstrap over board seeds), so they supersede the unreported first pass.
@@ -42,23 +43,28 @@ Canonical definitions: `docs/canonical-rules.md`. Engine: `packages/engine/src/a
 
 | Score-equivalent Elo (95% interval) | Standard | Fortify | Shield | Slower raids | All three |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 100 ms faster, fast players (planner 0 vs 100 ms) | 271 [207, 346] | 153 [95, 217] | 105 [51, 164] | 110 [63, 158] | 40 [−14, 92] |
-| **140 ms faster, human-range (planner 100 vs 240 ms)** | **798 [625, 920]** | **748 [585, 920]** | **649 [512, 920]** | **676 [524, 920]** | **604 [478, 869]** |
-| Better planning (planner vs greedy, both 240 ms) | 97 [49, 147] | 30 [−19, 83] | 80 [28, 134] | 123 [73, 179] | −30 [−88, 23] |
-| Route sense (greedy vs random, both 240 ms) | 869 | 920 | 869 | 920 | 920 |
-| 240 ms planner beats 100 ms planner | 1.0% | 1.3% | 2.3% | 2.0% | 3.0% |
-| Ended by 58/64 dominance | 42% | 54% | 22% | 40% | 45% |
-| Mean game length | 89 s | 78 s | 105 s | 92 s | 88 s |
+| 100 ms faster, fast players (planner 0 vs 100 ms) | 271 [207, 346] | 153 [95, 217] | 220 [158, 288] | 110 [63, 158] | 63 [12, 120] |
+| **140 ms faster, human-range (planner 100 vs 240 ms)** | **798 [625, 920]** | **748 [585, 920]** | **538 [424, 748]** | **676 [524, 920]** | **676 [524, 920]** |
+| Better planning (planner vs greedy, both 240 ms) | 97 [49, 147] | 30 [−19, 83] | 153 [105, 207] | 123 [73, 179] | −7 [−61, 44] |
+| Route sense (greedy vs random, both 240 ms) | 869 | 920 | 708 | 920 | 920 |
+| 240 ms planner beats 100 ms planner | 1.0% | 1.3% | 4.3% | 2.0% | 2.0% |
+| Ended by 58/64 dominance | 42% | 54% | 22% | 40% | 48% |
+| Mean game length | 89 s | 78 s | 105 s | 92 s | 87 s |
 | Cyan (southern start) score | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% |
 
-Beginner and expert boards agree. The 140 ms edge is worth 325–366 Elo on beginner boards under every ruleset
-(it is smaller there because long corridors mean fewer decisions) and is a clean sweep (920) under every
-ruleset on expert boards. Better planning falls to about −114 and −120 Elo under the combined ruleset.
+Beginner and expert boards: the 140 ms edge is a clean sweep (920) under every ruleset on expert boards. On
+beginner boards it is smaller everywhere (long corridors mean fewer decisions): 352 standard, 352 fortify, 483
+shield, 366 slower raids, 232 combined. Better planning under the combined ruleset is 6 (beginner) and 12
+(expert) against 64 and 176 under the standard rules.
+
+(The shield and combined columns were re-run after Codex found that the AI judged shield expiry without its
+own decision latency, which made slow competitors skip squares they could have taken.)
 
 ## Interpretation
 
-1. **The rules work on the edges they were aimed at, not on the main problem.** Between fast players (0 vs 100
-   ms) they cut the edge from about 270 to 40–150 Elo. Between a 100 ms and a 240 ms player they barely move it.
+1. **The rules trim edges but do not remove the main one.** Between fast players (0 vs 100 ms) they cut the
+   edge from about 270 to 60–220 Elo. Between a 100 ms and a 240 ms player the best case (shields, advanced
+   boards) still leaves 538 Elo, about 96% wins, and shields make it worse on beginner boards.
 2. **The structural cause looks like decision density.** On advanced boards a piece reaches a junction about
    every two squares (about 240 ms). A 240 ms decision-maker is therefore late for most junctions and stops at
    them, while a 100 ms one rarely is. That is a movement-speed gap, and the territory rules cannot offset a

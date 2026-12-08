@@ -16,7 +16,7 @@ opt-in rulesets selectable in the prototype. `micro@0.1.0` stays the stable rule
 ## Reasons
 
 `docs/experiments/2026-12-anti-snowball.md`: none of them materially reduces the value of a 140 ms
-decision-speed edge (798 → 604–748 score-equivalent Elo on advanced boards), and fortify and the combined
+decision-speed edge (798 → 538–748 score-equivalent Elo on advanced boards, still a clean sweep on expert boards), and fortify and the combined
 ruleset make better planning worth less. The evidence points at decision density (junctions arriving faster
 than human-speed decisions) rather than territory rules.
 
