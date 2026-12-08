@@ -40,6 +40,7 @@ function competitors(): Competitor[] {
         horizon: b.horizon,
         blunderRate: b.blunderRate,
         buffersTurns: false,
+        anticipationTicks: 0,
         enemyWeight: 1.4,
       };
       list.push({ id: profile.id, profile });
@@ -55,6 +56,7 @@ function competitors(): Competitor[] {
       horizon: 1,
       blunderRate: 0,
       buffersTurns: true,
+      anticipationTicks: 0, // M1 experiment: queued turns land instantly
       enemyWeight: 1.4,
     },
   });
@@ -67,6 +69,7 @@ function competitors(): Competitor[] {
       horizon: 3,
       blunderRate: 0,
       buffersTurns: true,
+      anticipationTicks: 0, // M1 experiment: queued turns land instantly
       enemyWeight: 1.4,
     },
   });

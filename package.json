@@ -12,7 +12,8 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
-    "sim:skill": "tsx packages/sim/src/skill-vs-speed.ts"
+    "sim:skill": "tsx packages/sim/src/skill-vs-speed.ts",
+    "sim:junction": "tsx packages/sim/src/junction-rule.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

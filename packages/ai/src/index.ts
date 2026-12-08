@@ -30,6 +30,8 @@ export interface AiProfile {
   readonly blunderRate: number;
   /** Whether it pre-buffers turns while still sliding (as a skilled human would). */
   readonly buffersTurns: boolean;
+  /** Delay between starting a slide and its queued turn landing (reaction time for anticipation). */
+  readonly anticipationTicks: number;
   /** Value of reclaiming an enemy square relative to a neutral one. */
   readonly enemyWeight: number;
 }
@@ -42,6 +44,7 @@ export const AI_PROFILES: readonly AiProfile[] = [
     horizon: 1,
     blunderRate: 0.35,
     buffersTurns: false,
+    anticipationTicks: 0,
     enemyWeight: 1,
   },
   {
@@ -51,6 +54,7 @@ export const AI_PROFILES: readonly AiProfile[] = [
     horizon: 2,
     blunderRate: 0.2,
     buffersTurns: false,
+    anticipationTicks: 0,
     enemyWeight: 1.2,
   },
   {
@@ -60,6 +64,7 @@ export const AI_PROFILES: readonly AiProfile[] = [
     horizon: 2,
     blunderRate: 0.08,
     buffersTurns: true,
+    anticipationTicks: 0,
     enemyWeight: 1.3,
   },
   {
@@ -69,9 +74,19 @@ export const AI_PROFILES: readonly AiProfile[] = [
     horizon: 3,
     blunderRate: 0.03,
     buffersTurns: true,
+    anticipationTicks: 0,
     enemyWeight: 1.4,
   },
-  { id: "expert", label: "Expert", reactionTicks: 2, horizon: 4, blunderRate: 0, buffersTurns: true, enemyWeight: 1.5 },
+  {
+    id: "expert",
+    label: "Expert",
+    reactionTicks: 2,
+    horizon: 4,
+    blunderRate: 0,
+    buffersTurns: true,
+    anticipationTicks: 0,
+    enemyWeight: 1.5,
+  },
 ];
 
 export function aiProfile(id: string): AiProfile {
@@ -87,6 +102,8 @@ export class ArcadeAi {
   private readonly rng: Rng;
   private waited = 0;
   private plannedKey: string | null = null;
+  /** A turn decided in advance, issued once the reaction delay has elapsed. */
+  private pending: { key: string; dir: Direction; fireTick: number } | null = null;
   /** After a collision, avoid repeating the same blocked move for a while (prevents head-on livelocks). */
   private avoid: { cell: number; dir: Direction; untilTick: number } | null = null;
 
@@ -111,6 +128,7 @@ export class ArcadeAi {
 
     if (piece.heading === null) {
       this.plannedKey = null;
+      this.pending = null;
       if (this.waited < this.profile.reactionTicks) {
         this.waited++;
         return [];
@@ -121,22 +139,35 @@ export class ArcadeAi {
     }
 
     this.waited = 0;
-    if (!this.profile.buffersTurns || piece.buffered !== null) return [];
-    // Look ahead to where the current slide will stop and decide the turn in advance.
+    if (!this.profile.buffersTurns) return [];
+    // Look ahead to the next junction on the current slide and decide the turn in advance.
     const path = slidePath(s.board, piece.cell, piece.heading);
     const end = path[path.length - 1];
     if (end === undefined) return [];
+    const key = `${end}:${piece.heading}`;
+
+    // A queued decision only lands after the reaction delay, and only if it is still relevant.
+    if (this.pending) {
+      const p = this.pending;
+      if (p.key !== key) this.pending = null;
+      else if (s.tick >= p.fireTick) {
+        this.pending = null;
+        if (p.dir === opposite(piece.heading)) return []; // would reverse immediately
+        return piece.buffered === p.dir ? [] : [{ type: "move", dir: p.dir }];
+      } else return [];
+    }
+    if (piece.buffered !== null || key === this.plannedKey) return [];
+    this.plannedKey = key;
     const prev = path.length >= 2 ? (path[path.length - 2] as number) : piece.cell;
     const arriving = directionBetween(s.board, prev, end);
-    const key = `${piece.cell}:${piece.heading}:${end}`;
-    if (key === this.plannedKey || arriving === null) return [];
-    this.plannedKey = key;
-    if (exits(s.board, end).length < 3) return []; // a dead end or plain corner: nothing to decide
+    if (arriving === null || exits(s.board, end).length < 3) return []; // nothing to decide there
     const plan = this.choose(s, end, arriving);
     // A command opposite to the current heading would reverse immediately, so leave that turn
     // until the piece stops at the junction.
     if (!plan || plan.dir === opposite(arriving) || plan.dir === opposite(piece.heading)) return [];
-    return [{ type: "move", dir: plan.dir }];
+    if (this.profile.anticipationTicks <= 0) return [{ type: "move", dir: plan.dir }];
+    this.pending = { key, dir: plan.dir, fireTick: s.tick + this.profile.anticipationTicks };
+    return [];
   }
 
   private choose(s: ArcadeState, from: number, arriving: Direction | null): Plan | null {
