@@ -3,10 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   type BoardComplexity,
   complexityLimits,
+  createMatch,
   createRng,
+  directionBetween,
   distancesFrom,
+  exits,
   generateBoard,
+  MICRO_RULES_V0_1,
+  opposite,
   slidePath,
+  step,
+  stepMatch,
   validateBoard,
 } from "../src/index.js";
 
@@ -61,18 +68,46 @@ describe("board generator", () => {
     expect(avg("expert")).toBeGreaterThan(avg("beginner") + 5);
   });
 
+  it("generates a valid board for every seed in a sweep, including the edges of the uint32 seed domain", () => {
+    // CI-sized sweep; an offline sweep of seeds 0..19999 x 3 complexities (60,000 boards) also passed.
+    const seeds = [...Array(600).keys(), 4294967295, 2147483648, 2147483647, 123456789];
+    for (const complexity of complexities)
+      for (const seed of seeds) {
+        const b = generateBoard(seed, { complexity });
+        if (!validateBoard(b, complexityLimits(complexity)).ok) throw new Error(`invalid board ${complexity}/${seed}`);
+      }
+  });
+
   it("supports other even panel sizes", () => {
     const b = generateBoard(5, { width: 6, height: 6 });
     expect(b.masks).toHaveLength(36);
     expect(validateBoard(b, complexityLimits("advanced")).ok).toBe(true);
   });
 
-  it("slide paths never leave the network", () => {
-    const b = generateBoard(9);
-    for (let c = 0; c < 64; c++) {
-      for (const d of [1, 2, 4, 8] as const) {
-        const path = slidePath(b, c, d);
-        expect(path.every((cell) => cell >= 0 && cell < 64)).toBe(true);
+  it("slide paths follow real connections and stop exactly where an unhindered piece stops", () => {
+    for (const seed of [9, 21, 77]) {
+      for (const complexity of complexities) {
+        const b = generateBoard(seed, { complexity });
+        for (let c = 0; c < 64; c++) {
+          for (const d of exits(b, c)) {
+            const path = slidePath(b, c, d);
+            let prev = c;
+            for (const cell of path) {
+              const dir = directionBetween(b, prev, cell);
+              if (dir === null || step(b, prev, dir) !== cell || step(b, cell, opposite(dir)) !== prev)
+                throw new Error(`slide ${c}/${d} uses a missing or one-way connection ${prev}->${cell}`);
+              prev = cell;
+            }
+            // Compare against the engine: a lone piece (opponent parked off the path) sent once, no other input.
+            const other = [...Array(64).keys()].find((x) => x !== c && !path.includes(x))!;
+            const s = createMatch(MICRO_RULES_V0_1, { ...b, starts: [c, other] });
+            stepMatch(s, [[{ type: "move", dir: d }], []]);
+            for (let t = 0; t < 64 * 4 * MICRO_RULES_V0_1.traversalTicks && s.pieces[0]!.heading !== null; t++)
+              stepMatch(s, [[], []]);
+            if (s.pieces[0]!.cell !== path[path.length - 1])
+              throw new Error(`slide ${c}/${d}: path ends at ${path.at(-1)}, engine stopped at ${s.pieces[0]!.cell}`);
+          }
+        }
       }
     }
   });

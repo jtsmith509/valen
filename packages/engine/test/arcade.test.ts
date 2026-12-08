@@ -3,10 +3,15 @@ import { describe, expect, it } from "vitest";
 import {
   type ArcadeRules,
   type ArcadeState,
+  type Board,
   type Command,
-  createMatch,
+  canonicalState,
+  cellCount,
+  compatibilityProblems,
+  createMatch as createMatchStrict,
   Dir,
   type Direction,
+  dominanceCellsFor,
   generateBoard,
   MICRO_RULES_V0_1,
   MICRO_STRAIGHT_RULES_V0_1,
@@ -17,6 +22,14 @@ import {
   stepMatch,
 } from "../src/index.js";
 import { corridor, fullGrid, makeBoard } from "./helpers.js";
+
+/** Small test panels need a dominance threshold scaled to their size (createMatch validates this). */
+function createMatch(rules: ArcadeRules, board: Board): ArcadeState {
+  const fitted = compatibilityProblems(rules, board).length
+    ? { ...rules, dominanceCells: dominanceCellsFor(cellCount(board)) }
+    : rules;
+  return createMatchStrict(fitted, board);
+}
 
 const NONE: readonly [Command[], Command[]] = [[], []];
 const move = (dir: Direction): Command => ({ type: "move", dir });
@@ -104,19 +117,31 @@ describe("assisted sliding", () => {
     expect(s.pieces[0]!.cell).toBe(5); // (1,0) then south to (1,1)
   });
 
-  it("reverses immediately", () => {
+  it("reverses immediately, part-way through a traversal", () => {
     const s = createMatch(MICRO_RULES_V0_1, corridor(8, [3, 7]));
-    run(s, T, [[move(Dir.E)], []]);
+    run(s, T + 3, [[move(Dir.E)], []]); // entered 4, then half-way toward 5
     expect(s.pieces[0]!.cell).toBe(4);
-    run(s, T, [[move(Dir.W)], []]);
+    expect(s.pieces[0]!.progress).toBe(3);
+    stepMatch(s, [[move(Dir.W)], []]);
+    expect(s.pieces[0]!).toMatchObject({ cell: 4, heading: Dir.W }); // turned around on its own square
+    expect(s.owner[5]).toBe(NEUTRAL); // never entered
+    run(s, T - 1);
     expect(s.pieces[0]!.cell).toBe(3);
   });
 
-  it("stops at dead ends", () => {
+  it("stops at dead ends with nothing in the way", () => {
+    const s = createMatch(MICRO_RULES_V0_1, corridor(8, [3, 7]));
+    run(s, 10 * T, [[move(Dir.W)], []]);
+    expect(s.pieces[0]!).toMatchObject({ cell: 0, heading: null, buffered: null });
+    expect(s.stats[0].collisions).toBe(0);
+  });
+
+  it("stops when the square ahead is occupied", () => {
     const s = createMatch(MICRO_RULES_V0_1, corridor(4, [0, 3]));
     run(s, 10 * T, [[move(Dir.E)], []]);
     expect(s.pieces[0]!.cell).toBe(2); // blocked by Amber at 3
     expect(s.pieces[0]!.heading).toBeNull();
+    expect(s.stats[0].collisions).toBe(1);
   });
 
   it("ignores moves with no path and does not mutate state", () => {
@@ -128,11 +153,15 @@ describe("assisted sliding", () => {
     expect(JSON.stringify(after)).toBe(before);
   });
 
-  it("stop command halts the piece", () => {
-    const s = createMatch(MICRO_RULES_V0_1, corridor(8, [0, 7]));
-    run(s, T, [[move(Dir.E)], []]);
-    run(s, 5 * T, [[{ type: "stop" }], []]);
-    expect(s.pieces[0]!.cell).toBe(1);
+  it("stop command halts the piece and clears the queued turn", () => {
+    const s = createMatch(MICRO_RULES_V0_1, fullGrid(4, 4, [0, 15]));
+    stepMatch(s, [[move(Dir.E)], []]);
+    stepMatch(s, [[move(Dir.S)], []]);
+    expect(s.pieces[0]!.buffered).toBe(Dir.S);
+    stepMatch(s, [[{ type: "stop" }], []]);
+    expect(s.pieces[0]!).toMatchObject({ cell: 0, heading: null, buffered: null, progress: 0 });
+    run(s, 5 * T);
+    expect(s.pieces[0]!.cell).toBe(0);
   });
 });
 
@@ -182,45 +211,111 @@ describe("collision resolution (spec 7.9)", () => {
     expect(s.pieces[1]!.cell).toBe(2);
     expect(s.pieces[0]!.cell).toBe(1);
   });
-
-  it("is symmetric when players are swapped", () => {
-    const a = createMatch(MICRO_RULES_V0_1, corridor(3, [0, 2]));
-    run(a, T, [[move(Dir.E)], [move(Dir.W)]]);
-    const b = createMatch(MICRO_RULES_V0_1, corridor(3, [0, 2]));
-    run(b, T, [[move(Dir.E)], [move(Dir.W)]]);
-    expect(a.pieces.map((p) => p.cell)).toEqual(b.pieces.map((p) => p.cell));
-  });
 });
 
+/** Rotate a command by 180 degrees (stop and resign are orientation-free). */
+const mirrorCmd = (c: Command): Command => (c.type === "move" ? move(rotate180(c.dir)) : c);
+const rotH = (d: Direction | null) => (d === null ? null : rotate180(d));
+const swapP = <T extends number | null>(p: T): T => (p === null ? p : ((1 - p) as T));
+
+/**
+ * Throws unless `b` is `a` with the players swapped and the panel rotated 180 degrees: every piece
+ * field, ownership, counts, statistics, dominance and the result.
+ */
+function expectMirrored(a: ArcadeState, b: ArcadeState) {
+  const fail = (what: string) => {
+    throw new Error(`mirror mismatch at tick ${a.tick}: ${what}`);
+  };
+  if (a.tick !== b.tick) fail("tick");
+  for (const p of [0, 1] as const) {
+    const pa = a.pieces[p]!;
+    const pb = b.pieces[1 - p]!;
+    if (pb.cell !== rotateCell180(a.board, pa.cell)) fail(`piece ${p} cell`);
+    if (pb.heading !== rotH(pa.heading)) fail(`piece ${p} heading`);
+    if (pb.progress !== pa.progress) fail(`piece ${p} progress`);
+    if (pb.buffered !== rotH(pa.buffered)) fail(`piece ${p} buffered`);
+    if (JSON.stringify(a.stats[p]) !== JSON.stringify(b.stats[1 - p])) fail(`stats ${p}`);
+    if (a.counts[p] !== b.counts[1 - p]) fail(`counts ${p}`);
+  }
+  for (let c = 0; c < a.owner.length; c++) {
+    const o = a.owner[c]!;
+    const r = b.owner[rotateCell180(a.board, c)]!;
+    if (r !== (o === NEUTRAL ? NEUTRAL : 1 - o)) fail(`owner of ${c}`);
+  }
+  if (b.dominance.player !== swapP(a.dominance.player) || b.dominance.ticks !== a.dominance.ticks) fail("dominance");
+  if ((a.result === null) !== (b.result === null)) fail("result presence");
+  if (a.result && b.result) {
+    if (b.result.winner !== swapP(a.result.winner)) fail("winner");
+    if (b.result.reason !== a.result.reason || b.result.tick !== a.result.tick) fail("result");
+  }
+}
+
+type Schedule = ReadonlyArray<{ readonly at: number; readonly cmd: Command }>;
+const byTick = (sched: Schedule, t: number) => sched.filter((e) => e.at === t).map((e) => e.cmd);
+
+/**
+ * Match A plays (s0 for Cyan, s1 for Amber). Match B swaps the players and rotates every command:
+ * Cyan plays the mirror of s1, Amber the mirror of s0. B must be A's exact mirror image every tick.
+ */
+function playMirroredPair(rules: ArcadeRules, board: Board, s0: Schedule, s1: Schedule, ticks: number) {
+  const a = createMatch(rules, board);
+  const b = createMatch(rules, board);
+  for (let t = 0; t < ticks && !a.result; t++) {
+    stepMatch(a, [byTick(s0, t), byTick(s1, t)]);
+    stepMatch(b, [byTick(s1, t).map(mirrorCmd), byTick(s0, t).map(mirrorCmd)]);
+    expectMirrored(a, b);
+    checkInvariants(a);
+  }
+  return a;
+}
+
+const anyCommand = fc.oneof(
+  { weight: 20, arbitrary: fc.constantFrom(Dir.N, Dir.E, Dir.S, Dir.W).map(move) },
+  { weight: 3, arbitrary: fc.constant<Command>({ type: "stop" }) },
+  { weight: 1, arbitrary: fc.constant<Command>({ type: "resign" }) },
+);
+const schedule = (maxTick: number, maxLength: number) =>
+  fc.array(fc.record({ at: fc.integer({ min: 0, max: maxTick }), cmd: anyCommand }), { maxLength });
+
 describe("mirrored fairness (property)", () => {
-  it("mirrored inputs on a symmetric board give mirrored outcomes", () => {
-    const dirs = [Dir.N, Dir.E, Dir.S, Dir.W] as const;
+  it("swapping players and rotating the panel gives the mirrored match, for independent inputs", () => {
     fc.assert(
-      fc.property(
-        fc.integer({ min: 0, max: 100000 }),
-        fc.array(fc.record({ at: fc.integer({ min: 0, max: 400 }), d: fc.constantFrom(...dirs) }), { maxLength: 40 }),
-        (seed, plan) => {
-          const s = createMatch(MICRO_RULES_V0_1, generateBoard(seed));
-          const byTick = new Map<number, Direction[]>();
-          for (const { at, d } of plan) byTick.set(at, [...(byTick.get(at) ?? []), d]);
-          for (let t = 0; t < 400 && !s.result; t++) {
-            const ds = byTick.get(t) ?? [];
-            stepMatch(s, [ds.map(move), ds.map((d) => move(rotate180(d)))]);
-            if (s.counts[0] !== s.counts[1]) throw new Error(`asymmetric counts at tick ${t}`);
-            if (s.pieces[1]!.cell !== rotateCell180(s.board, s.pieces[0]!.cell)) throw new Error("asymmetric pieces");
-          }
-          for (let c = 0; c < 64; c++) {
-            const o = s.owner[c]!;
-            const r = s.owner[rotateCell180(s.board, c)]!;
-            expect(o === NEUTRAL ? r === NEUTRAL : r === 1 - o).toBe(true);
-          }
-          checkInvariants(s);
-        },
-      ),
+      fc.property(fc.integer({ min: 0, max: 100000 }), schedule(600, 60), schedule(600, 60), (seed, s0, s1) => {
+        playMirroredPair(MICRO_RULES_V0_1, generateBoard(seed), s0, s1, 700);
+      }),
       { numRuns: 150 },
     );
   });
 
+  it("holds for full-length matches, including time and dominance results", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 100000 }), schedule(6000, 300), schedule(6000, 300), (seed, s0, s1) => {
+        const noResign = (s: Schedule) => s.filter((e) => e.cmd.type !== "resign");
+        const a = playMirroredPair(MICRO_RULES_V0_1, generateBoard(seed), noResign(s0), noResign(s1), 6000);
+        if (!a.result) throw new Error("full-length match did not finish");
+      }),
+      { numRuns: 12 },
+    );
+  });
+
+  it("holds on collision-heavy panels (head-on corridor, open grid)", () => {
+    const boards = [corridor(8, [0, 7]), fullGrid(4, 4, [0, 15]), fullGrid(8, 8, [0, 63])];
+    fc.assert(
+      fc.property(fc.constantFrom(...boards), schedule(400, 80), schedule(400, 80), (board, s0, s1) => {
+        playMirroredPair(MICRO_RULES_V0_1, board, s0, s1, 450);
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it("holds under the keep-straight junction rule", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 100000 }), schedule(600, 60), schedule(600, 60), (seed, s0, s1) => {
+        playMirroredPair(MICRO_STRAIGHT_RULES_V0_1, generateBoard(seed), s0, s1, 700);
+      }),
+      { numRuns: 100 },
+    );
+  });
   it("random play never breaks invariants (property)", () => {
     const cmd = fc.oneof(fc.constantFrom(Dir.N, Dir.E, Dir.S, Dir.W).map(move), fc.constant<Command>({ type: "stop" }));
     fc.assert(
@@ -280,20 +375,56 @@ describe("terminal conditions", () => {
     expect(s.dominance.player).toBeNull();
   });
 
-  it("supports resignation and does not resume after a result", () => {
+  it("resignation at tick zero is a recorded step that ends the match", () => {
     const s = createMatch(MICRO_RULES_V0_1, corridor(8, [0, 7]));
     stepMatch(s, [[{ type: "resign" }], []]);
-    expect(s.result).toMatchObject({ winner: 1, reason: "resignation" });
-    const tick = s.tick;
-    run(s, 50, [[move(Dir.E)], []]);
-    expect(s.tick).toBe(tick);
+    expect(s.result).toMatchObject({ winner: 1, reason: "resignation", tick: 1 });
+    expect(s.tick).toBe(1);
   });
 
-  it("untimed matches keep running", () => {
-    const s = createMatch({ ...MICRO_RULES_V0_1, durationTicks: null }, generateBoard(1));
-    run(s, 20000);
+  it("simultaneous resignation is a draw, whatever the processing order", () => {
+    const s = createMatch(MICRO_RULES_V0_1, corridor(8, [0, 7]));
+    stepMatch(s, [[{ type: "resign" }], [{ type: "resign" }]]);
+    expect(s.result).toMatchObject({ winner: null, reason: "resignation" });
+  });
+
+  it("no movement command is applied in the batch that resigns", () => {
+    const s = createMatch(MICRO_RULES_V0_1, corridor(8, [0, 7]));
+    const before = canonicalState(s);
+    stepMatch(s, [[move(Dir.E), { type: "resign" }], [move(Dir.W)]]);
+    expect(s.pieces.map((p) => p.heading)).toEqual([null, null]);
+    expect(s.stats[0].commands + s.stats[1].commands).toBe(0);
+    expect(canonicalState(s).split(";").slice(3, 8)).toEqual(before.split(";").slice(3, 8));
+  });
+
+  it("nothing changes after a result", () => {
+    const s = createMatch(MICRO_RULES_V0_1, corridor(8, [0, 7]));
+    run(s, T + 2, [[move(Dir.E)], [move(Dir.W)]]);
+    stepMatch(s, [[], [{ type: "resign" }]]);
+    const frozen = canonicalState(s);
+    run(s, 50, [[move(Dir.W)], [move(Dir.E)]]);
+    stepMatch(s, [[{ type: "resign" }], []]);
+    expect(canonicalState(s)).toBe(frozen);
+  });
+
+  it("untimed matches keep running under sustained movement", () => {
+    // 64 squares can never be held while the opponent stands on one, so dominance cannot end it.
+    const rules = { ...MICRO_RULES_V0_1, durationTicks: null, dominanceCells: 64 };
+    const s = createMatch(rules, generateBoard(1));
+    const dirs = [Dir.N, Dir.E, Dir.S, Dir.W];
+    for (let t = 0; t < 20000; t++) {
+      const k = t % 37 === 0 ? (t / 37) % 4 : -1;
+      stepMatch(s, k < 0 ? NONE : [[move(dirs[k]!)], [move(dirs[(k + 1) % 4]!)]]);
+    }
     expect(s.result).toBeNull();
     expect(s.tick).toBe(20000);
+    expect(s.stats[0].traversals + s.stats[1].traversals).toBeGreaterThan(1000);
+  });
+
+  it("rejects rulesets that do not fit the board", () => {
+    expect(() => createMatchStrict(MICRO_RULES_V0_1, generateBoard(5, { width: 6, height: 6 }))).toThrow(/dominance/);
+    expect(() => createMatchStrict({ ...MICRO_RULES_V0_1, dominanceCells: 32 }, generateBoard(5))).toThrow();
+    expect(() => createMatchStrict({ ...MICRO_RULES_V0_1, traversalTicks: 0 }, generateBoard(5))).toThrow();
   });
 });
 
@@ -345,25 +476,5 @@ describe("experimental keep-straight junction rule", () => {
   it("is registered as an experimental ruleset", () => {
     expect(STRAIGHT.maturity).toBe("experimental");
     expect(MICRO_RULES_V0_1.junctionDefault).toBe("stop");
-  });
-
-  it("mirrored inputs give mirrored outcomes (property)", () => {
-    const dirs = [Dir.N, Dir.E, Dir.S, Dir.W] as const;
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 0, max: 100000 }),
-        fc.array(fc.record({ at: fc.integer({ min: 0, max: 400 }), d: fc.constantFrom(...dirs) }), { maxLength: 40 }),
-        (seed, plan) => {
-          const s = createMatch(STRAIGHT, generateBoard(seed));
-          for (let t = 0; t < 400 && !s.result; t++) {
-            const ds = plan.filter((p) => p.at === t).map((p) => p.d);
-            stepMatch(s, [ds.map(move), ds.map((d) => move(rotate180(d)))]);
-            if (s.counts[0] !== s.counts[1]) throw new Error(`asymmetric counts at tick ${t}`);
-            checkInvariants(s);
-          }
-        },
-      ),
-      { numRuns: 100 },
-    );
   });
 });

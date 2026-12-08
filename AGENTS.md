@@ -33,7 +33,10 @@ server yet; multiplayer is Milestone 6.
 - TypeScript strict mode, Biome formatting (2 spaces, 120 columns). Run `pnpm lint:fix`.
 - Engine code: no DOM, no `Math.random`, no `Date.now`. Illegal commands are ignored without mutating state.
 - Both players' commands for a tick are applied before movement is resolved from a shared snapshot.
-  Never introduce processing-order advantages; the mirrored-fairness property test guards this.
+  Never introduce processing-order advantages. The mirrored-fairness property tests guard this: two
+  independent command schedules (moves, stops, resignations) are played, then replayed with the players
+  swapped and the panel rotated 180 degrees, and every state field must mirror on every tick, including
+  full-length matches and collision-heavy panels. An AI-level mirror test does the same for the opponent AI.
 - Add a test for every rule change. Keep property tests fast (avoid `expect` inside hot loops).
 - Every PR is reviewed by Codex (`@codex review`) before the owner approves a merge. Reviewers: focus on
   rule correctness, determinism, fairness between players, and test coverage.

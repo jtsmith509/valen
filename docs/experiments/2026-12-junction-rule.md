@@ -10,6 +10,25 @@ better route planning from 117 to 24 Elo, and the value of sensible routing over
 240 ms per square (sim-only variant) reduces the reflex edge by a similar amount while keeping judgement
 just as valuable. That is better than keep-straight, but it does not fix the problem either.
 
+## Revision after the Milestone 1 code review (re-run 2026-12-08)
+
+Re-run with the single AI latency model (a decision's deadline now survives forced corners, which previously
+restarted the clock and penalised slow competitors further) and seed-clustered bootstrap intervals. Advanced
+boards: 100 seeds per pairing per ruleset; beginner and expert: 60. Raw tables linked below are the new ones.
+
+| Measure (score-equivalent Elo, 95% interval) | Stop (current) | Keep straight |
+| --- | ---: | ---: |
+| 140 ms faster reflexes (planner 100 vs 240 ms), advanced | 727 [552, 920] | 552 [424, 798] |
+| Better planning (planner vs greedy, 240 ms), advanced | 96 [38, 160] | 3 [-49, 60] |
+| Route sense (greedy vs random, 240 ms), advanced | 798 [604, 920] | 338 [252, 463] |
+| Reflexes / planning / route sense, beginner | 352 / 64 / 830 | 382 / 23 / 436 |
+| Reflexes / planning / route sense, expert | 920 / 176 / 920 | 585 / 12 / 260 |
+
+**Conclusion unchanged:** keep-straight trims the reflex edge somewhat but removes most of the value of
+planning and route sense, so it stays experimental and not recommended (decision 0006). The reflex values
+are a little lower than first reported, and the intervals are wide enough that "920" should be read as
+"at or near a clean sweep". The original write-up below is kept for the record; its numbers are superseded.
+
 ## Method
 
 - Harness: `pnpm sim:junction <seedsPerPairing> <complexity> [--slow]` (`packages/sim/src/junction-rule.ts`).
@@ -20,10 +39,11 @@ just as valuable. That is better than keep-straight, but it does not fix the pro
   planner that never plans ahead.
 - Full round robin of 13 competitors under each ruleset. Every board seed is played with sides swapped.
 - Advanced boards: 150 seeds per pairing for each of the three rulesets (70,200 games). Beginner and expert
-  boards: 60 seeds per pairing for the two real rulesets (18,720 games each). Raw tables:
+  boards: 60 seeds per pairing for the two real rulesets (18,720 games each). (Original run; see the revision
+  above for the re-run sizes.) Raw tables:
   [advanced](junction-rule-advanced.md), [beginner](junction-rule-beginner.md), [expert](junction-rule-expert.md).
 
-## Results (advanced boards)
+## Original results (advanced boards; superseded)
 
 | Measure | Stop (current) | Keep straight | 240 ms squares (sim only) |
 | --- | ---: | ---: | ---: |

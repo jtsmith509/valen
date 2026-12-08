@@ -9,13 +9,36 @@ judgement. Judgement still matters a lot: sensible route choice crushes random r
 (choosing the next turn while still sliding, so the piece never stops) beats faster reflexes almost every time.
 Deeper route planning gives only a modest edge at equal speed.
 
+## Revision after the Milestone 1 code review (re-run 2026-12-08)
+
+The review found two problems with the original run: the "anticipating" competitors could plan and queue a turn
+instantly while sliding (their 240 ms delay only applied once stopped), and the ± intervals treated the two
+games on each board seed as independent. Both are fixed (`docs/reviews/2026-12-m1-code-review.md`): every
+AI decision now lands after the competitor's latency whether moving or stopped, and intervals are bootstrap
+intervals over board seeds. All four runs were repeated; the raw tables linked below are the new ones.
+
+**What changed:** anticipation is still powerful but no longer magic. Deciding while sliding at 240 ms beats
+a planner who waits at 100 ms 96.5% of the time [93.8–98.8%] (was 99.5% against a 100 ms greedy), but it now
+loses to an instant (0 ms) reactor almost every game (0.5%, was 35%). Its field score fell from 86% to 81.5%.
+
+**What did not change:** between equal judgement, any consistent latency edge wins nearly every game
+(planner 100 ms vs 240 ms: 400-0-0 on advanced boards; 100% [97–100%] on beginner and expert). Route sense
+still beats reflexes (planner at 500 ms vs random at 0 ms: 88.8% [84.0–92.8%]). Deeper planning is still a
+modest edge: planner vs greedy at 240 ms is 63.7% [58.0–70.0%] on advanced, 65.5% beginner, 70.5% expert.
+Slower pieces (240 ms per square) still do not fix it (100 ms vs 240 ms planner: 98.0% [95–100%]). No side
+advantage: Cyan scores 50.0% on every run.
+
+The rest of this page is the original write-up, kept for the record; its numbers are superseded by the
+revision above and the linked tables.
+
 ## Method
 
 - Harness: `packages/sim` (`pnpm sim:skill <seedsPerPairing> <beginner|advanced|expert> [traversalTicks]`).
 - Competitors cross **decision quality** (random routes; greedy = best next segment; planner = best sequence
   three segments ahead) with **reaction delay** after stopping at a junction (0, 100, 240, 500 ms). None of
   these queue turns while sliding, so reaction delay is the only speed difference.
-- Two extra competitors react at 240 ms but **queue their next turn while sliding** (greedy and planner).
+- Two extra competitors react at 240 ms but **queue their next turn while sliding** (greedy and planner). In
+  the original run that queued turn landed instantly; in the revision it lands after the same 240 ms.
 - Full round robin of 14 competitors. Every board seed is played twice with sides swapped. All AIs move at the
   same piece speed and obey the same rules.
 - Runs: advanced boards with 200 seeds per pairing (36,400 games); beginner and expert boards with 100 seeds
@@ -25,7 +48,7 @@ Deeper route planning gives only a modest edge at equal speed.
 Full tables: [advanced](skill-vs-speed-advanced.md), [beginner](skill-vs-speed-beginner.md),
 [expert](skill-vs-speed-expert.md), [slower pieces](skill-vs-speed-advanced-240ms-squares.md).
 
-## Results (advanced boards, 400 games per head-to-head)
+## Original results (advanced boards, 400 games per head-to-head; superseded)
 
 Score against the whole field (50% = average):
 

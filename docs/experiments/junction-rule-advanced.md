@@ -1,63 +1,54 @@
 # Junction rule experiment: advanced boards
 
-70,200 games (150 seeds per pairing per ruleset, sides swapped). Rulesets: micro@0.1.0 vs micro-straight@0.1.0 vs micro-slow@sim-only. Runtime 127 s.
+31,200 games (100 board seeds per pairing per ruleset, sides swapped). Intervals: 95% bootstrap resampling whole seeds. Rulesets: micro@0.1.0 vs micro-straight@0.1.0. Runtime 60 s.
 
-All competitors plan their next turn while sliding; the decision lands after their reaction delay.
+All competitors start deciding the next junction as soon as it is the next one ahead; each decision lands after the competitor's decision latency, moving or stopped.
 
 ## Score vs the field: Valen Micro (one panel)
 
 | | 0 ms | 100 ms | 240 ms | 500 ms |
 | --- | ---: | ---: | ---: | ---: |
-| Random routes | 42.1% | 39.6% | 6.9% | 1.9% |
-| Greedy | 88.4% | 82.2% | 53.9% | 23.6% |
-| Planner | 93.6% | 85.5% | 57.8% | 26.4% |
-| Planner, 240 ms, never plans ahead | | | 48.0% | |
+| Random routes | 29.4% [27.3–31.3%] | 23.8% [21.7–25.8%] | 14.7% [13.1–16.2%] | 3.3% [2.3–4.3%] |
+| Greedy | 89.4% [88.0–90.8%] | 80.7% [79.5–81.9%] | 61.3% [60.5–62.2%] | 31.9% [30.2–34.0%] |
+| Planner | 93.6% [92.4–94.8%] | 85.0% [83.6–86.4%] | 63.6% [62.7–64.5%] | 34.7% [33.0–36.3%] |
+| Planner, 240 ms, never plans ahead | | | 38.7% [37.0–40.5%] | |
 
 ## Score vs the field: Valen Micro, keep straight at junctions (experimental)
 
 | | 0 ms | 100 ms | 240 ms | 500 ms |
 | --- | ---: | ---: | ---: | ---: |
-| Random routes | 45.7% | 44.6% | 19.8% | 9.8% |
-| Greedy | 88.6% | 81.0% | 46.5% | 23.2% |
-| Planner | 93.4% | 84.6% | 48.2% | 25.3% |
-| Planner, 240 ms, never plans ahead | | | 39.5% | |
-
-## Score vs the field: Valen Micro, 240 ms per square (sim only)
-
-| | 0 ms | 100 ms | 240 ms | 500 ms |
-| --- | ---: | ---: | ---: | ---: |
-| Random routes | 27.3% | 25.6% | 8.1% | 2.1% |
-| Greedy | 87.8% | 81.8% | 60.8% | 30.3% |
-| Planner | 93.1% | 85.3% | 63.6% | 34.7% |
-| Planner, 240 ms, never plans ahead | | | 49.6% | |
+| Random routes | 34.5% [32.0–37.0%] | 32.8% [30.0–35.4%] | 26.9% [24.3–29.3%] | 12.9% [10.8–15.1%] |
+| Greedy | 87.4% [85.3–89.2%] | 79.5% [77.5–81.4%] | 56.2% [54.0–58.4%] | 28.1% [25.7–30.7%] |
+| Planner | 92.4% [90.5–94.0%] | 82.4% [80.2–84.2%] | 59.5% [57.3–61.9%] | 27.5% [25.0–30.0%] |
+| Planner, 240 ms, never plans ahead | | | 29.9% [27.3–32.8%] | |
 
 ## Head-to-heads (score of the first competitor)
 
-| First | Second | micro | micro-straight | micro-slow |
-| --- | --- | ---: | ---: | ---: |
-| Planner, 240 ms | Greedy, 100 ms | 0.0% ± 0.0% | 1.3% ± 1.2% | 1.7% ± 1.5% |
-| Planner, 240 ms | Greedy, 0 ms | 0.0% ± 0.0% | 0.8% ± 1.0% | 1.8% ± 1.4% |
-| Planner, 500 ms | Greedy, 240 ms | 0.3% ± 0.7% | 12.3% ± 3.5% | 0.3% ± 0.7% |
-| Planner, 500 ms | Random routes, 0 ms | 26.0% ± 4.9% | 27.5% ± 5.0% | 69.2% ± 5.1% |
-| Planner, 240 ms | Greedy, 240 ms | 66.2% ± 4.6% | 53.5% ± 4.2% | 65.7% ± 4.7% |
-| Planner, 100 ms | Greedy, 100 ms | 64.7% ± 4.5% | 63.8% ± 4.5% | 64.3% ± 4.6% |
-| Planner, 0 ms | Planner, 100 ms | 84.2% ± 4.0% | 81.7% ± 4.2% | 79.0% ± 4.5% |
-| Planner, 100 ms | Planner, 240 ms | 100.0% ± 0.0% | 98.2% ± 1.4% | 98.0% ± 1.6% |
-| Planner, 240 ms | Planner, 500 ms | 100.0% ± 0.0% | 89.0% ± 3.2% | 100.0% ± 0.0% |
-| Greedy, 100 ms | Greedy, 240 ms | 99.8% ± 0.3% | 97.7% ± 1.6% | 96.5% ± 2.0% |
-| Planner, 240 ms | Planner, 240 ms, never plans ahead | 81.5% ± 3.7% | 63.0% ± 3.6% | 97.3% ± 1.8% |
+| First | Second | micro | micro-straight |
+| --- | --- | ---: | ---: |
+| Planner, 240 ms | Greedy, 100 ms | 0.5% [0.0–1.5%] | 6.5% [2.0–11.5%] |
+| Planner, 240 ms | Greedy, 0 ms | 1.0% [0.0–2.5%] | 7.5% [3.0–13.0%] |
+| Planner, 500 ms | Greedy, 240 ms | 0.0% [0.0–3.0%] | 7.0% [2.5–12.0%] |
+| Planner, 500 ms | Random routes, 0 ms | 46.5% [37.0–56.0%] | 47.0% [37.5–57.0%] |
+| Planner, 240 ms | Greedy, 240 ms | 63.5% [55.5–71.5%] | 50.5% [43.0–58.5%] |
+| Planner, 100 ms | Greedy, 100 ms | 66.0% [58.5–73.5%] | 59.0% [51.0–67.0%] |
+| Planner, 0 ms | Planner, 100 ms | 81.0% [73.5–88.0%] | 80.5% [72.5–88.0%] |
+| Planner, 100 ms | Planner, 240 ms | 98.5% [96.0–100.0%] | 96.0% [92.0–99.0%] |
+| Planner, 240 ms | Planner, 500 ms | 100.0% [97.0–100.0%] | 95.0% [90.5–98.5%] |
+| Greedy, 100 ms | Greedy, 240 ms | 99.0% [97.0–100.0%] | 92.0% [86.0–97.0%] |
+| Planner, 240 ms | Planner, 240 ms, never plans ahead | 100.0% [97.0–100.0%] | 89.0% [83.5–94.0%] |
 
 ## Speed vs judgement summary
 
-| Measure | micro | micro-straight | micro-slow |
-| --- | ---: | ---: | ---: |
-| Elo value of 140 ms faster reflexes (planner 100 vs 240 ms) | 920 | 691 | 676 |
-| Elo value of better judgement (planner vs greedy, both 240 ms) | 117 | 24 | 113 |
-| Elo value of route sense (greedy vs random, both 240 ms) | 920 | 286 | 920 |
-| Cyan (southern start) score | 49.8% | 50.1% | 49.9% |
-| Draws | 2.6% | 6.0% | 2.0% |
-| Ended by 58/64 dominance | 57.4% | 26.2% | 46.1% |
-| Mean game length (s) | 74.9 | 101.5 | 93.6 |
-| Mean winning margin (squares) | 41.7 | 29.6 | 39.1 |
-| Upsets: 240 ms planner beats 100 ms planner | 0.0% | 1.8% | 2.0% |
+| Measure | micro | micro-straight |
+| --- | ---: | ---: |
+| Score-equivalent Elo of 140 ms faster reflexes (planner 100 vs 240 ms) | 727 [552, 920] | 552 [424, 798] |
+| Score-equivalent Elo of better judgement (planner vs greedy, both 240 ms) | 96 [38, 160] | 3 [-49, 60] |
+| Score-equivalent Elo of route sense (greedy vs random, both 240 ms) | 798 [604, 920] | 338 [252, 463] |
+| Cyan (southern start) score | 50.0% | 50.0% |
+| Draws | 2.7% | 4.3% |
+| Ended by 58/64 dominance | 42.9% | 19.6% |
+| Mean game length (s) | 88.7 | 107.5 |
+| Mean winning margin (squares) | 37.5 | 28.3 |
+| Upsets: 240 ms planner beats 100 ms planner | 1.5% | 4.0% |
 

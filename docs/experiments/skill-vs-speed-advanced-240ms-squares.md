@@ -1,62 +1,62 @@
 # Skill vs speed: advanced boards, 240 ms per square
 
-18,200 games, 100 seeds per pairing, every seed played with sides swapped. Runtime 14 s on 4 threads. Ruleset micro-experimental@traversal-12.
+18,200 games: 100 board seeds per pairing, each seed played with sides swapped. Runtime 17 s. Ruleset micro-experimental@traversal-12. Intervals are 95% bootstrap intervals that resample whole board seeds (a seed's two games are one unit).
 
 ## Overall score against the whole field
 
-| Competitor | Score | ± 95% | Elo vs field |
-| --- | ---: | ---: | ---: |
-| planner (3 segments ahead), instant (0 ms) | 94.0% | 0.9% | 477 |
-| greedy (next segment only), instant (0 ms) | 90.3% | 1.1% | 387 |
-| planner, human (240 ms), queues turns ahead | 86.5% | 1.3% | 323 |
-| greedy, human (240 ms), queues turns ahead | 81.5% | 1.5% | 258 |
-| planner (3 segments ahead), fast (100 ms) | 67.4% | 1.8% | 126 |
-| greedy (next segment only), fast (100 ms) | 64.5% | 1.8% | 103 |
-| planner (3 segments ahead), human (240 ms) | 51.3% | 1.9% | 9 |
-| greedy (next segment only), human (240 ms) | 49.0% | 1.9% | -7 |
-| planner (3 segments ahead), slow (500 ms) | 35.8% | 1.8% | -101 |
-| greedy (next segment only), slow (500 ms) | 33.2% | 1.8% | -122 |
-| random routes, instant (0 ms) | 17.0% | 1.4% | -275 |
-| random routes, fast (100 ms) | 13.7% | 1.3% | -320 |
-| random routes, human (240 ms) | 10.0% | 1.1% | -382 |
-| random routes, slow (500 ms) | 5.7% | 0.9% | -486 |
+| Competitor | Score [95% CI, joint seed bootstrap] | Score-equivalent Elo vs field |
+| --- | ---: | ---: |
+| planner (3 segments ahead), instant (0 ms) | 95.3% [94.3–96.3%] | 523 [488, 565] |
+| greedy (next segment only), instant (0 ms) | 90.6% [89.3–92.0%] | 394 [368, 423] |
+| planner, human (240 ms), decides while sliding | 84.8% [83.6–86.0%] | 298 [283, 315] |
+| greedy, human (240 ms), decides while sliding | 81.3% [80.3–82.4%] | 256 [244, 268] |
+| planner (3 segments ahead), fast (100 ms) | 67.5% [66.7–68.3%] | 127 [121, 133] |
+| greedy (next segment only), fast (100 ms) | 64.4% [63.5–65.3%] | 103 [96, 110] |
+| planner (3 segments ahead), human (240 ms) | 51.6% [50.8–52.4%] | 11 [6, 17] |
+| greedy (next segment only), human (240 ms) | 49.0% [48.3–49.7%] | -7 [-12, -2] |
+| planner (3 segments ahead), slow (500 ms) | 35.7% [35.0–36.4%] | -102 [-108, -97] |
+| greedy (next segment only), slow (500 ms) | 33.3% [32.7–34.0%] | -121 [-126, -115] |
+| random routes, instant (0 ms) | 17.3% [16.1–18.4%] | -272 [-287, -258] |
+| random routes, fast (100 ms) | 13.8% [12.5–15.0%] | -319 [-338, -301] |
+| random routes, human (240 ms) | 9.5% [8.2–10.7%] | -392 [-419, -369] |
+| random routes, slow (500 ms) | 6.0% [4.7–7.2%] | -479 [-522, -443] |
 
 ## Score vs the field by decision quality (rows) and reaction delay (columns)
 
 | | instant (0 ms) | fast (100 ms) | human (240 ms) | slow (500 ms) |
 | --- | ---: | ---: | ---: | ---: |
-| random routes | 17.0% | 13.7% | 10.0% | 5.7% |
-| greedy (next segment only) | 90.3% | 64.5% | 49.0% | 33.2% |
-| planner (3 segments ahead) | 94.0% | 67.4% | 51.3% | 35.8% |
+| random routes | 17.3% | 13.8% | 9.5% | 6.0% |
+| greedy (next segment only) | 90.6% | 64.4% | 49.0% | 33.3% |
+| planner (3 segments ahead) | 95.3% | 67.5% | 51.6% | 35.7% |
 
 ## Key head-to-heads (score of the first competitor)
 
-| First | Second | Score | W-D-L | Mean square margin |
-| --- | --- | ---: | ---: | ---: |
-| planner (3 segments ahead), slow (500 ms) | greedy (next segment only), instant (0 ms) | 0.0% ± 0.0% | 0-0-200 | -56.2 |
-| planner (3 segments ahead), slow (500 ms) | random routes, instant (0 ms) | 99.3% ± 1.1% | 198-1-1 | 35.8 |
-| greedy (next segment only), slow (500 ms) | random routes, instant (0 ms) | 98.0% ± 1.9% | 196-0-4 | 36.2 |
-| planner (3 segments ahead), human (240 ms) | greedy (next segment only), instant (0 ms) | 0.0% ± 0.0% | 0-0-200 | -54.1 |
-| planner (3 segments ahead), human (240 ms) | greedy (next segment only), human (240 ms) | 64.8% ± 6.0% | 114-31-55 | 4.0 |
-| greedy (next segment only), human (240 ms) | random routes, human (240 ms) | 100.0% ± 0.0% | 200-0-0 | 53.4 |
-| planner (3 segments ahead), instant (0 ms) | planner (3 segments ahead), slow (500 ms) | 100.0% ± 0.0% | 200-0-0 | 56.8 |
-| planner (3 segments ahead), instant (0 ms) | planner (3 segments ahead), human (240 ms) | 100.0% ± 0.0% | 200-0-0 | 54.7 |
-| greedy (next segment only), instant (0 ms) | greedy (next segment only), slow (500 ms) | 100.0% ± 0.0% | 200-0-0 | 56.7 |
-| random routes, instant (0 ms) | random routes, slow (500 ms) | 86.0% ± 4.7% | 170-4-26 | 18.8 |
-| planner, human (240 ms), queues turns ahead | planner (3 segments ahead), human (240 ms) | 99.5% ± 1.0% | 199-0-1 | 47.8 |
-| planner, human (240 ms), queues turns ahead | planner (3 segments ahead), instant (0 ms) | 19.8% ± 5.5% | 38-3-159 | -4.3 |
-| planner, human (240 ms), queues turns ahead | greedy (next segment only), instant (0 ms) | 44.8% ± 6.7% | 84-11-105 | -1.9 |
-| greedy, human (240 ms), queues turns ahead | greedy (next segment only), instant (0 ms) | 21.3% ± 5.6% | 40-5-155 | -7.9 |
-| planner, human (240 ms), queues turns ahead | greedy, human (240 ms), queues turns ahead | 67.5% ± 5.2% | 104-62-34 | 4.8 |
-| planner (3 segments ahead), human (240 ms) | greedy (next segment only), fast (100 ms) | 0.3% ± 0.5% | 0-1-199 | -46.1 |
-| planner (3 segments ahead), fast (100 ms) | greedy (next segment only), instant (0 ms) | 0.0% ± 0.0% | 0-0-200 | -47.0 |
-| planner (3 segments ahead), instant (0 ms) | planner (3 segments ahead), fast (100 ms) | 99.8% ± 0.5% | 199-1-0 | 48.4 |
-| planner (3 segments ahead), fast (100 ms) | planner (3 segments ahead), human (240 ms) | 99.5% ± 1.0% | 199-0-1 | 48.8 |
-| planner, human (240 ms), queues turns ahead | greedy (next segment only), fast (100 ms) | 97.0% ± 2.4% | 194-0-6 | 34.0 |
+| First | Second | Score [95% CI] | Score-equivalent Elo | W-D-L | Seeds | Mean square margin |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| planner (3 segments ahead), slow (500 ms) | greedy (next segment only), instant (0 ms) | 0.0% [0.0–3.0%] | -920 [-920, -607] | 0-0-200 | 100 | -57.1 |
+| planner (3 segments ahead), slow (500 ms) | random routes, instant (0 ms) | 99.0% [97.0–100.0%] | 798 [604, 920] | 198-0-2 | 100 | 34.4 |
+| greedy (next segment only), slow (500 ms) | random routes, instant (0 ms) | 98.5% [96.0–100.0%] | 727 [552, 920] | 196-2-2 | 100 | 33.9 |
+| planner (3 segments ahead), human (240 ms) | greedy (next segment only), instant (0 ms) | 0.0% [0.0–3.0%] | -920 [-920, -607] | 0-0-200 | 100 | -54.3 |
+| planner (3 segments ahead), human (240 ms) | greedy (next segment only), human (240 ms) | 65.0% [56.5–73.0%] | 108 [45, 173] | 112-36-52 | 100 | 3.6 |
+| greedy (next segment only), human (240 ms) | random routes, human (240 ms) | 100.0% [97.0–100.0%] | 920 [607, 920] | 200-0-0 | 100 | 52.4 |
+| planner (3 segments ahead), instant (0 ms) | planner (3 segments ahead), slow (500 ms) | 100.0% [97.0–100.0%] | 920 [607, 920] | 200-0-0 | 100 | 57.3 |
+| planner (3 segments ahead), instant (0 ms) | planner (3 segments ahead), human (240 ms) | 100.0% [97.0–100.0%] | 920 [607, 920] | 200-0-0 | 100 | 54.1 |
+| greedy (next segment only), instant (0 ms) | greedy (next segment only), slow (500 ms) | 100.0% [97.0–100.0%] | 920 [607, 920] | 200-0-0 | 100 | 57.4 |
+| random routes, instant (0 ms) | random routes, slow (500 ms) | 83.5% [76.0–90.0%] | 282 [200, 382] | 164-6-30 | 100 | 17.0 |
+| planner, human (240 ms), decides while sliding | planner (3 segments ahead), human (240 ms) | 98.5% [96.0–100.0%] | 727 [552, 920] | 196-2-2 | 100 | 46.2 |
+| planner, human (240 ms), decides while sliding | planner (3 segments ahead), instant (0 ms) | 9.5% [4.5–15.5%] | -392 [-531, -295] | 18-2-180 | 100 | -8.5 |
+| planner, human (240 ms), decides while sliding | planner (3 segments ahead), fast (100 ms) | 98.0% [95.0–100.0%] | 676 [512, 920] | 196-0-4 | 100 | 34.5 |
+| planner, human (240 ms), decides while sliding | greedy (next segment only), instant (0 ms) | 35.0% [26.0–44.5%] | -108 [-182, -38] | 68-4-128 | 100 | -6.0 |
+| greedy, human (240 ms), decides while sliding | greedy (next segment only), instant (0 ms) | 22.0% [14.0–30.0%] | -220 [-315, -147] | 42-4-154 | 100 | -10.5 |
+| planner, human (240 ms), decides while sliding | greedy, human (240 ms), decides while sliding | 65.5% [58.0–73.5%] | 111 [56, 177] | 104-54-42 | 100 | 4.5 |
+| planner (3 segments ahead), human (240 ms) | greedy (next segment only), fast (100 ms) | 1.5% [0.0–4.0%] | -727 [-920, -552] | 2-2-196 | 100 | -45.6 |
+| planner (3 segments ahead), fast (100 ms) | greedy (next segment only), instant (0 ms) | 1.0% [0.0–3.0%] | -798 [-920, -604] | 2-0-198 | 100 | -47.2 |
+| planner (3 segments ahead), instant (0 ms) | planner (3 segments ahead), fast (100 ms) | 99.0% [97.0–100.0%] | 798 [604, 920] | 198-0-2 | 100 | 49.5 |
+| planner (3 segments ahead), fast (100 ms) | planner (3 segments ahead), human (240 ms) | 98.0% [95.0–100.0%] | 676 [512, 920] | 196-0-4 | 100 | 48.7 |
 
 ## Other measurements
 
-- Cyan (southern start) score across all games: 50.0% (50% = no side advantage).
-- Draws: 1.5% of games.
-- Decided by 58/64 dominance: 61.6% of games.
+- Cyan (southern start) score across all games: 50.0% (50% = no side advantage in this sample).
+- Draws: 1.4% of games. Stopped by the harness budget: 0.
+- Decided by 58/64 dominance: 61.7% of games.
 
