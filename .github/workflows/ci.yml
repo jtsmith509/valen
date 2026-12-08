@@ -27,3 +27,7 @@ jobs:
         run: pnpm test
       - name: Production build
         run: pnpm build
+      - name: Install Chromium for browser checks
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Browser checks (input and layout)
+        run: pnpm e2e

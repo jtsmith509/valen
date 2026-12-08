@@ -184,6 +184,21 @@ export function App() {
     },
     [game],
   );
+  // After choosing from a settings menu with the mouse or touch, hand focus back to the board so the movement
+  // keys work at once. Keyboard use of the menu keeps native focus behaviour.
+  const pointerChoice = useRef(false);
+  const settingProps = {
+    onPointerDown: () => {
+      pointerChoice.current = true;
+    },
+    onKeyDown: () => {
+      pointerChoice.current = false;
+    },
+  };
+  const afterSetting = () => {
+    if (pointerChoice.current) wrapRef.current?.focus({ preventScroll: true });
+    pointerChoice.current = false;
+  };
   const rematch = useCallback(() => startMatch({ ...game.setup }), [game, startMatch]);
   const newBoard = useCallback(() => startMatch({ ...game.setup, seed: randomSeed() }), [game, startMatch]);
 
@@ -221,12 +236,13 @@ export function App() {
 
   // Swipes on the board: broad gestures, never precise taps on cells (spec 11, 12.2). One pointer owns
   // the gesture at a time; other fingers are ignored, and only the owner ending or being cancelled
-  // clears it. Holding and changing direction chains turns without lifting.
-  const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
+  // clears it. Holding and changing direction chains turns without lifting; a gesture sends a command only
+  // when its direction changes, so one long straight drag is one command (it cannot fill a turn queue).
+  const swipe = useRef<{ x: number; y: number; id: number; dir: Direction | null } | null>(null);
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (swipe.current !== null) return; // another finger already owns the gesture
     if ((e.target as HTMLElement).closest("button")) return; // overlay buttons keep normal clicks
-    swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, dir: null };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -240,8 +256,8 @@ export function App() {
     const dy = e.clientY - st.y;
     if (Math.hypot(dx, dy) < 24) return;
     const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? Dir.E : Dir.W) : dy > 0 ? Dir.S : Dir.N;
-    send({ type: "move", dir });
-    swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (dir !== st.dir) send({ type: "move", dir });
+    swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, dir };
   };
   const onPointerEnd = (e: React.PointerEvent) => {
     if (swipe.current?.id === e.pointerId) swipe.current = null;
@@ -249,6 +265,7 @@ export function App() {
   const padPress = (cmd: Command) => ({
     // Pointer down for touch latency; keyboard activation (Enter/Space, detail 0) through click.
     onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return; // right and middle clicks are not presses
       e.preventDefault();
       send(cmd);
     },
@@ -352,6 +369,7 @@ export function App() {
       <main
         className="board-wrap"
         ref={wrapRef}
+        tabIndex={-1}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
@@ -430,7 +448,14 @@ export function App() {
       <section className="controls">
         <label>
           Opponent
-          <select value={setup.difficulty} onChange={(e) => startMatch({ ...setup, difficulty: e.target.value })}>
+          <select
+            {...settingProps}
+            value={setup.difficulty}
+            onChange={(e) => {
+              startMatch({ ...setup, difficulty: e.target.value });
+              afterSetting();
+            }}
+          >
             {AI_PROFILES.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
@@ -441,8 +466,12 @@ export function App() {
         <label>
           Board
           <select
+            {...settingProps}
             value={setup.complexity}
-            onChange={(e) => startMatch({ ...setup, complexity: e.target.value as BoardComplexity })}
+            onChange={(e) => {
+              startMatch({ ...setup, complexity: e.target.value as BoardComplexity });
+              afterSetting();
+            }}
           >
             <option value="beginner">Beginner paths</option>
             <option value="advanced">Advanced paths</option>
@@ -451,7 +480,14 @@ export function App() {
         </label>
         <label>
           Rules
-          <select value={setup.rules} onChange={(e) => startMatch({ ...setup, rules: e.target.value })}>
+          <select
+            {...settingProps}
+            value={setup.rules}
+            onChange={(e) => {
+              startMatch({ ...setup, rules: e.target.value });
+              afterSetting();
+            }}
+          >
             {Object.keys(RULESETS).map((key) => (
               <option key={key} value={key}>
                 {RULE_LABELS[key] ?? RULESETS[key]?.name}
@@ -490,7 +526,10 @@ export function App() {
       )}
 
       <footer className="help">
-        Every square your piece passes through becomes yours. Pieces slide along paths and{" "}
+        {s.rules.fortify || (s.rules.shieldTicks ?? 0) > 0
+          ? "Entering a square claims it, except as the rules below describe. "
+          : "Every square your piece passes through becomes yours. "}
+        Pieces slide along paths and{" "}
         {s.rules.junctionDefault === "straight" ? "carry straight through junctions" : "stop at junctions"}; press a
         direction early to take that turn at the next junction. The larger territory at the end of two minutes wins.
         {s.rules.fortify && (

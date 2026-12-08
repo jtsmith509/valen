@@ -293,6 +293,19 @@ select {
   align-items: center;
   gap: 6px;
   color: var(--dim);
+  min-width: 0;
+  max-width: 100%;
+}
+.controls select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.board-wrap:focus {
+  outline: none;
+}
+.board-wrap:focus-visible {
+  outline: 2px solid var(--edge);
 }
 .controls .check {
   cursor: pointer;
@@ -392,9 +405,10 @@ select {
   .mode {
     display: none;
   }
-  /* Keep the board and the touch pad on screen together on phones. */
+  /* Keep the board and the touch pad on screen together on phones, but never shrink the board below a
+     playable size: on very short screens the page scrolls instead. */
   .app:has(.dpad) .board-wrap {
-    max-height: calc(100svh - 325px);
+    max-height: max(200px, calc(100svh - 325px));
   }
   .app:has(.dpad) .dpad {
     grid-template-columns: repeat(3, 80px);
