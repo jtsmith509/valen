@@ -20,7 +20,7 @@ not a requirement to build everything at once. Each milestone must leave `main` 
 
 ## Milestone 2 plan (proposed)
 
-1. Simulation harness CLI: batch AI-vs-AI with paired seeds and swapped sides; report win rates with confidence intervals.
+1. ~~Simulation harness~~ (started: `packages/sim`, skill-vs-speed experiment). Next: test the junction-rule options from that experiment.
 2. Measure first-mover/spawn-side bias per board complexity; tune generator constraints.
 3. Stronger AI: opponent-position prediction, interception, defensive coverage; personalities as weight sets.
 4. Scoring model B prototype behind a flag, compared against model A in the harness.
