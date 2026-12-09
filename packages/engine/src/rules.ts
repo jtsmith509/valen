@@ -211,6 +211,21 @@ export const MICRO_RUSHQUEUE_RULES_V0_1 = experimental(
   "Fast speed ramp to full speed with two-turn queue (experimental)",
   { traversalTicks: 10, plateauTraversalTicks: [10, 9, 8, 7, 6, 6, 6, 6], turnQueue: 2 },
 );
+/**
+ * Tetris-style ramp (Josh, 2026-12-09: "still a little slow … progressively faster"): pieces speed up at every
+ * plateau and keep going past the standard 120 ms: 180, 160, 140, 120, 100, 80, 60, 60 ms per square, with closer
+ * plateau thresholds so a new level comes every 10–15 s, and the two-turn queue.
+ */
+export const MICRO_BLITZ_RULES_V0_1 = experimental(
+  "micro-blitz",
+  "Speeds up all game, past full speed (experimental)",
+  {
+    traversalTicks: 9,
+    plateauThresholds: [40, 100, 180, 300, 450, 650, 900],
+    plateauTraversalTicks: [9, 8, 7, 6, 5, 4, 3, 3],
+    turnQueue: 2,
+  },
+);
 /** Slower pieces with turns queued for the next two junctions. */
 export const MICRO_SLOWQUEUE_RULES_V0_1 = experimental(
   "micro-slowqueue",
@@ -278,6 +293,7 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1,
       MICRO_RUSH_RULES_V0_1,
       MICRO_RUSHQUEUE_RULES_V0_1,
+      MICRO_BLITZ_RULES_V0_1,
       MICRO_STRAIGHT_RULES_V0_1,
       MICRO_FORTIFY_RULES_V0_1,
       MICRO_SHIELD_RULES_V0_1,

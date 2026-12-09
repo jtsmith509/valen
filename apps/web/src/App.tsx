@@ -87,6 +87,7 @@ const RULE_LABELS: Record<string, string> = {
   "micro-slowqueue-enclose@0.1.0": "Slower pieces + two-turn queue + enclosure",
   "micro-rush@0.1.0": "Fast ramp: speeds up each plateau to full speed",
   "micro-rushqueue@0.1.0": "Fast ramp to full speed + two-turn queue",
+  "micro-blitz@0.1.0": "Speeds up all game (180 → 60 ms) + two-turn queue",
   "micro-straight@0.1.0": "Keep straight at junctions",
   "micro-fortify@0.1.0": "Fortify held squares",
   "micro-shield@0.1.0": "Shield fresh claims",
