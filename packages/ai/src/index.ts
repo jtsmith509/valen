@@ -14,6 +14,7 @@ import {
   slidePath,
   squareStatus,
   ticksToEnter,
+  traversalTicksNow,
 } from "@valen/engine";
 
 /**
@@ -332,7 +333,7 @@ export class ArcadeAi {
     let gain = gainSoFar;
     const added: number[] = [];
     const addedBreach: number[] = [];
-    const T = s.rules.traversalTicks;
+    const T = traversalTicksNow(s);
     let time = timeSoFar;
     for (const c of path) {
       time += ticksToEnter(s, this.player, c) / T;

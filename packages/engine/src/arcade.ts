@@ -99,6 +99,12 @@ export function compatibilityProblems(rules: ArcadeRules, board: Board): string[
     problems.push("fortify.afterTicks must be a positive integer");
   if (rules.turnQueue !== undefined && rules.turnQueue !== 1 && rules.turnQueue !== 2)
     problems.push("turnQueue must be 1 or 2");
+  if (
+    rules.plateauTraversalTicks !== undefined &&
+    (rules.plateauTraversalTicks.length !== rules.plateauThresholds.length + 1 ||
+      !rules.plateauTraversalTicks.every(posInt))
+  )
+    problems.push("plateauTraversalTicks needs one positive integer per plateau");
   if (!rules.plateauThresholds.every((x, i, xs) => posInt(x) && (i === 0 || x > (xs[i - 1] as number))))
     problems.push("plateauThresholds must be increasing positive integers");
   if (!(Number.isInteger(rules.dominanceCells) && rules.dominanceCells > n / 2 && rules.dominanceCells <= n))
@@ -365,7 +371,13 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
 export function ticksToEnter(s: ArcadeState, player: PlayerId, target: number): number {
   const o = s.owner[target] as number;
   const extra = o !== NEUTRAL && o !== player ? (s.rules.enemyExtraTicks ?? 0) : 0;
-  return s.rules.traversalTicks + extra;
+  return traversalTicksNow(s) + extra;
+}
+
+/** Ticks per square at the current plateau: the ramp's entry when the ruleset has one, else `traversalTicks`. */
+export function traversalTicksNow(s: ArcadeState): number {
+  const ramp = s.rules.plateauTraversalTicks;
+  return ramp ? (ramp[plateau(s)] as number) : s.rules.traversalTicks;
 }
 
 export type SquareStatus =
@@ -496,6 +508,8 @@ export function canonicalState(s: ArcadeState): string {
     r.enemyExtraTicks ?? 0,
     r.junctionGraceTicks ?? 0,
     r.turnQueue ?? 1,
+    // Appended only when present, so canonical states (and pinned replays) of rulesets without a ramp are unchanged.
+    ...(r.plateauTraversalTicks ? [`ramp${r.plateauTraversalTicks.join(",")}`] : []),
   ].join("/");
   const board = `${s.board.width}x${s.board.height}:${s.board.masks.map((m) => m.toString(16)).join("")}:${s.board.starts.join(",")}`;
   const pcs = s.pieces.map(

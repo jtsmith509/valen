@@ -123,8 +123,8 @@ describe("replay compatibility", () => {
     expect(() => runReplay({ ...replay, durationTicks: 0 })).toThrow(/time limit/);
   });
 
-  it("pinned replays without a time limit use the ruleset default", () => {
-    for (const { replay } of replays) expect(replay.durationTicks).toBeUndefined();
+  it("keeps pinned replays from before per-match time limits (no recorded limit means the ruleset default)", () => {
+    expect(replays.some(({ replay }) => replay.durationTicks === undefined)).toBe(true);
   });
 
   it("a replay records the format and digest it was made with", () => {

@@ -222,5 +222,121 @@
     ],
     "junctionGraceTicks": 15,
     "turnQueue": 2
+  },
+  "micro-pace160@0.1.0": {
+    "id": "micro-pace160",
+    "version": "0.1.0",
+    "name": "Pieces at 160 ms per square (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 8,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ]
+  },
+  "micro-pace180@0.1.0": {
+    "id": "micro-pace180",
+    "version": "0.1.0",
+    "name": "Pieces at 180 ms per square (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 9,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ]
+  },
+  "micro-pace200@0.1.0": {
+    "id": "micro-pace200",
+    "version": "0.1.0",
+    "name": "Pieces at 200 ms per square (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 10,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ]
+  },
+  "micro-slowqueue@0.1.0": {
+    "id": "micro-slowqueue",
+    "version": "0.1.0",
+    "name": "Slower pieces and two-turn queue (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 12,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "turnQueue": 2
+  },
+  "micro-ramp@0.1.0": {
+    "id": "micro-ramp",
+    "version": "0.1.0",
+    "name": "Pieces speed up by plateau (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 12,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      12,
+      12,
+      11,
+      10,
+      9,
+      8,
+      8,
+      8
+    ]
   }
 }

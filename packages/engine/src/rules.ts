@@ -40,6 +40,12 @@ export interface ArcadeRules {
   readonly tickMs: number;
   /** Ticks needed to traverse one square (120 ms at 20 ms ticks). */
   readonly traversalTicks: number;
+  /**
+   * Experimental speed ramp: ticks per square in each plateau (I, II, ...), one entry per plateau, replacing
+   * `traversalTicks` once set. Plateaus come from both players' combined traversals, so both pieces always
+   * share one speed.
+   */
+  readonly plateauTraversalTicks?: readonly number[];
   /** Match length in ticks; null = untimed exhibition (spec 8.6). */
   readonly durationTicks: number | null;
   /** Cells one player must hold for sustained dominance (spec 8.4). */
@@ -151,6 +157,34 @@ export const MICRO_FLOW_RULES_V0_2 = experimental(
   "0.2.0",
 );
 
+/**
+ * Speed sweep (decision 0011): squares take 8, 9 or 10 ticks (160, 180, 200 ms), between the standard 6 ticks
+ * (120 ms) and `micro-slow`'s 12 (240 ms).
+ */
+export const MICRO_PACE160_RULES_V0_1 = experimental("micro-pace160", "Pieces at 160 ms per square (experimental)", {
+  traversalTicks: 8,
+});
+export const MICRO_PACE180_RULES_V0_1 = experimental("micro-pace180", "Pieces at 180 ms per square (experimental)", {
+  traversalTicks: 9,
+});
+export const MICRO_PACE200_RULES_V0_1 = experimental("micro-pace200", "Pieces at 200 ms per square (experimental)", {
+  traversalTicks: 10,
+});
+/**
+ * Speed ramp: 240 ms per square in plateaus I and II, then 220, 200, 180 and 160 ms from plateau VI on (with
+ * the standard thresholds 40, 100, 200, 400, 800, ... combined traversals). Never reaches the standard 120 ms.
+ */
+export const MICRO_RAMP_RULES_V0_1 = experimental("micro-ramp", "Pieces speed up by plateau (experimental)", {
+  traversalTicks: 12,
+  plateauTraversalTicks: [12, 12, 11, 10, 9, 8, 8, 8],
+});
+/** Slower pieces with turns queued for the next two junctions. */
+export const MICRO_SLOWQUEUE_RULES_V0_1 = experimental(
+  "micro-slowqueue",
+  "Slower pieces and two-turn queue (experimental)",
+  { traversalTicks: 12, turnQueue: 2 },
+);
+
 /** Every playable ruleset by `id@version`. Look rulesets up with `getRuleset`, which ignores inherited keys. */
 export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
   Object.fromEntries(
@@ -165,6 +199,11 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_GRACE_RULES_V0_2,
       MICRO_QUEUE2_RULES_V0_1,
       MICRO_FLOW_RULES_V0_2,
+      MICRO_PACE160_RULES_V0_1,
+      MICRO_PACE180_RULES_V0_1,
+      MICRO_PACE200_RULES_V0_1,
+      MICRO_SLOWQUEUE_RULES_V0_1,
+      MICRO_RAMP_RULES_V0_1,
     ].map((r) => [`${r.id}@${r.version}`, r]),
   ),
 );
