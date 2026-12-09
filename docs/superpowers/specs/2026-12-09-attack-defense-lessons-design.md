@@ -45,7 +45,7 @@ Under the standard rules (`micro@0.1.0` and its timing variants):
    reach, low raid value), raider (high raid value, ignores exposure), balanced. Same commands as a human.
 6. **Design check (experiment)**: round robin of the three styles against beginner/greedy and against each other.
    Question: does pure defense beat weak players and lose to balanced ones under the standard rules? Report in
-   `docs/experiments/`, with the same run under `micro-supply-piece@0.1.0` for comparison. Run on `micro@0.1.0`
+   `docs/experiments/`, with the same run under `micro-enclose@0.1.0` (neutral-square enclosure, which Josh preferred) for comparison. Supply lines and open trails are left out: Josh found them not fun (2026-12-09), so defense has to matter through geometry (hub boards) or enclosure, not through those rules. Run on `micro@0.1.0`
    and `micro-slow@0.1.0`. All three styles share one skill level (intermediate reaction time, horizon and blunder
    rate), so the round robin measures style, not speed. "Weak" opponents are the beginner and novice AI profiles
    and the sim's greedy agent.
