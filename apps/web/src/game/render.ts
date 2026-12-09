@@ -124,8 +124,8 @@ export function renderBoard(
     ctx.fill();
   }
 
-  // Collision flashes.
-  for (const f of game.bumps) {
+  // Collision flashes (left out under reduced effects; piece movement stays interpolated so play reads the same).
+  for (const f of opts.reducedMotion ? [] : game.bumps) {
     const t = (game.clock - f.at) / 300;
     if (t < 0 || t > 1) continue;
     const p = center(f.cell);

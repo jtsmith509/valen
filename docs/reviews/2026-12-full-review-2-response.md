@@ -67,3 +67,27 @@ code first. Status: **fixed** (changed and tested), **partial** (main risk addre
   for the same piece (unit test fails on the old counting). All decision-density, junction-rule and anti-snowball
   runs were repeated: the missed-decision counts fell slightly (for example 150 → 149 for the 240 ms planner on
   advanced boards, 8.5 → 5.6 for the 100 ms planner) and every other figure is unchanged.
+
+## Addendum (Codex, 2026-12-09)
+
+Codex followed up on the original Milestone 1 review against `c890081`, received as:
+
+> - Medium · Finding 11 is partially fixed. Repeated movement keys are filtered, but focused buttons bypass that
+>   filter for Enter and Space. In Chromium, holding Enter on Pause paused and then resumed the match. Handle
+>   repeated activation before delegating to native button behavior, while preserving the first press.
+>   (`apps/web/src/App.tsx`)
+> - Low · Reduced effects still misses live system changes. Chromium picked up a switch to
+>   `prefers-reduced-motion: reduce`, but the app's checkbox stayed off until reload. The checkbox also leaves
+>   collision flashes and movement interpolation active. Use the system preference until the player explicitly
+>   overrides it, and make the setting label match which effects it controls. (`apps/web/src/App.tsx`,
+>   `apps/web/src/game/render.ts`)
+> - Dominance correctly won when it qualified on the timeout tick, and a failed simulation job rejected with its
+>   job ID and error cause. Both behaviors merit permanent regression tests.
+
+Both web issues were still present on `main` at `fc123d4` and are fixed:
+
+| Finding | Status | What changed |
+| --- | --- | --- |
+| Enter/Space repeat on focused buttons | **fixed** | The key handler cancels repeated Enter/Space on a focused button and keeps the first press. Browser check: holding Enter on Pause leaves the match paused (fails on the old code). |
+| Reduced effects and live system changes | **fixed** | The setting follows the system preference, live, until the player sets it. It now also removes collision flashes and is labelled "Reduce effects (ripples, glow, flashes)". Piece movement stays interpolated on purpose: jumping square to square would make the game harder to read without reducing on-screen motion much. Three browser checks. |
+| Regression tests | **fixed** | `arcade.test.ts`: dominance that qualifies on the final timed tick wins by dominance. `harness.test.ts`: a failing job rejects with `job 0:1 failed:` and the worker's error. |

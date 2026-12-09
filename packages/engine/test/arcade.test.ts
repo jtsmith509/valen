@@ -775,3 +775,20 @@ describe("experimental speed ramp by plateau", () => {
     expect(canonicalState(createMatch(MICRO_RAMP_RULES_V0_1, generateBoard(5)))).toContain("ramp12,12,11");
   });
 });
+
+describe("terminal ordering (review addendum regression)", () => {
+  it("dominance that qualifies on the final timed tick wins by dominance, not on time", () => {
+    const rules = { ...MICRO_RULES_V0_1, dominanceCells: 5, dominanceTicks: 3 };
+    const s = createMatchStrict(rules, corridor(8, [0, 7]), { durationTicks: 50 });
+    // Cyan owns five of eight squares and has held dominance for two ticks; the next tick is the last.
+    for (let c = 0; c < 5; c++) s.owner[c] = 0;
+    s.owner[7] = 1;
+    s.counts = [5, 1];
+    s.dominance = { player: 0, ticks: 2 };
+    while (s.tick < 49) s.tick++;
+    stepMatch(s, NONE);
+    expect(s.tick).toBe(50);
+    expect(s.result?.reason).toBe("dominance");
+    expect(s.result?.winner).toBe(0);
+  });
+});

@@ -141,7 +141,9 @@ export function App() {
   const [setup, setSetup] = useState<MatchSetup>(game.setup);
   const [, setFrame] = useState(0);
   const systemReduced = usePrefersReducedMotion();
-  const [reducedMotion, setReducedMotion] = useState(systemReduced);
+  // Follows the system setting, including live changes, until the player sets it here.
+  const [reducedOverride, setReducedOverride] = useState<boolean | null>(null);
+  const reducedMotion = reducedOverride ?? systemReduced;
   const reducedRef = useRef(reducedMotion);
   reducedRef.current = reducedMotion;
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -246,8 +248,12 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      // Space and Enter on a focused button activate that button, as usual.
-      if (e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter")) return;
+      // Space and Enter on a focused button activate that button, as usual, but only on the first press:
+      // a held Enter would otherwise re-click it with every operating-system repeat (pause, then resume).
+      if (e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter")) {
+        if (e.repeat) e.preventDefault();
+        return;
+      }
       // Movement is edge-triggered: operating-system key repeat must not re-queue turns or toggle
       // pause/restart/new board, so repeats are swallowed.
       if (e.repeat) {
@@ -613,8 +619,8 @@ export function App() {
           </select>
         </label>
         <label className="check">
-          <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedMotion(e.target.checked)} />
-          Reduced effects
+          <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedOverride(e.target.checked)} />
+          Reduce effects (ripples, glow, flashes)
         </label>
       </section>
 

@@ -189,6 +189,33 @@ async function run(browser: Browser) {
     await page.close();
   }
 
+  {
+    // Review addendum: holding Enter on the focused Pause button pauses once; repeats do not resume.
+    const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
+    await page.goto(url("micro@0.1.0"));
+    await afterCountdown(page);
+    const pause = page.locator(".controls button", { hasText: /^(Pause|Resume)$/ });
+    await pause.focus();
+    await page.keyboard.down("Enter");
+    for (let k = 0; k < 5; k++) await page.keyboard.down("Enter"); // operating-system repeats
+    await page.keyboard.up("Enter");
+    await page.waitForTimeout(100);
+    check((await pause.textContent())?.trim() === "Resume", "holding Enter on Pause pauses once (repeats ignored)");
+
+    // Review addendum: Reduce effects follows a live system change until the player sets it.
+    const box = page.locator(".controls label", { hasText: /^Reduce effects/ }).locator("input");
+    check(!(await box.isChecked()), "Reduce effects starts off without the system preference");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForTimeout(100);
+    check(await box.isChecked(), "Reduce effects follows a live switch to the system preference");
+    await box.uncheck();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForTimeout(100);
+    check(!(await box.isChecked()), "the player's own choice overrides later system changes");
+    await page.close();
+  }
+
   // M5: short and narrow screens keep a playable board and no sideways scrolling.
   for (const [w, h] of [
     [480, 320],

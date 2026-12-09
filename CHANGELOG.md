@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Review 2 addendum fixes
+
+- Web: holding Enter on a focused button no longer re-clicks it with each key repeat (Pause no longer resumes).
+- Web: "Reduce effects (ripples, glow, flashes)" follows the system reduced-motion setting, including live
+  changes, until the player sets it; it now also removes collision flashes. Piece movement stays interpolated.
+- Tests: dominance qualifying on the final timed tick wins by dominance; a failed simulation job rejects with
+  its job key and the worker's error; four browser checks for the two web fixes.
+
 ### Territory weakness and agent play (decision 0012)
 
 - Engine: eight experimental territory rulesets (supply lines, open trails, enclosure, three/three/two variants)
