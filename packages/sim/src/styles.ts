@@ -5,6 +5,7 @@
  * weaker players and lose to a balanced one, and do hub boards change that?
  *
  * Run: pnpm sim:styles [seedsPerPairing] [complexity] [--rules=id@ver,id@ver]
+ *   --chase adds raiders that also shadow the opposing piece (chase 0.3, 0.6).
  *   --tune adds raider-based players with a small defence term (0.15, 0.3, 0.6).
  *   default rules: micro@0.1.0,micro-slow@0.1.0,micro-enclose@0.1.0
  */
@@ -36,6 +37,7 @@ const LABEL: Record<string, string> = {
   defender: "Defender",
   raider: "Raider",
   balanced: "Balanced",
+  interceptor: "Interceptor",
   intermediate: "Intermediate (menu AI)",
   novice: "Novice",
   beginner: "Beginner",
@@ -47,10 +49,16 @@ const TUNE: Competitor[] = [0.15, 0.3, 0.6].map((w) => ({
   id: `raider-guard-${w}`,
   profile: { ...styleProfile("raider"), id: `raider-guard-${w}`, label: `Raider + guard ${w}`, defendWeight: w },
 }));
-for (const t of TUNE) LABEL_EXTRA[t.id] = t.profile.label;
+/** --chase: raiders that also shadow the opposing piece. */
+const CHASE: Competitor[] = [0.3, 0.6].map((w) => ({
+  id: `raider-chase-${w}`,
+  profile: { ...styleProfile("raider"), id: `raider-chase-${w}`, label: `Raider + chase ${w}`, chaseWeight: w },
+}));
+for (const t of [...TUNE, ...CHASE]) LABEL_EXTRA[t.id] = t.profile.label;
 
 async function main() {
   if (process.argv.includes("--tune")) COMPETITORS.push(...TUNE);
+  if (process.argv.includes("--chase")) COMPETITORS.push(...CHASE);
   const positional = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const perSeed = Number(positional[0] ?? 40);
   const complexity = (positional[1] ?? "advanced") as BoardComplexity;

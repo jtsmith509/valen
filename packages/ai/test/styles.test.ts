@@ -100,7 +100,7 @@ describe("AI styles", () => {
   });
 
   it("offers defender, raider and balanced at one shared skill level", () => {
-    expect(STYLE_PROFILES.map((p) => p.id)).toEqual(["defender", "raider", "balanced"]);
+    expect(STYLE_PROFILES.map((p) => p.id)).toEqual(["defender", "raider", "balanced", "interceptor"]);
     for (const p of STYLE_PROFILES) {
       expect(p.reactionTicks).toBe(8);
       expect(p.horizon).toBe(3);
@@ -111,17 +111,20 @@ describe("AI styles", () => {
     expect(styleProfile("raider", { reactionTicks: 14 }).reactionTicks).toBe(14);
   });
 
-  it.each(["defender", "raider", "balanced"])("%s makes mirrored decisions in mirrored positions", (id) => {
-    const p = styleProfile(id);
-    for (const seed of [5, 6]) {
-      const x = play(seed, p, aiProfile("intermediate"), 1500, 11, 12);
-      const s = createMatch(MICRO_RULES_V0_1, generateBoard(seed), { durationTicks: 1500 });
-      const a = new ArcadeAi(0, aiProfile("intermediate"), 12);
-      const b = new ArcadeAi(1, p, 11);
-      while (!s.result) stepMatch(s, [a.think(s), b.think(s)] as [Command[], Command[]]);
-      expect(canonicalState(mirrorState(x))).toBe(canonicalState(s));
-    }
-  });
+  it.each(["defender", "raider", "balanced", "interceptor"])(
+    "%s makes mirrored decisions in mirrored positions",
+    (id) => {
+      const p = styleProfile(id);
+      for (const seed of [5, 6]) {
+        const x = play(seed, p, aiProfile("intermediate"), 1500, 11, 12);
+        const s = createMatch(MICRO_RULES_V0_1, generateBoard(seed), { durationTicks: 1500 });
+        const a = new ArcadeAi(0, aiProfile("intermediate"), 12);
+        const b = new ArcadeAi(1, p, 11);
+        while (!s.result) stepMatch(s, [a.think(s), b.think(s)] as [Command[], Command[]]);
+        expect(canonicalState(mirrorState(x))).toBe(canonicalState(s));
+      }
+    },
+  );
 
   it("the defender leaves fewer of its squares exposed than the raider", () => {
     const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -157,5 +160,29 @@ describe("AI under guard zones", () => {
   });
   it("does not value enemy squares the opposing piece guards", () => {
     expect(firstMove("micro-guard2@0.1.0")).toEqual([{ type: "move", dir: Dir.W }]);
+  });
+});
+
+describe("interceptor style", () => {
+  it("stays closer to the opposing piece than the raider does", () => {
+    const opp = aiProfile("intermediate");
+    const meanGap = (p: AiProfile) => {
+      let total = 0;
+      let n = 0;
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        const s = createMatch(MICRO_RULES_V0_1, generateBoard(seed), { durationTicks: 2000 });
+        const x = new ArcadeAi(0, p, seed * 3 + 1);
+        const y = new ArcadeAi(1, opp, seed * 3 + 2);
+        while (!s.result) {
+          stepMatch(s, [x.think(s), y.think(s)] as [Command[], Command[]]);
+          if (s.tick % 25 === 0) {
+            total += steps(s, pieceOf(s, 0).cell)[pieceOf(s, 1).cell] as number;
+            n++;
+          }
+        }
+      }
+      return total / n;
+    };
+    expect(meanGap(styleProfile("interceptor"))).toBeLessThan(meanGap(styleProfile("raider")) - 0.5);
   });
 });

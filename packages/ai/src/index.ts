@@ -50,6 +50,11 @@ export interface AiProfile {
    * opponent's piece would be strictly closer to, in path steps, than this piece at the plan's end.
    */
   readonly defendWeight?: number;
+  /**
+   * Interception (default 0, off): each plan is charged `chaseWeight / 8` per path step between its end and the
+   * opposing piece, so the piece shadows the raider to block it and retake behind it.
+   */
+  readonly chaseWeight?: number;
 }
 
 export const AI_PROFILES: readonly AiProfile[] = [
@@ -102,6 +107,7 @@ export const STYLE_PROFILES: readonly AiProfile[] = [
   { id: "defender", label: "Defender", enemyWeight: 1.0, defendWeight: 1.5 },
   { id: "raider", label: "Raider", enemyWeight: 2.5, defendWeight: 0 },
   { id: "balanced", label: "Balanced", enemyWeight: 1.4, defendWeight: 0.6 },
+  { id: "interceptor", label: "Interceptor", enemyWeight: 1.4, chaseWeight: 1.0 },
 ].map((p) => ({ ...p, reactionTicks: 8, horizon: 3, blunderRate: 0.03, buffersTurns: true }));
 
 /** A style profile, optionally at another skill level's timing. Unknown ids resolve to balanced. */
@@ -301,7 +307,10 @@ export class ArcadeAi {
 
     const opponentCell = pieceOf(s, (1 - this.player) as PlayerId).cell;
     const targetDist = distanceToUnowned(s, this.player);
-    this.opponentDist = (this.profile.defendWeight ?? 0) > 0 ? distancesFrom(s.board, opponentCell) : null;
+    this.opponentDist =
+      (this.profile.defendWeight ?? 0) > 0 || (this.profile.chaseWeight ?? 0) > 0
+        ? distancesFrom(s.board, opponentCell)
+        : null;
     // Guard zones: enemy squares around the opposing piece now cannot be taken (assumed to stay guarded).
     this.guardedByOpponent = new Set(guardedCells(s, other(this.player)));
     let best: Plan | null = null;
@@ -438,6 +447,8 @@ export class ArcadeAi {
   private exposure(s: ArcadeState, claimed: ReadonlySet<number>, end: number): number {
     const opp = this.opponentDist;
     if (opp === null) return 0;
+    const chase = ((this.profile.chaseWeight ?? 0) * (opp[end] as number)) / 8;
+    if ((this.profile.defendWeight ?? 0) === 0) return chase;
     const mine = distancesFrom(s.board, end);
     const guard = s.rules.guardRadius ?? 0; // squares inside our own guard zone at the plan's end are safe
     let exposed = 0;
@@ -449,7 +460,7 @@ export class ArcadeAi {
       )
         exposed++;
     });
-    return ((this.profile.defendWeight ?? 0) * exposed) / 8;
+    return ((this.profile.defendWeight ?? 0) * exposed) / 8 + chase;
   }
 
   /**
