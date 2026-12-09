@@ -15,6 +15,8 @@
   Five small animated boards, one rule each: sliding and stopping at junctions, steering ahead, claiming squares,
   taking back Amber's squares (a two-square swing), and the bigger territory winning. Then Play, or Learn step by
   step (the Lessons). Shared match links (with a board seed) still open the match directly.
+- How to play is a splash page: it opens on every visit until you tick "Don't show this again", and fits the
+  screen without scrolling (one step at a time on phones).
 - Settings button in the top bar: Opponent, Board, Rules, Time, Touch and Reduce effects now live in a Settings
   panel. The match waits while it is open. Restart, New board, Pause and Resign stay under the board.
 - On a computer with a mouse the swipe pad is a slim strip, so the board, buttons and stats fit on one screen.
