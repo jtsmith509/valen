@@ -46,3 +46,7 @@ server yet; multiplayer is Milestone 6.
   and its response is saved in `docs/reviews/`.
 - Small, descriptive commits on feature branches. Update docs and `CHANGELOG.md` with behaviour changes.
 - Do not add a license, deploy publicly, commit secrets, or add third-party assets.
+
+## Playing the game
+
+To play Valen turn by turn (playtests, rules feedback), see `docs/agents/play-valen.md` (`pnpm agent`).

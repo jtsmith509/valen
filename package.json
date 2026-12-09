@@ -12,6 +12,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "agent": "tsx packages/sim/src/agent-play.ts",
     "sim:skill": "tsx packages/sim/src/skill-vs-speed.ts",
     "sim:compare": "tsx packages/sim/src/compare-rules.ts",
     "sim:junction": "tsx packages/sim/src/compare-rules.ts --rules=micro@0.1.0,micro-straight@0.1.0",

@@ -1,0 +1,47 @@
+/**
+ * Turn-by-turn play for outside agents (docs/agents/play-valen.md). The game lives in a JSON file.
+ *
+ *   pnpm agent new game.json [--rules=micro-trail@0.1.0] [--opponent=novice] [--seed=7] [--board=advanced] [--time=120|none]
+ *   pnpm agent show game.json
+ *   pnpm agent move game.json <n|e|s|w|stop|wait [ticks]|resign>
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import type { BoardComplexity, Direction } from "@valen/engine";
+import { type AgentGame, act, DIR_BY_LETTER, describe, newAgentGame, replayAgentGame } from "./agent-game.js";
+
+const [cmd, file, ...rest] = process.argv.slice(2);
+const flag = (name: string) => rest.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+function fail(msg: string): never {
+  console.error(msg);
+  process.exit(2);
+}
+if (!cmd || !file) fail("usage: agent <new|show|move> <game.json> [...]");
+const load = (): AgentGame => JSON.parse(readFileSync(file as string, "utf8"));
+const save = (g: AgentGame) => writeFileSync(file as string, `${JSON.stringify(g, null, 1)}\n`);
+
+let game: AgentGame;
+if (cmd === "new") {
+  const time = flag("time");
+  game = newAgentGame({
+    rules: flag("rules"),
+    opponent: flag("opponent"),
+    seed: flag("seed") === undefined ? undefined : Number(flag("seed")),
+    complexity: flag("board") as BoardComplexity | undefined,
+    durationTicks: time === undefined ? undefined : time === "none" ? null : Math.round(Number(time) * 50),
+  });
+  save(game);
+} else if (cmd === "show") {
+  game = load();
+} else if (cmd === "move") {
+  game = load();
+  const [what, n] = rest;
+  const w = (what ?? "").toLowerCase();
+  if (w in DIR_BY_LETTER) game = act(game, { kind: "move", dir: DIR_BY_LETTER[w] as Direction });
+  else if (w === "stop") game = act(game, { kind: "stop" });
+  else if (w === "resign") game = act(game, { kind: "resign" });
+  else if (w === "wait") game = act(game, { kind: "wait", ticks: Math.max(1, Number(n ?? 25) || 25) });
+  else fail(`unknown move "${what}": use n, e, s, w, stop, wait [ticks] or resign`);
+  save(game);
+} else fail(`unknown command ${cmd}`);
+
+console.log(describe(game, replayAgentGame(game)));

@@ -328,3 +328,4 @@ export function fmtElo(s: Summary): string {
     return s.scoreRate >= 0.5 ? `${e(s.scoreRate)} [≥${e(s.ci95[0])}]` : `${e(s.scoreRate)} [≤${e(s.ci95[1])}]`;
   return `${e(s.scoreRate)} [${e(s.ci95[0])}, ${e(s.ci95[1])}]`;
 }
+export * from "./agent-game.js";
