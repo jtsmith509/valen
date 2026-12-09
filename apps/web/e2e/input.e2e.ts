@@ -515,6 +515,84 @@ async function run(browser: Browser) {
     await page.close();
   }
 
+  // The play screen fits phones and tablets without scrolling: the whole board, pad, buttons and stats are on screen,
+  // with the swipe pad or the button pad, and touch screens get the countdown hint without the keyboard help.
+  for (const [w, h] of [
+    [393, 852],
+    [393, 659],
+    [375, 667],
+    [320, 568],
+    [820, 1180],
+  ] as const) {
+    for (const touch of ["swipe", "buttons"] as const) {
+      const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+      await page.goto(url("micro@0.1.0"));
+      if (touch === "buttons") await menu(page, "Touch").selectOption("buttons");
+      // The render loop sizes the canvas on its first frame; before that it is the default 300x150.
+      await page.waitForFunction(() => {
+        const c = document.querySelector("canvas.board")?.getBoundingClientRect();
+        return !!c && c.height > 0 && Math.abs(c.width - c.height) < 1;
+      });
+      await page.waitForTimeout(300);
+      const fit = await page.evaluate(() => {
+        // Plain calls only: a helper function here would be renamed by the TypeScript loader and fail in the page.
+        const c = document.querySelector("canvas.board")?.getBoundingClientRect();
+        const pad = document.querySelector(".swipepad, .dpad")?.getBoundingClientRect();
+        const tel = document.querySelector(".telemetry")?.getBoundingClientRect();
+        const actions = document.querySelector(".actions")?.getBoundingClientRect();
+        return {
+          scroll: document.scrollingElement?.scrollHeight ?? 0,
+          wide: document.scrollingElement?.scrollWidth ?? 0,
+          inner: innerHeight,
+          board: Math.round(c?.height ?? 0),
+          boardTop: Math.round(c?.top ?? -1),
+          last: Math.round(
+            Math.max(pad?.bottom ?? 1e9, actions?.bottom ?? 1e9, tel && tel.height > 0 ? tel.bottom : 0),
+          ),
+        };
+      });
+      check(
+        fit.scroll <= fit.inner + 1 && fit.wide <= w && fit.boardTop >= 0 && fit.last <= fit.inner && fit.board >= 180,
+        `${w}x${h} ${touch}: play screen fits without scrolling (${JSON.stringify(fit)})`,
+      );
+      if (touch === "swipe")
+        check(
+          (await page.locator(".overlay .hint .keys").isHidden()) &&
+            ((await page.locator(".overlay .hint").textContent()) ?? "").includes("Hold and flick"),
+          `${w}x${h}: the countdown hint leaves out the keyboard help on a touch screen`,
+        );
+      await page.close();
+    }
+  }
+
+  {
+    // Codex review (PR 28): where the smallest board and the controls cannot all fit (820x480 with the button pad),
+    // the screen scrolls instead of clipping the bottom controls.
+    const page = await browser.newPage({ viewport: { width: 820, height: 480 }, hasTouch: true, isMobile: true });
+    await page.goto(url("micro@0.1.0"));
+    await menu(page, "Touch").selectOption("buttons");
+    const app = await page.evaluate(() => {
+      const el = document.querySelector(".app.play") as HTMLElement;
+      return { overflow: getComputedStyle(el).overflowY, content: el.scrollHeight, box: el.clientHeight };
+    });
+    check(
+      app.content <= app.box || app.overflow === "auto" || app.overflow === "scroll",
+      `820x480 buttons: controls below the screen can be scrolled to (${JSON.stringify(app)})`,
+    );
+    await page.close();
+  }
+
+  {
+    // A board that comes out exactly 300 px wide on a 1x screen (the canvas's default width) is still sized square.
+    const page = await browser.newPage({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+    await page.goto(url("micro@0.1.0"));
+    await page.addStyleTag({ content: "body .app.play .board-wrap { flex: none; height: 300px; }" });
+    await page.waitForTimeout(400);
+    const c = (await page.locator("canvas.board").boundingBox())!;
+    check(c.width === 300 && c.height === 300, `a 300 px board is square (${c.width}x${c.height})`);
+    await page.close();
+  }
+
   // M5: short and narrow screens keep a playable board and no sideways scrolling.
   for (const [w, h] of [
     [480, 320],
