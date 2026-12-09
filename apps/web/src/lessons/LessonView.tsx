@@ -392,9 +392,9 @@ function TacticsPanel({
           <button type="button" onClick={() => ctl.setLive(!ctl.live)}>
             {ctl.live ? "Turn by turn (L)" : "Play live (L)"}
           </button>
-          {ctl.live && ctl.status === "pending" && (
+          {ctl.status === "pending" && (ctl.live || ctl.waiting) && (
             <button type="button" onClick={() => input({ type: "stop" })}>
-              ■ Stop (Space)
+              {ctl.live ? "■ Stop (Space)" : "■ Hold (Space)"}
             </button>
           )}
         </div>

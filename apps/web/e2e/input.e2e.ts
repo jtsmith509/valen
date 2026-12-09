@@ -159,6 +159,10 @@ async function run(browser: Browser) {
     await page.getByRole("button", { name: "Attack and defence" }).click();
     await page.waitForTimeout(3000);
     check((await page.locator(".coach .options").count()) === 0, "the coach's numbers stay hidden until asked for");
+    check(
+      (await page.getByRole("button", { name: "■ Hold (Space)" }).count()) === 1,
+      "a Hold button stays available for touch players with the numbers hidden",
+    );
     await page.getByRole("button", { name: "Play live (L)" }).click();
     await page.waitForTimeout(300);
     check(
