@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Play screen fits phones
+
+- On phones and tablets the match screen fits the display without scrolling: the board takes the height left after
+  the scores, a shorter swipe pad, the buttons and the stats. The rules summary under the stats is left out there
+  (How to play covers it), and very short screens drop the stats. Landscape phones keep the scrolling layout.
+- Touch screens get a shorter countdown hint without the keyboard help, on a backing so it reads over the board.
+
 ### Player name: Blue
 
 - The player's side is called **Blue** everywhere it is named: game, How to play, lessons, agent CLI, sim output
