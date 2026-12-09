@@ -155,6 +155,35 @@ rules below; `micro-flow` has grace and queue together. Experimental, not adopte
 
 The mirrored-fairness property test covers each of these rulesets.
 
+## Experimental speed rulesets (decision 0011)
+
+`micro-pace160@0.1.0`, `micro-pace180@0.1.0`, `micro-pace200@0.1.0` (`traversalTicks` 8, 9, 10: 160, 180,
+200 ms per square), `micro-slowqueue@0.1.0` (12 ticks and the two-turn queue) and `micro-ramp@0.1.0`
+(`plateauTraversalTicks` [12, 12, 11, 10, 9, 8, 8, 8]: ticks per square in plateaus I to VIII, shared by both
+pieces because plateaus come from combined traversals).
+
+## Experimental territory-weakness rulesets (decision 0012)
+
+Each is `micro@0.1.0` plus a `territory` rule. After each tick's movement and claims:
+
+- **Supply lines (`micro-supply`, `-supply-delay`, `-supply-piece`):** for each player, every owned square not
+  linked to an anchor by a path of that player's own squares is cut off. Anchors: the home (start) square, plus
+  the player's piece for `-supply-piece`. Cut-off squares turn neutral at once, or for `-supply-delay` once they
+  have been cut off continuously for 50 ticks (1 s); relinking resets the timer. Both players are judged from the
+  same snapshot. A home square cannot be taken by the opponent (entering it claims nothing).
+- **Open trails (`micro-trail`, `-trail-revert`, `-trail-steal`):** a square a piece claims is provisional for its
+  owner (remembering its previous owner). When the piece enters a square of its own that is not provisional, all
+  its provisional squares become ordinary (banked). When a piece moves into a square in the opponent's provisional
+  trail, the whole trail is lost before the tick's claims: to neutral, to each square's previous owner
+  (`-revert`), or to the cutter (`-steal`). Simultaneous cuts both apply.
+- **Enclosure (`micro-enclose`, `-enclose-all`):** for each player, a group of at most 12 squares connected by
+  paths that the player has walled off becomes theirs. For `micro-enclose` the group is neutral squares whose
+  neighbours along paths are all the player's; for `-enclose-all` it is any squares the player does not own. A
+  group holding the opposing piece is never enclosed; a square both players would enclose stays as it is.
+
+Territory state is part of the canonical state for these rulesets only. The mirrored-fairness property covers
+each of them.
+
 ## Not yet implemented
 
 Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces, deployment,
