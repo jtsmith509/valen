@@ -19,6 +19,8 @@
   panel. The match waits while it is open. Restart, New board, Pause and Resign stay under the board.
 - On a computer with a mouse the swipe pad is a slim strip, so the board, buttons and stats fit on one screen.
 - The default time limit in the web client is now 1 minute (the ruleset default stays 120 s).
+- Settings panel (Codex review): the match behind it is inert, so the keyboard cannot reach Resign or Restart,
+  and changing Touch keeps a match you paused paused.
 
 ### Dev site (decision 0015)
 

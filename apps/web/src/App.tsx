@@ -16,6 +16,7 @@ import {
   WITHDRAWN_RULESETS,
 } from "@valen/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { BRAND } from "./brand.js";
 import {
   DEFAULT_TIME_LIMIT,
@@ -303,11 +304,15 @@ export function App() {
       pointerChoice.current = false;
     },
   };
-  const afterSetting = () => {
+  /** After a menu choice. `restarted`: the choice started a new match (Touch, for one, does not). */
+  const afterSetting = (restarted = true) => {
     if (settingsRef.current) {
-      // A new match started behind the open panel: hold it (countdown included) until the panel closes.
-      game.pauseForBackground();
-      pausedForSettings.current = game.paused;
+      // A new match started behind the open panel: hold it (countdown included) until the panel closes. A choice
+      // that leaves the match alone keeps the pause state it had when the panel opened.
+      if (restarted) {
+        game.pauseForBackground();
+        pausedForSettings.current = game.paused;
+      }
       pointerChoice.current = false;
       return;
     }
@@ -325,7 +330,8 @@ export function App() {
     if (pausedForSettings.current && game.paused) game.togglePause();
     pausedForSettings.current = false;
     setSettingsOpen(false);
-    wrapRef.current?.focus({ preventScroll: true });
+    // The app is inert until the panel has gone, so focus the board on the next frame.
+    requestAnimationFrame(() => wrapRef.current?.focus({ preventScroll: true }));
   };
   const closeSettingsRef = useRef(closeSettings);
   closeSettingsRef.current = closeSettings;
@@ -486,7 +492,7 @@ export function App() {
     );
 
   return (
-    <div className="app">
+    <div className="app" inert={settingsOpen}>
       <header className="topbar">
         <div className="brand">
           <span className="wordmark">{BRAND.name.toUpperCase()}</span>
@@ -677,114 +683,117 @@ export function App() {
         <Stat label="AI traversals" value={s.stats[1].traversals} />
       </section>
 
-      {settingsOpen && (
-        // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes the panel (keyboard handler above)
-        <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && closeSettings()}>
-          <section className="controls settings-panel" role="dialog" aria-modal="true" aria-label="Settings">
-            <div className="settings-head">
-              <h2>Settings</h2>
-              <button type="button" onClick={closeSettings}>
-                Close
-              </button>
-            </div>
-            <p className="settings-note">Changing a setting starts a new match.</p>
-            <label>
-              Opponent
-              <select
-                ref={firstSetting}
-                {...settingProps}
-                value={setup.difficulty}
-                onChange={(e) => {
-                  // Follow the opponent's default rules unless the player picked rules themselves.
-                  const rules = setup.rulesChosen ? setup.rules : defaultRulesFor(e.target.value);
-                  startMatch({ ...setup, difficulty: e.target.value, rules });
-                  afterSetting();
-                }}
-              >
-                {AI_PROFILES.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Board
-              <select
-                {...settingProps}
-                value={setup.complexity}
-                onChange={(e) => {
-                  startMatch({ ...setup, complexity: e.target.value as BoardComplexity });
-                  afterSetting();
-                }}
-              >
-                <option value="beginner">Beginner paths</option>
-                <option value="advanced">Advanced paths</option>
-                <option value="expert">Expert paths</option>
-                <option value="hubs">Hub paths (experimental)</option>
-              </select>
-            </label>
-            <label>
-              Rules
-              <select
-                {...settingProps}
-                value={setup.rules}
-                onChange={(e) => {
-                  startMatch({ ...setup, rules: e.target.value, rulesChosen: true });
-                  afterSetting();
-                }}
-              >
-                {Object.keys(RULESETS).map((key) => (
-                  <option key={key} value={key}>
-                    {RULE_LABELS[key] ?? RULESETS[key]?.name}
-                    {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Time
-              <select
-                {...settingProps}
-                value={timeLimitParam(setup.timeLimit)}
-                onChange={(e) => {
-                  startMatch({
-                    ...setup,
-                    timeLimit: (parseTimeLimit(e.target.value) ?? { value: DEFAULT_TIME_LIMIT }).value,
-                  });
-                  afterSetting();
-                }}
-              >
-                {TIME_LIMITS.map((t) => (
-                  <option key={timeLimitParam(t)} value={timeLimitParam(t)}>
-                    {t === null ? "No limit" : `${t / 60} min`}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Touch
-              <select
-                {...settingProps}
-                value={touchControls}
-                onChange={(e) => {
-                  setTouchControls(e.target.value as TouchControls);
-                  afterSetting();
-                }}
-              >
-                <option value="swipe">Swipe pad</option>
-                <option value="buttons">Buttons</option>
-                <option value="off">Off</option>
-              </select>
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedOverride(e.target.checked)} />
-              Reduce effects (ripples, glow, flashes)
-            </label>
-            <span className="seed">Board #{setup.seed}</span>
-          </section>
-        </div>
-      )}
+      {settingsOpen &&
+        // Rendered outside the app so the app behind it can be made inert: no focus or clicks reach the match.
+        createPortal(
+          // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes the panel (keyboard handler above)
+          <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && closeSettings()}>
+            <section className="controls settings-panel" role="dialog" aria-modal="true" aria-label="Settings">
+              <div className="settings-head">
+                <h2>Settings</h2>
+                <button type="button" onClick={closeSettings}>
+                  Close
+                </button>
+              </div>
+              <p className="settings-note">Changing a setting starts a new match.</p>
+              <label>
+                Opponent
+                <select
+                  ref={firstSetting}
+                  {...settingProps}
+                  value={setup.difficulty}
+                  onChange={(e) => {
+                    // Follow the opponent's default rules unless the player picked rules themselves.
+                    const rules = setup.rulesChosen ? setup.rules : defaultRulesFor(e.target.value);
+                    startMatch({ ...setup, difficulty: e.target.value, rules });
+                    afterSetting();
+                  }}
+                >
+                  {AI_PROFILES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Board
+                <select
+                  {...settingProps}
+                  value={setup.complexity}
+                  onChange={(e) => {
+                    startMatch({ ...setup, complexity: e.target.value as BoardComplexity });
+                    afterSetting();
+                  }}
+                >
+                  <option value="beginner">Beginner paths</option>
+                  <option value="advanced">Advanced paths</option>
+                  <option value="expert">Expert paths</option>
+                  <option value="hubs">Hub paths (experimental)</option>
+                </select>
+              </label>
+              <label>
+                Rules
+                <select
+                  {...settingProps}
+                  value={setup.rules}
+                  onChange={(e) => {
+                    startMatch({ ...setup, rules: e.target.value, rulesChosen: true });
+                    afterSetting();
+                  }}
+                >
+                  {Object.keys(RULESETS).map((key) => (
+                    <option key={key} value={key}>
+                      {RULE_LABELS[key] ?? RULESETS[key]?.name}
+                      {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Time
+                <select
+                  {...settingProps}
+                  value={timeLimitParam(setup.timeLimit)}
+                  onChange={(e) => {
+                    startMatch({
+                      ...setup,
+                      timeLimit: (parseTimeLimit(e.target.value) ?? { value: DEFAULT_TIME_LIMIT }).value,
+                    });
+                    afterSetting();
+                  }}
+                >
+                  {TIME_LIMITS.map((t) => (
+                    <option key={timeLimitParam(t)} value={timeLimitParam(t)}>
+                      {t === null ? "No limit" : `${t / 60} min`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Touch
+                <select
+                  {...settingProps}
+                  value={touchControls}
+                  onChange={(e) => {
+                    setTouchControls(e.target.value as TouchControls);
+                    afterSetting(false);
+                  }}
+                >
+                  <option value="swipe">Swipe pad</option>
+                  <option value="buttons">Buttons</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedOverride(e.target.checked)} />
+                Reduce effects (ripples, glow, flashes)
+              </label>
+              <span className="seed">Board #{setup.seed}</span>
+            </section>
+          </div>,
+          document.body,
+        )}
 
       {notice && (
         <div className="lag" role="status">

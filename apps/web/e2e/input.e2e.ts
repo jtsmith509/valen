@@ -306,12 +306,19 @@ async function run(browser: Browser) {
     await page.goto(BASE);
     check((await page.locator(".intro").count()) === 1, "a first visit opens How to play");
     check((await page.locator(".intro-step canvas").count()) === 5, "How to play shows five steps");
-    const drawn = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLCanvasElement>(".intro-step canvas")].every((c) => {
-        const d = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data;
-        return !!d && d.some((v, i) => i % 4 === 3 && v > 0);
-      }),
-    );
+    // Each loop fades in from transparent, so wait (up to 3 s) for every board to show pixels.
+    const drawn = await page
+      .waitForFunction(
+        () =>
+          [...document.querySelectorAll<HTMLCanvasElement>(".intro-step canvas")].every((c) => {
+            const d = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data;
+            return !!d && d.some((v, i) => i % 4 === 3 && v > 0);
+          }),
+        undefined,
+        { timeout: 3000 },
+      )
+      .then(() => true)
+      .catch(() => false);
     check(drawn, "every step's board is drawn");
     await page.getByRole("button", { name: "Play", exact: true }).first().click();
     check((await page.locator("canvas.board").count()) === 1, "Play opens the game");
@@ -336,6 +343,24 @@ async function run(browser: Browser) {
     await page.keyboard.press("Escape");
     check((await page.locator(".settings-panel").count()) === 0, "Escape closes the settings");
     check((await page.locator(".actions button", { hasText: "Pause" }).count()) === 1, "closing resumes the match");
+    // Codex review (PR 20): keyboard focus stays in the panel, so nothing behind it (Resign, Restart) can be used.
+    await page.getByRole("button", { name: /Settings/ }).click();
+    let inside = true;
+    for (let k = 0; k < 12; k++) {
+      await page.keyboard.press(k < 6 ? "Shift+Tab" : "Tab");
+      inside &&= await page.evaluate(() => !document.activeElement?.closest(".app"));
+    }
+    check(inside, "keyboard focus never reaches the match behind the open Settings panel");
+    await page.keyboard.press("Escape");
+    // Codex review (PR 20): a match the player paused stays paused after changing Touch in Settings.
+    await page.locator(".actions button", { hasText: "Pause" }).click();
+    await menu(page, "Touch").selectOption("buttons");
+    check(
+      (await page.locator(".actions button", { hasText: "Resume" }).count()) === 1,
+      "changing Touch keeps a paused match paused",
+    );
+    await menu(page, "Touch").selectOption("swipe");
+    await page.locator(".actions button", { hasText: "Resume" }).click();
     // Desktop: the board, pad, buttons and stats fit on one screen (nothing cut off at the bottom).
     const stats = (await page.locator(".telemetry").boundingBox())!;
     check(stats.y + stats.height <= 815, `the stats fit on a 1408x815 screen (bottom at ${stats.y + stats.height})`);
