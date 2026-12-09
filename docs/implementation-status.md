@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-08 (Milestone 1).
+Last updated: 2026-12-09 (attack and defence lessons).
 
 ## Implemented and tested
 
@@ -16,18 +16,23 @@ Last updated: 2026-12-08 (Milestone 1).
 | Simulation harness: paired seeds, swapped sides, parallel workers with failure handling, tick budget with unfinished games reported apart, seed-clustered bootstrap intervals (one-sided bounds for sweeps), win/draw/loss, paired effects between rulesets, missed-decision and queue-use counts, latency jitter | `packages/sim` | `harness.test.ts` |
 | Territory-weakness rules (supply lines, open trails, enclosure), experimental | `packages/engine/src/territory.ts`, `arcade.ts` | `territory.test.ts`; mirror properties per ruleset |
 | Agent play: turn-by-turn and live (slowed clock) CLI for outside agents, deterministic game files | `packages/sim/src/agent-game.ts`, `agent-play.ts` | `agent-game.test.ts` |
+| Coach: reach map, exposed/target squares, decision points, option forecasts on the real engine; six attack-and-defence lessons and three demos (decision 0013) | `packages/coach` | `reach.test.ts`, `forecast.test.ts`, `lessons.test.ts` (pinned positions, objectives, following the coach) |
+| Lessons screen: turn-based coach panel, reach overlay, live toggle, demos (`?view=lessons` or the Lessons button) | `apps/web/src/lessons` | browser-checked |
+| AI styles: defender, raider, balanced, interceptor (`defendWeight`, `chaseWeight`); `ArcadeAi.clone` | `packages/ai` | `styles.test.ts` (golden digests for existing profiles, mirror per style) |
+| Hub boards (`hubs-sym180@1`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 237 passing (`pnpm test`), plus 30 browser checks (`pnpm e2e`).
+Test count: 322 passing (`pnpm test`), plus 30 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
-speed sweep; territory weakness).
+speed sweep; territory weakness; attack and defence styles).
 
 Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-straight`, `micro-fortify`,
 `micro-shield`, `micro-slowraid`, `micro-antisnowball`, `micro-slow`, `micro-queue2`, `micro-pace160`,
 `micro-pace180`, `micro-pace200`, `micro-slowqueue`, `micro-ramp`, `micro-supply`, `micro-supply-delay`,
 `micro-supply-piece`, `micro-trail`, `micro-trail-revert`, `micro-trail-steal`, `micro-enclose`,
-`micro-enclose-all` (all @0.1.0), `micro-grace` and `micro-flow` (@0.2.0; @0.1.0 withdrawn, decision 0009).
+`micro-enclose-all`, `micro-guard`, `micro-guard2`, `micro-guard3`, `micro-guard-still`, `micro-held`,
+`micro-held-guard2` (all @0.1.0), `micro-grace` and `micro-flow` (@0.2.0; @0.1.0 withdrawn, decision 0009).
 `micro-slow` is the default against the Beginner and Novice opponents (decision 0010).
 
 ## Measured AI ladder (16 games per pairing, paired seeds, swapped sides)

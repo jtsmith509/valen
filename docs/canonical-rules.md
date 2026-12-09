@@ -189,6 +189,20 @@ Each is `micro@0.1.0` plus a `territory` rule. After each tick's movement and cl
 Territory state is part of the canonical state for these rulesets only. The mirrored-fairness property covers
 each of them.
 
+## Experimental defence rules and hub boards (decision 0013)
+
+- **Guard zones (`micro-guard`, `micro-guard2`, `micro-guard3`: `guardRadius` 1, 2, 3):** an opponent entering one
+  of your squares within that many path steps of your piece does not take it (a `shielded` event). Neutral squares
+  are unaffected. Judged from where the pieces stood before the tick's moves, the same for both players.
+  `micro-guard-still` (`guardRadius` 2, `guardWhileStopped`): only while your piece is stopped.
+- **Time-held scoring (`micro-held`, `micro-held-guard2` with a 2-step guard):** every tick adds each player's square
+  count to `held`; at the time limit the player with more held square-ticks wins (equal is a draw). Dominance is
+  unchanged. `held` is part of the canonical state for these rulesets only.
+- **Hub boards (`complexity: "hubs"`, generator `hubs-sym180@1`):** four quadrants, each carved and braided on its
+  own, joined by exactly one gate edge between north-west and north-east, one between north-west and south-west,
+  and their 180-degree images, so every quadrant has two gates. Players start in opposite quadrants. Other
+  complexities generate exactly the boards they did before.
+
 ## Not yet implemented
 
 Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces, deployment,

@@ -2,6 +2,12 @@
 
 ## Balance (Milestone 1 observations from AI-vs-AI runs)
 
+- **Guarding territory does not pay (measured, decision 0013).** No tested rule (guard zones, time-held scoring,
+  hub boards, anti-snowball rules) made staying near your own squares help a strong attacker. Marking the
+  opposing piece does. Lessons teach marking; a two-pieces-each experiment could test territorial guarding again.
+- **Lesson objectives depend on the AI.** Lesson positions and objectives are pinned to the current AI; an AI
+  change that moves a position fails the lesson tests and needs the curator re-run.
+
 - **Dominance depends on the opponents.** Between equal AIs on the Milestone 1 ladder (16 games per pairing)
   no match ended by the 58/64 threshold. In the skill-vs-speed round robin, which pits very unequal
   competitors against each other, 67% of games did. Needs human playtesting between similar players.

@@ -20,12 +20,13 @@ pnpm sim:skill 100 advanced   # skill-vs-speed simulation
 pnpm sim:junction 100 advanced --slow   # junction-rule comparison
 pnpm sim:antisnowball 100 advanced     # anti-snowball rules comparison
 pnpm sim:density 150 advanced          # decision-density rules comparison
+pnpm sim:styles 40 hubs --chase       # attack and defence styles (decision 0013)
 ```
 
 ## Architecture in one paragraph
 
 A pnpm TypeScript monorepo. `@valen/engine` is a pure, deterministic fixed-timestep simulation (20 ms ticks)
-with a seeded RNG, serializable state and replayable input logs. `@valen/ai` produces normalized commands
+with a seeded RNG, serializable state and replayable input logs. `@valen/coach` (reach map, forecasts, lessons) builds on both. `@valen/ai` produces normalized commands
 under the same constraints as humans. `apps/web` is a Vite + React client that drives the simulation,
 renders it on a 2D canvas and maps keyboard, swipe and on-screen controls to engine commands. There is no
 server yet; multiplayer is Milestone 6.
