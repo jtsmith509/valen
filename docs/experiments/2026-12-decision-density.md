@@ -1,25 +1,39 @@
-# Decision density (rulesets micro-slow, micro-grace, micro-queue2, micro-flow @0.1.0)
+# Decision density (rulesets micro-slow, micro-grace, micro-queue2, micro-flow)
 
 **Question:** the anti-snowball experiment pointed at decision density as the cause of the reflex snowball: on
 advanced boards a piece reaches a junction about every 240 ms, so a 240 ms decision-maker is late for most of
 them while a 100 ms one rarely is. Do rules that give players more time per decision shrink the human-range
 reflex edge without making judgement matter less?
 
-**Answer: yes, slower pieces do.** Doubling the time per square (120 ms to 240 ms) cuts the value of a 140 ms
-faster decision-maker from 798 to 80 score-equivalent Elo on advanced boards (about 99% wins down to about 61%),
-and from a clean sweep to 120 on expert boards, while better planning keeps its value. A two-junction turn queue
-helps on beginner and advanced boards but not on expert ones. A grace pause at junctions makes the edge worse.
-None is adopted yet: slower pieces are the leading candidate and need a speed sweep and hands-on play first
-(decision 0008).
+**Answer (revised after full review 2): slower pieces shrink it under every timing model tested, but how much
+depends on how the simulated players' reaction times are modelled.** With fixed reaction times, halving piece
+speed (120 → 240 ms per square) takes a 100 ms planner's record against an otherwise identical 240 ms planner
+from 296–2–2 to 132–98–70 on advanced boards (score share 99% → 60%; win rate 99% → 44%). When each decision's
+latency varies by up to 60 ms, as a person's does, the same change only takes it from 99% to 87% of games won
+(score-equivalent 869 → 352), and with up to 120 ms of variation from 100% to 90%. Planning keeps its value
+under slower pieces in every condition. The two-turn queue helps on beginner and advanced boards only. The grace
+pause makes the edge larger. Slower pieces stay the leading candidate, but these bots cannot settle the size of
+the effect: it needs human play (decision 0008, revised).
+
+## Revision after full review 2 (re-run 2026-12-08)
+
+Full review 2 (`docs/reviews/2026-12-full-review-2.md`, findings H2, H3, M3) found that a stop command could cut
+the grace hold short (fixed in `micro-grace@0.2.0` and `micro-flow@0.2.0`, decision 0009), that the headline
+quoted score share as a win rate, and that the result was sensitive to fixed bot latencies. Everything below was
+re-run with the fixed grace rule, win/draw/loss counts, paired per-seed effects, counts of missed decisions
+(stops at a junction for want of a turn) and queue use, and with 0, 60 and 120 ms of per-decision latency jitter.
+The standard-rules and slower-pieces columns with fixed latencies reproduce the first run exactly (the AI fixes
+in this review do not change play under those rules), so the first run's fixed-latency numbers stand; the grace
+and flow columns are new. The 120 ms jitter run covers advanced boards only.
 
 ## Rules tested (all experimental, opt-in)
 
 | Ruleset | Rule |
 | --- | --- |
 | `micro-slow@0.1.0` | A square takes 12 ticks (240 ms) instead of 6 (120 ms). Everything else unchanged, including the two-minute clock. |
-| `micro-grace@0.1.0` | A piece reaching a junction with no usable queued turn holds there for 15 ticks (300 ms). A turn given during the hold is buffered and taken when the hold ends; with none, the hold becomes an ordinary stop. |
+| `micro-grace@0.2.0` | A piece reaching a junction with no usable queued turn holds there for 15 ticks (300 ms). A turn given during the hold is buffered and taken when the hold ends; stop withdraws it but does not end the hold; with no turn, the hold becomes an ordinary stop. |
 | `micro-queue2@0.1.0` | Turns can be queued for the next two junctions instead of one. |
-| `micro-flow@0.1.0` | Grace pause and two-junction queue together. |
+| `micro-flow@0.2.0` | Grace pause and two-junction queue together. |
 
 Canonical definitions: `docs/canonical-rules.md`. Engine: `packages/engine/src/arcade.ts` (`grace`, `queued`).
 The AI decides the junction after next while sliding when the queue allows it, and does not re-decide during a
@@ -27,61 +41,78 @@ hold.
 
 ## Method
 
-- `pnpm sim:density <seedsPerPairing> <complexity>` (`packages/sim/src/compare-rules.ts`).
-- Same 13 competitors and statistics as the anti-snowball experiment: random, greedy and 3-segment planner
-  judgement × 0, 100, 240 and 500 ms decision latency, plus a 240 ms planner that never decides ahead. Full round
-  robin under each of five rulesets, every board seed played twice with sides swapped.
-- Advanced boards: 150 seeds per pairing (117,000 games). Beginner and expert: 60 seeds (46,800 each).
-- Intervals: 95% bootstrap resampling whole board seeds. Elo figures are score-equivalent (saturating at ±920
-  for a clean sweep), not calibrated ratings.
-- Raw tables: [advanced](decision-density-advanced.md), [beginner](decision-density-beginner.md),
-  [expert](decision-density-expert.md).
+- `pnpm sim:density <seedsPerPairing> <complexity> [--jitter=ms]` (`packages/sim/src/compare-rules.ts`).
+- 13 competitors: random, greedy and 3-segment planner judgement × 0, 100, 240 and 500 ms decision latency, plus a
+  240 ms planner that never decides ahead. Each decision lands its latency after the junction becomes the next
+  one ahead. Under a two-turn queue the second turn is decided after the first is sent (one decision at a time),
+  so the queue result is for that policy. With `--jitter=ms` every decision gets an extra 0..ms, uniformly.
+- Full round robin under each ruleset; every board seed played twice with sides swapped. Advanced boards: 150
+  seeds per pairing (117,000 games per run); beginner and expert: 60 (46,800).
+- Scores are score shares (win 1, draw ½); win/draw/loss counts sit beside them. Intervals: 95% bootstrap over
+  board seeds; a clean sweep gets the exact one-sided seed-level bound instead. Elo figures are a readable
+  transform of a score share (saturating at ±920), not calibrated ratings. Paired effects compare the same
+  pairing on the same seeds under two rulesets.
+- Raw tables, fixed latency: [advanced](decision-density-advanced.md), [beginner](decision-density-beginner.md),
+  [expert](decision-density-expert.md). With 0–60 ms jitter: [advanced](decision-density-advanced-jitter60.md),
+  [beginner](decision-density-beginner-jitter60.md), [expert](decision-density-expert-jitter60.md). With
+  0–120 ms jitter: [advanced](decision-density-advanced-jitter120.md).
 
 ## Results
 
-Score-equivalent Elo, advanced boards (95% interval):
+The 140 ms edge (planner 100 ms vs planner 240 ms), advanced boards. Record is wins–draws–losses for the faster
+planner over 300 games; Elo is score-equivalent with its 95% interval.
 
-| Measure | Standard | Slower pieces | Grace pause | Two-turn queue | Grace + queue |
+| Latency model | Standard | Slower pieces | Grace pause | Two-turn queue | Grace + queue |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **140 ms faster, human-range (planner 100 vs 240 ms)** | **798 [625, 920]** | **80 [37, 128]** | **920 [678, 920]** | **292 [223, 375]** | **500 [402, 649]** |
-| 100 ms faster, fast players (planner 0 vs 100 ms) | 271 | 200 | 284 | 164 | 182 |
-| Better planning (planner vs greedy, both 240 ms) | 97 [49, 147] | 102 [56, 156] | 126 [75, 182] | 105 [58, 158] | 136 [90, 188] |
-| 240 ms planner beats 100 ms planner | 1.0% | 38.7% | 0.0% | 15.7% | 5.3% |
-| Ended by 58/64 dominance | 42% | 29% | 45% | 34% | 37% |
-| Mean game length | 89 s | 106 s | 86 s | 96 s | 94 s |
+| Fixed | 296–2–2, 798 [625, 920] | 132–98–70, 73 [28, 120] | 300–0–0, 920 [≥678] | 246–6–48, 275 [207, 357] | 282–4–14, 500 [402, 676] |
+| 0–60 ms jitter | 298–0–2, 869 | 260–10–30, 352 [275, 449] | 290–4–6, 625 | 252–14–34, 320 | 278–10–12, 489 |
+| 0–120 ms jitter | 300–0–0, 920 | 270–4–26, 395 [315, 512] | 296–0–4, 748 | 274–6–20, 432 | 282–12–6, 552 |
 
-The 140 ms edge across board complexities:
+Paired change in the faster planner's score share against the standard rules, same seeds (advanced):
+
+| Latency model | Slower pieces | Grace pause | Two-turn queue | Grace + queue |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed | −38.7 pts [−44.7, −32.0] | +1.0 [+0.0, +2.7] | −16.0 [−22.3, −10.0] | −4.3 [−8.3, −0.7] |
+| 0–60 ms jitter | −11.0 [−16.0, −6.3] | −2.0 [−4.3, −0.3] | −13.0 [−18.3, −8.0] | −5.0 [−8.3, −2.0] |
+| 0–120 ms jitter | −9.3 [−14.0, −5.0] | −1.3 [−3.3, +0.0] | −7.7 [−12.0, −4.0] | −4.0 [−7.0, −1.7] |
+
+The 140 ms edge by board complexity (score-equivalent Elo, fixed latency / 0–60 ms jitter):
 
 | Boards | Standard | Slower pieces | Grace pause | Two-turn queue | Grace + queue |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Beginner | 352 | 53 [−6, 114] | 708 | 76 [−12, 176] | 134 |
-| Advanced | 798 | 80 | 920 | 292 | 500 |
-| Expert | 920 | 120 [47, 207] | 920 | 708 | 830 |
+| Beginner | 325 / 585 | 47 / 313 | 830 / 708 | 89 / 120 | 134 / 199 |
+| Advanced | 798 / 869 | 73 / 352 | 920 / 625 | 275 / 320 | 500 / 489 |
+| Expert | 920 / 920 | 147 / 183 | 920 / 920 | 708 / 830 | 636 / 920 |
 
-Better planning (planner vs greedy at 240 ms) under slower pieces: 53 beginner, 102 advanced, 120 expert,
-against 64, 97 and 176 under the standard rules. Cyan (southern start) scored 50.0% in every ruleset.
+Better planning (planner vs greedy, both 240 ms): the paired change from slower pieces is small and its
+interval includes zero on every board and latency model (advanced: +1.7 [−6.7, +10.7] fixed, −3.3 [−11.7, +5.0]
+with 60 ms jitter). Missed decisions per game for the 240 ms planner on advanced boards, fixed latency: 150
+(standard), 60 (slower pieces), 65 (grace), 69 (queue), 36 (grace + queue); the 100 ms planner misses 0.4–8.5.
+Cyan (southern start) scored 50.0% in every run.
 
 ## Interpretation
 
-1. **Decision density was the cause.** Halving how often junctions arrive removes almost all of the human-range
-   reflex edge on every board complexity, which the territory rules in the anti-snowball experiment could not.
-   A 240 ms planner now beats a 100 ms planner in about 39% of games instead of 1%.
-2. **Judgement keeps its value.** Planning over greedy is about the same as before on beginner and advanced
-   boards and somewhat lower on expert boards (120 vs 176, overlapping intervals). Route sense is unchanged.
-3. **Speed still matters among very fast players.** 0 vs 100 ms is still worth about 200 Elo. That is a gap
-   between unusually fast reactions, which is acceptable for a real-time game.
-4. **The queue helps where routes are predictable.** Deciding two junctions ahead removes the edge on beginner
-   boards and halves it on advanced ones, but expert boards change too much in two junctions for it to help.
-5. **Grace pauses backfire.** A hold costs the full 300 ms whenever a player arrives without a turn queued,
-   which punishes the slower decider more than an ordinary stop does. Combining it with the queue only partly
-   offsets this.
-6. **Costs of slower pieces:** fewer squares covered per game, so fewer games end by dominance (29% vs 42%) and
-   games run longer (106 s vs 89 s). Whether 240 ms per square feels sluggish to people is untested.
-7. Caveats: fixed-latency AIs with a simple planner that does not intercept or defend. Real people vary from
-   decision to decision, which adds upsets. The result is about the ratio of decision time to junction spacing,
-   so board density and piece speed are two levers on the same thing.
+1. **Slower pieces reduce the reflex edge in every condition, but the near-parity seen with fixed latencies
+   does not survive variable latencies.** With fixed latencies the 240 ms planner wins 23% of games against the
+   100 ms planner (44% the other way, a third drawn). With 60–120 ms of variation the faster player still wins
+   87–90%. The reduction is real and consistent across boards, but its size is a property of the bot model as
+   much as of the rule, so it is not a balance fix by itself.
+2. **Decision density is part of the cause, not established as the whole cause.** Slower pieces cut the slow
+   planner's missed decisions by more than half, which fits the hypothesis, but with jitter the edge stays large
+   while missed decisions barely change, so something else (for example small timing losses at every decision
+   rather than outright stops) carries much of the edge for these bots.
+3. **Judgement keeps its value.** No ruleset changes planning value by an amount these seeds can detect.
+4. **The two-turn queue helps where routes are predictable** (beginner and advanced boards) and is the most
+   robust to jitter on advanced boards. The faster planner fills the second slot about three times as often as
+   the slower one.
+5. **Grace pauses backfire**, with or without jitter, and even with the hold now enforced.
+6. **Costs of slower pieces:** fewer games end by dominance (28% vs 41%) and games run longer (106 s vs 90 s).
+7. These are bots with one simple planner and a uniform latency model. They cannot say how people will feel the
+   difference; hands-on play can.
 
 ## What to test next (not decided)
+
+- Human play of `micro-slow`, `micro-queue2` and a combination, judged on feel as well as fairness.
 
 - A speed sweep (8, 9, 10 and 12 ticks per square) to find the fastest speed that keeps the human-range edge
   small, since faster pieces are likely more fun.

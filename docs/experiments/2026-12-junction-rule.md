@@ -10,11 +10,34 @@ better route planning from 117 to 24 Elo, and the value of sensible routing over
 240 ms per square (sim-only variant) reduces the reflex edge by a similar amount while keeping judgement
 just as valuable. That is better than keep-straight, but it does not fix the problem either.
 
-## Revision after the Milestone 1 code review (re-run 2026-12-08)
+## Revision after full review 2 (re-run 2026-12-08)
+
+Full review 2 (finding M1) found that a bot could keep reusing an old decision when a keep-straight loop brought
+it back to the same junction, and the review's later AI fix also lets a bot that never plans ahead react on
+reaching a junction under keep-straight rules (before, it never turned unless it stopped). Re-run with both
+fixes, plus win/draw/loss counts, at 150 seeds per pairing on advanced boards and 60 on beginner and expert.
+`micro-slow` is included for comparison. Raw tables: [advanced](junction-rule-advanced.md),
+[beginner](junction-rule-beginner.md), [expert](junction-rule-expert.md).
+
+| Measure (score-equivalent Elo, 95% interval) | Stop (current) | Keep straight | Slower pieces |
+| --- | ---: | ---: | ---: |
+| 140 ms faster reflexes (planner 100 vs 240 ms), advanced | 798 [625, 920] | 524 [409, 748] | 73 [28, 120] |
+| Faster planner's record over 300 games, advanced | 296–2–2 | 286–0–14 | 132–98–70 |
+| Better planning (planner vs greedy, 240 ms), advanced | 95 [47, 144] | 49 [2, 95] | 108 [56, 158] |
+| Route sense (greedy vs random, 240 ms), advanced | 869 [676, 920] | 335 [263, 424] | 869 [676, 920] |
+| Reflexes / planning / route sense, beginner | 325 / 64 / 830 | 483 / −12 / 436 | 47 / 64 / 920 |
+| Reflexes / planning / route sense, expert | 920 / 183 / 920 | 708 / 17 / 301 | 147 / 95 / 920 |
+
+**Conclusion unchanged:** keep-straight trims the reflex edge a little on advanced and expert boards (it grows on
+beginner boards) and removes much of the value of planning and route sense, so it stays experimental and not
+recommended (decision 0006). Planning under keep-straight is worth a little more than the earlier run showed
+(49 rather than 3 on advanced boards), consistent with the fixed loop bug.
+
+## Revision after the Milestone 1 code review (superseded by the revision above)
 
 Re-run with the single AI latency model (a decision's deadline now survives forced corners, which previously
 restarted the clock and penalised slow competitors further) and seed-clustered bootstrap intervals. Advanced
-boards: 100 seeds per pairing per ruleset; beginner and expert: 60. Raw tables linked below are the new ones.
+boards: 100 seeds per pairing per ruleset; beginner and expert: 60.
 
 | Measure (score-equivalent Elo, 95% interval) | Stop (current) | Keep straight |
 | --- | ---: | ---: |

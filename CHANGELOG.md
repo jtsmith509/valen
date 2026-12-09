@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Full review 2 (`docs/reviews/2026-12-full-review-2-response.md`)
+
+- Engine: the grace hold can no longer be cut short by stop, and makes no progress on its last tick
+  (`micro-grace@0.2.0`, `micro-flow@0.2.0`; `@0.1.0` withdrawn). Replay format 2 with a named digest scheme;
+  older formats are rejected. `getRuleset` (own keys only), deep-frozen published rulesets, `WITHDRAWN_RULESETS`,
+  stricter validation of seeds, starts and experimental timings. `squareStatus(…, atTick)` and `shieldTicksLeft`.
+  Fixtures pin every ruleset's values and a replay per ruleset (decision 0009).
+- AI: decisions keyed by junction visit; a bot that never plans ahead reacts at junctions under keep-straight;
+  travel times include raid delays; shields and fortification are judged at the arrival tick; fortified squares
+  take two passes in a plan.
+- Sim: win/draw/loss beside every score, paired per-seed effects between rulesets, missed decisions and queue use,
+  `--jitter=ms`, unfinished games reported apart, one-sided bounds for sweeps.
+- Experiments re-run: decision density (with latency jitter), junction rule, anti-snowball rules.
+- Web: anchored swipe on the board and a new swipe pad (default touch control; buttons or off in the Touch menu);
+  a tap on the pad stops. Pad ignores right clicks; focus returns to the board after choosing a setting; small
+  screens keep a playable board without sideways scrolling. The renderer uses engine square states.
+- CI: browser checks (`pnpm e2e`, Playwright). Design doc section 2 rewritten as design goals.
+
 ### Process
 
 - Standard full-review prompt for Codex: `docs/reviews/codex-review-prompt.md` (linked from `AGENTS.md`).
