@@ -23,3 +23,6 @@ time, from the very basics. A separate landing page (another branch) explains th
 - Hand-drawn lesson boards use generator version `sketch@1`; they are for lessons only (not symmetric, may have
   dead ends and squares without paths, which the renderer leaves out).
 - Wording matches the landing page: your piece, Amber, paths, junction, claim, take back (counts double).
+- Every lesson screen fits the display without scrolling (Josh, 2026-12-09): the board takes the height left
+  over; on wide screens the lesson text sits left of the board. Browser checks cover laptop, short laptop,
+  tablet and phone sizes.

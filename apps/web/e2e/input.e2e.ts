@@ -206,6 +206,75 @@ async function run(browser: Browser) {
     check(clock === "1:00", `the match did not play itself while the lessons were open (clock ${clock})`);
     await page.close();
   }
+  // Lessons fit on one screen (decision 0017): no page scrolling, and the whole board is visible, on a laptop,
+  // a short laptop window, a tablet and phones, for the biggest Basics board and an attack-and-defence lesson.
+  for (const [w, h] of [
+    [1440, 800],
+    [1280, 680],
+    [820, 1180],
+    [390, 844],
+    [375, 667],
+  ] as const) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    await page.goto(`${url("micro@0.1.0")}&view=lessons`);
+    await page.waitForTimeout(800);
+    for (const target of ["6. How to win", "Attack and defence"]) {
+      await page.getByRole("button", { name: target }).click();
+      await page.waitForTimeout(target === "Attack and defence" ? 2500 : 600);
+      const fit = await page.evaluate(() => {
+        const c = document.querySelector("canvas.board")?.getBoundingClientRect();
+        return {
+          scroll: document.scrollingElement?.scrollHeight ?? 0,
+          inner: window.innerHeight,
+          top: c?.top ?? -1,
+          bottom: c?.bottom ?? 1e9,
+          height: c?.height ?? 0,
+        };
+      });
+      check(
+        fit.scroll <= fit.inner + 1 && fit.top >= 0 && fit.bottom <= fit.inner + 1 && fit.height >= 140,
+        `${w}x${h} ${target}: fits without scrolling (page ${fit.scroll}/${fit.inner}, board ${Math.round(fit.top)}–${Math.round(fit.bottom)})`,
+      );
+    }
+    await page.close();
+  }
+
+  {
+    // With the coach's numbers open on a phone, the lesson text scrolls inside its own column: the board stays
+    // whole and on screen, and the last button can still be reached.
+    const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
+    await page.goto(`${url("micro@0.1.0")}&view=lessons`);
+    await page.waitForTimeout(800);
+    await page.getByRole("button", { name: "Attack and defence" }).click();
+    await page.waitForTimeout(2500);
+    await page.getByRole("button", { name: "Show the coach's numbers" }).click();
+    await page.waitForTimeout(300);
+    const skip = page.getByRole("button", { name: "Skip" });
+    await skip.scrollIntoViewIfNeeded();
+    const fit = await page.evaluate(() => {
+      const c = document.querySelector("canvas.board")?.getBoundingClientRect();
+      const b = [...document.querySelectorAll("button")].find((x) => x.textContent === "Skip")?.getBoundingClientRect();
+      return {
+        scroll: document.scrollingElement?.scrollHeight ?? 0,
+        inner: window.innerHeight,
+        boardTop: c?.top ?? -1,
+        boardBottom: c?.bottom ?? 1e9,
+        boardHeight: c?.height ?? 0,
+        skipTop: b?.top ?? -1,
+        skipBottom: b?.bottom ?? 1e9,
+      };
+    });
+    check(
+      fit.scroll <= fit.inner + 1 &&
+        fit.boardTop >= 0 &&
+        fit.boardBottom <= fit.inner + 1 &&
+        fit.boardHeight >= 140 &&
+        fit.skipBottom <= fit.boardTop + 1 &&
+        fit.skipTop >= 0,
+      `375x667 coach's numbers open: board whole and on screen, buttons reachable (${JSON.stringify(fit)})`,
+    );
+    await page.close();
+  }
 
   {
     // Time limit: the menu sets the clock, "No limit" shows an open clock, and the URL keeps the choice.
