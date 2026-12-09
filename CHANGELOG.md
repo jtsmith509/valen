@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Slower pieces with neutral enclosure
+
+- Engine: two experimental rulesets, `micro-slow-enclose` (240 ms per square + enclosure of neutral squares) and
+  `micro-slowqueue-enclose` (the same with the two-turn queue), listed right after the standard rules in the
+  Rules menu (decision 0013).
+- Experiment: docs/experiments/2026-12-slow-enclose.md. With the queue the combination keeps the reflex edge low
+  and planning meaningful; without it, enclosure brings part of the reflex race back.
+
 ### Full review 3 fixes
 
 - Agent play: the turn-by-turn CLI now also asks for a move right after the piece starts toward a new junction
