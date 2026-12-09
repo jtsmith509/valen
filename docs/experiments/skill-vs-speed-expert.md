@@ -59,4 +59,3 @@
 - Cyan (southern start) score across all games: 50.0% (50% = no side advantage in this sample).
 - Draws: 1.1% of games. Stopped by the harness budget: 0.
 - Decided by 58/64 dominance: 71.4% of games.
-

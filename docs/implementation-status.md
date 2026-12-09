@@ -20,11 +20,15 @@ Last updated: 2026-12-08 (Milestone 1).
 
 Test count: 197 passing (`pnpm test`), plus 26 browser checks (`pnpm e2e`).
 
-Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density).
+Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
+speed sweep; territory weakness).
 
 Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-straight`, `micro-fortify`,
-`micro-shield`, `micro-slowraid`, `micro-antisnowball`, `micro-slow`, `micro-queue2` (@0.1.0), `micro-grace` and
-`micro-flow` (@0.2.0; @0.1.0 withdrawn, decision 0009).
+`micro-shield`, `micro-slowraid`, `micro-antisnowball`, `micro-slow`, `micro-queue2`, `micro-pace160`,
+`micro-pace180`, `micro-pace200`, `micro-slowqueue`, `micro-ramp`, `micro-supply`, `micro-supply-delay`,
+`micro-supply-piece`, `micro-trail`, `micro-trail-revert`, `micro-trail-steal`, `micro-enclose`,
+`micro-enclose-all` (all @0.1.0), `micro-grace` and `micro-flow` (@0.2.0; @0.1.0 withdrawn, decision 0009).
+`micro-slow` is the default against the Beginner and Novice opponents (decision 0010).
 
 ## Measured AI ladder (16 games per pairing, paired seeds, swapped sides)
 

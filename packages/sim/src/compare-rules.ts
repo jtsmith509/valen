@@ -293,7 +293,7 @@ async function main() {
     }
     out.push("");
   }
-  console.log(out.join("\n"));
+  console.log(out.join("\n").trimEnd());
 }
 
 await main();

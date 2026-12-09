@@ -107,7 +107,10 @@ Cyan (southern start) scored 50.0% in every run.
 4. **The two-turn queue helps where routes are predictable** (beginner and advanced boards) and is the most
    robust to jitter on advanced boards. The faster planner fills the second slot about three times as often as
    the slower one.
-5. **Grace pauses backfire**, with or without jitter, and even with the hold now enforced.
+5. **Grace pauses do not help, and with fixed latency they backfire.** With fixed latencies the grace pause raises
+   the faster planner's score (+1.0 pts [+0.0, +2.7]); with 0–60 ms jitter it lowers it slightly (−2.0
+   [−4.3, −0.3]) and with 0–120 ms jitter the change includes zero. Either way the edge stays far above the
+   slower-pieces result (corrected after full review 3, which flagged the earlier "with or without jitter").
 6. **Costs of slower pieces:** fewer games end by dominance (28% vs 41%) and games run longer (106 s vs 90 s).
 7. These are bots with one simple planner and a uniform latency model. They cannot say how people will feel the
    difference; hands-on play can.
