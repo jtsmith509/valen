@@ -1,7 +1,8 @@
-import { DEMOS, LESSONS, type OptionForecast } from "@valen/coach";
-import { Dir, type Direction } from "@valen/engine";
+import { BASICS, type BasicStep, DEMOS, LESSONS, type OptionForecast, timeUsed } from "@valen/coach";
+import { type Command, Dir, type Direction } from "@valen/engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { renderBoard } from "../game/render.js";
+import { BasicsController } from "./basics-controller.js";
 import { FORECAST_TICKS, LessonController } from "./lesson-controller.js";
 
 const KEY_DIRS: Record<string, Direction> = {
@@ -19,10 +20,23 @@ const KEY_DIRS: Record<string, Direction> = {
   A: Dir.W,
 };
 const ARROWS: Record<number, string> = { [Dir.N]: "▲ North", [Dir.E]: "▶ East", [Dir.S]: "▼ South", [Dir.W]: "◀ West" };
-const ITEMS = [
+type Item =
+  | { readonly kind: "basic"; readonly b: BasicStep }
+  | { readonly kind: "lesson"; readonly l: (typeof LESSONS)[number] }
+  | { readonly kind: "demo"; readonly d: (typeof DEMOS)[number] };
+
+/** The whole path, in teaching order: the Basics, then attack and defence, then demos to watch. */
+const ITEMS: readonly Item[] = [
+  ...BASICS.map((b) => ({ kind: "basic" as const, b })),
   ...LESSONS.map((l) => ({ kind: "lesson" as const, l })),
   ...DEMOS.map((d) => ({ kind: "demo" as const, d })),
 ];
+const CHAPTERS = [
+  { kind: "basic", name: "Basics" },
+  { kind: "lesson", name: "Attack and defence" },
+  { kind: "demo", name: "Watch" },
+] as const;
+const itemTitle = (it: Item) => (it.kind === "basic" ? it.b.title : it.kind === "lesson" ? it.l.title : it.d.title);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 /** One option's forecast in plain words, from the engine's play-out. */
@@ -35,29 +49,38 @@ function optionLine(o: OptionForecast): string {
 }
 
 /**
- * Lessons screen: a list of lessons and demos, the board with the coach overlay, and the coach panel. Turn-based by
- * default: the game pauses at each of your decisions and the coach plays every option out on the real engine.
+ * Lessons screen. The Basics come first: one idea per step on a tiny board, one thing to do, no numbers. Then the
+ * attack-and-defence lessons (turn-based: the game pauses at each of your decisions; the coach's play-outs are
+ * shown on request), then demos to watch.
  */
 export function LessonView({ onExit, reducedMotion }: { onExit: () => void; reducedMotion: boolean }) {
   const ctl = useMemo(() => new LessonController(), []);
-  const [index, setIndex] = useState(0); // lessons first, then demos
+  const basics = useMemo(() => new BasicsController(), []);
+  const [index, setIndex] = useState(0);
+  const [details, setDetails] = useState(false);
   const [, setFrame] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const items = [
-    ...LESSONS.map((l) => ({ kind: "lesson" as const, l })),
-    ...DEMOS.map((d) => ({ kind: "demo" as const, d })),
-  ];
-  const item = items[index] ?? items[0];
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const item = ITEMS[index] ?? (ITEMS[0] as Item);
+  const itemRef = useRef(item);
+  itemRef.current = item;
 
-  // Start the chosen lesson or demo (keyed by index: the item objects are rebuilt every render).
+  // Start the chosen step, lesson or demo.
   useEffect(() => {
     const it = ITEMS[index];
     if (!it) return;
-    if (it.kind === "lesson") ctl.startLesson(it.l);
+    if (it.kind === "basic") basics.start(it.b);
+    else if (it.kind === "lesson") ctl.startLesson(it.l);
     else ctl.startDemo(it.d);
     setFrame((f) => f + 1);
-  }, [ctl, index]);
+  }, [ctl, basics, index]);
+
+  const status = item.kind === "basic" ? basics.status : ctl.status;
+  // When a step is done, the Next button takes the focus, so Enter (or a tap) moves on.
+  useEffect(() => {
+    if (status === "met") nextRef.current?.focus();
+  }, [status]);
 
   useEffect(() => {
     let raf = 0;
@@ -66,10 +89,12 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
     const loop = (now: number) => {
       const dt = now - last;
       last = now;
-      if (ctl.state) ctl.advance(dt);
+      const it = itemRef.current;
+      const src = it.kind === "basic" ? (basics.run ? basics : null) : ctl.state ? ctl : null;
+      src?.advance(dt);
       const canvas = canvasRef.current;
       const wrap = wrapRef.current;
-      if (canvas && wrap && ctl.state) {
+      if (canvas && wrap && src) {
         const size = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight));
         const dpr = window.devicePixelRatio || 1;
         if (canvas.width !== size * dpr) {
@@ -81,17 +106,25 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
         const ctx = canvas.getContext("2d");
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const c = ctl.coach;
-          const objective = ctl.lesson?.objective;
-          renderBoard(ctx, ctl, size, {
-            reducedMotion,
-            overlay: {
-              reach: c?.reach,
-              exposed: c?.exposed,
-              targets: c?.targets,
-              marked: objective?.kind === "keepSquares" ? objective.cells : undefined,
-            },
-          });
+          if (it.kind === "basic") {
+            renderBoard(ctx, basics, size, {
+              reducedMotion,
+              overlay: { stars: basics.run.sketch.marks.star.filter((c) => basics.state.owner[c] !== 0) },
+              hidePieces: basics.run.sketch.amberHidden ? [1] : undefined,
+            });
+          } else {
+            const c = detailsRef.current ? ctl.coach : null;
+            const objective = ctl.lesson?.objective;
+            renderBoard(ctx, ctl, size, {
+              reducedMotion,
+              overlay: {
+                reach: c?.reach,
+                exposed: c?.exposed,
+                targets: c?.targets,
+                marked: objective?.kind === "keepSquares" ? objective.cells : undefined,
+              },
+            });
+          }
         }
       }
       hud += dt;
@@ -103,7 +136,13 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [ctl, reducedMotion]);
+  }, [ctl, basics, reducedMotion]);
+  const detailsRef = useRef(details);
+  detailsRef.current = details;
+
+  const input = (cmd: Command) => (itemRef.current.kind === "basic" ? basics.input(cmd) : ctl.input(cmd));
+  const restart = () => (itemRef.current.kind === "basic" ? basics.restart() : ctl.restart());
+  const goNext = () => setIndex((i) => Math.min(ITEMS.length - 1, i + 1));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -111,24 +150,25 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter")) return;
       if (e.repeat) return;
+      const basic = itemRef.current.kind === "basic";
       const dir = KEY_DIRS[e.key];
       if (dir !== undefined) {
         e.preventDefault();
-        ctl.input({ type: "move", dir });
+        input({ type: "move", dir });
       } else if (e.key === " ") {
         e.preventDefault();
-        ctl.input({ type: "stop" });
-      } else if (e.key === "r" || e.key === "R") ctl.restart();
-      else if (e.key === "h" || e.key === "H") ctl.showHint = true;
-      else if (e.key === "l" || e.key === "L") ctl.setLive(!ctl.live);
-      else if (e.key === "p" || e.key === "P") ctl.togglePause();
+        input({ type: "stop" });
+      } else if (e.key === "r" || e.key === "R") restart();
+      else if (!basic && (e.key === "h" || e.key === "H")) ctl.showHint = true;
+      else if (!basic && (e.key === "l" || e.key === "L")) ctl.setLive(!ctl.live);
+      else if (!basic && (e.key === "p" || e.key === "P")) ctl.togglePause();
       else if (e.key === "Escape") onExit();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ctl, onExit]);
+  });
 
-  // A flick on the board chooses that direction (anchored at the touch point, like the match screen).
+  // A flick on the board moves that way (anchored at the touch point, like the match screen).
   const swipe = useRef<{ x: number; y: number; id: number; done: boolean } | null>(null);
   const gesture = {
     onPointerDown: (e: React.PointerEvent) => {
@@ -142,7 +182,7 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
       const dy = e.clientY - st.y;
       if (Math.hypot(dx, dy) < 24) return;
       st.done = true;
-      ctl.input({ type: "move", dir: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? Dir.E : Dir.W) : dy > 0 ? Dir.S : Dir.N });
+      input({ type: "move", dir: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? Dir.E : Dir.W) : dy > 0 ? Dir.S : Dir.N });
     },
     onPointerUp: () => {
       swipe.current = null;
@@ -152,117 +192,214 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
     },
   };
 
-  if (!item || !ctl.state) return null;
-  const lesson = item.kind === "lesson" ? item.l : null;
-  const demo = item.kind === "demo" ? item.d : null;
-  const s = ctl.state;
-  const seconds = (t: number) => ((t * s.rules.tickMs) / 1000).toFixed(1);
-  const choose = (o: OptionForecast) =>
-    ctl.input(o.choice === "stop" ? { type: "stop" } : { type: "move", dir: o.choice });
+  const ready = item.kind === "basic" ? !!basics.run && basics.run.step === item.b : !!ctl.state;
+  if (!ready) return null;
+  const chapterItems = ITEMS.map((it, i) => ({ it, i })).filter(({ it }) => it.kind === item.kind);
+  const stepNo = chapterItems.findIndex(({ i }) => i === index) + 1;
+  const chapter = CHAPTERS.find((c) => c.kind === item.kind)?.name ?? "";
+  const hasNext = index < ITEMS.length - 1;
+  const nextLabel =
+    ITEMS[index + 1]?.kind !== item.kind
+      ? `Next: ${CHAPTERS.find((c) => c.kind === ITEMS[index + 1]?.kind)?.name}`
+      : "Next step";
 
   return (
     <div className="app lessons">
       <header className="topbar">
         <div className="brand">
           <span className="wordmark">LESSONS</span>
-          <span className="tagline">Attack and defence</span>
+          <span className="tagline">{chapter}</span>
         </div>
         <button type="button" onClick={onExit}>
           Back to play
         </button>
       </header>
 
-      <nav className="lesson-list" aria-label="Lessons">
-        {items.map((it, i) => (
+      <nav className="chapters" aria-label="Chapters">
+        {CHAPTERS.map((c) => (
           <button
             type="button"
-            key={it.kind === "lesson" ? it.l.id : it.d.id}
-            className={i === index ? "current" : ""}
-            onClick={() => setIndex(i)}
+            key={c.kind}
+            className={c.kind === item.kind ? "current" : ""}
+            onClick={() => setIndex(ITEMS.findIndex((it) => it.kind === c.kind))}
           >
-            {it.kind === "lesson" ? `${i + 1}. ${it.l.title}` : `Demo: ${it.d.title}`}
+            {c.name}
+          </button>
+        ))}
+      </nav>
+      <nav className="steps" aria-label={`${chapter} steps`}>
+        {chapterItems.map(({ it, i }, n) => (
+          <button
+            type="button"
+            key={`${it.kind}-${itemTitle(it)}`}
+            className={i === index ? "current" : i < index ? "seen" : ""}
+            onClick={() => setIndex(i)}
+            aria-label={`${n + 1}. ${itemTitle(it)}`}
+            title={itemTitle(it)}
+          >
+            {n + 1}
           </button>
         ))}
       </nav>
 
-      <section className="coach">
-        <h2>{lesson?.title ?? demo?.title}</h2>
-        <p>{lesson?.intro ?? demo?.caption}</p>
-        {lesson && <p className="task">{lesson.task}</p>}
-        {lesson && ctl.status === "pending" && (
-          <p className="progress">
-            Lead {signed(ctl.marginGained)} since the start · {seconds(ctl.ticksLeft)} s left
-          </p>
-        )}
-        {ctl.status === "met" && <p className="result met">Done. That's the idea.</p>}
-        {ctl.status === "failed" && <p className="result failed">Not this time. Try another route (R).</p>}
-        {demo && s.result && (
-          <p className="result">
-            {s.result.winner === 0
-              ? `Cyan (${role(demo.cyan.profile)}) wins`
-              : s.result.winner === 1
-                ? `Amber (${role(demo.amber.profile)}) wins`
-                : "Draw"}{" "}
-            · {s.counts[0]} – {s.counts[1]} squares
-          </p>
-        )}
-        {ctl.waiting && ctl.coach && (
-          <>
-            <p className="ask">Your move. What each choice leads to over the next {seconds(FORECAST_TICKS)} s:</p>
-            <ul className="options">
-              {ctl.coach.forecasts.map((o) => (
-                <li key={String(o.choice)}>
-                  <button type="button" onClick={() => choose(o)}>
-                    <strong>{o.choice === "stop" ? "■ Hold" : ARROWS[o.choice]}</strong> {optionLine(o)}
-                    {` · ${o.meanGap} steps from Amber on average`}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p className="legend">
-              Dots: who reaches each square first (white: too close to call). Dashed amber: your squares Amber gets to
-              first. Dashed cyan: Amber's squares you get to first. Few steps from Amber means you are marking its
-              piece.
-            </p>
-          </>
-        )}
-        {lesson && (ctl.showHint || ctl.status === "failed") && <p className="hint">Hint: {lesson.hint}</p>}
-        <div className="buttons">
-          <button type="button" onClick={() => ctl.restart()}>
-            Retry (R)
+      {item.kind === "basic" ? (
+        <BasicPanel basics={basics} stepNo={stepNo} total={chapterItems.length} />
+      ) : (
+        <TacticsPanel ctl={ctl} item={item} details={details} setDetails={setDetails} input={input} />
+      )}
+
+      <div className="coach buttons-row">
+        {status === "met" && hasNext && (
+          <button type="button" className="next" ref={nextRef} onClick={goNext}>
+            {nextLabel} →
           </button>
-          {lesson && (
+        )}
+        {status === "failed" && (
+          <button type="button" className="next" onClick={restart}>
+            Try again
+          </button>
+        )}
+        {status !== "failed" && (
+          <button type="button" onClick={restart}>
+            Start over (R)
+          </button>
+        )}
+        {item.kind !== "basic" && status === "pending" && hasNext && (
+          <button type="button" onClick={goNext}>
+            Skip
+          </button>
+        )}
+      </div>
+
+      <main className="board-wrap" ref={wrapRef} tabIndex={-1} {...gesture}>
+        <canvas ref={canvasRef} className="board" role="img" aria-label={`Lesson board: ${itemTitle(item)}`} />
+      </main>
+    </div>
+  );
+}
+
+/** A Basics step: the idea, the one thing to do, and how it went. */
+function BasicPanel({ basics, stepNo, total }: { basics: BasicsController; stepNo: number; total: number }) {
+  const step = basics.run.step;
+  const s = basics.state;
+  const timed = step.durationTicks !== undefined;
+  const all = Math.max(1, s.counts[0] + s.counts[1]);
+  return (
+    <section className="coach basics">
+      <p className="step-count">
+        Step {stepNo} of {total}
+      </p>
+      <h2>{step.title}</h2>
+      <p className="say">{step.say}</p>
+      {basics.status === "pending" && <p className="task">{step.task}</p>}
+      {basics.status === "pending" && basics.waiting && (
+        <p className="ask">Your turn: press an arrow key, or swipe on the board.</p>
+      )}
+      {timed && (
+        <div className="race">
+          <p className="race-label">
+            <span className="cyan">You: {s.counts[0]} squares</span> ·{" "}
+            <span className="amber">Amber: {s.counts[1]}</span>
+          </p>
+          <div className="race-bar" aria-hidden="true">
+            <div className="you" style={{ width: `${(100 * s.counts[0]) / all}%` }} />
+            <div className="amber" style={{ width: `${(100 * s.counts[1]) / all}%` }} />
+          </div>
+          <div className="time-bar" aria-hidden="true">
+            <div style={{ width: `${100 * (1 - timeUsed(basics.run))}%` }} />
+          </div>
+        </div>
+      )}
+      {basics.status === "met" && <p className="result met">✓ {step.done}</p>}
+      {basics.status === "failed" && <p className="result failed">{step.retry ?? "Not this time."}</p>}
+    </section>
+  );
+}
+
+/** An attack-and-defence lesson or a demo. The coach's numbers stay hidden until asked for. */
+function TacticsPanel({
+  ctl,
+  item,
+  details,
+  setDetails,
+  input,
+}: {
+  ctl: LessonController;
+  item: Item;
+  details: boolean;
+  setDetails: (d: boolean) => void;
+  input: (cmd: Command) => void;
+}) {
+  const lesson = item.kind === "lesson" ? item.l : null;
+  const demo = item.kind === "demo" ? item.d : null;
+  const s = ctl.state;
+  const seconds = (t: number) => ((t * s.rules.tickMs) / 1000).toFixed(1);
+  const choose = (o: OptionForecast) => input(o.choice === "stop" ? { type: "stop" } : { type: "move", dir: o.choice });
+  return (
+    <section className="coach">
+      <h2>{lesson?.title ?? demo?.title}</h2>
+      <p className="say">{lesson?.intro ?? demo?.caption}</p>
+      {lesson && ctl.status === "pending" && <p className="task">{lesson.task}</p>}
+      {ctl.status === "met" && <p className="result met">✓ Done. That's the idea.</p>}
+      {ctl.status === "failed" && <p className="result failed">Not this time. Try another way.</p>}
+      {demo && s.result && (
+        <p className="result">
+          {s.result.winner === 0
+            ? `Cyan (${role(demo.cyan.profile)}) wins`
+            : s.result.winner === 1
+              ? `Amber (${role(demo.amber.profile)}) wins`
+              : "Draw"}
+        </p>
+      )}
+      {ctl.waiting && ctl.coach && (
+        <>
+          <p className="ask">Your turn. Which way?</p>
+          {details ? (
+            <>
+              <p className="progress">
+                What each way leads to over the next {seconds(FORECAST_TICKS)} s (lead {signed(ctl.marginGained)} so
+                far, {seconds(ctl.ticksLeft)} s left):
+              </p>
+              <ul className="options">
+                {ctl.coach.forecasts.map((o) => (
+                  <li key={String(o.choice)}>
+                    <button type="button" onClick={() => choose(o)}>
+                      <strong>{o.choice === "stop" ? "■ Hold" : ARROWS[o.choice]}</strong> {optionLine(o)}
+                      {` · ${o.meanGap} steps from Amber on average`}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="legend">
+                Dots: who reaches each square first (white: too close to call). Dashed amber: your squares Amber gets to
+                first. Dashed cyan: Amber's squares you get to first.
+              </p>
+            </>
+          ) : null}
+        </>
+      )}
+      {lesson && (ctl.showHint || ctl.status === "failed") && <p className="hint">Hint: {lesson.hint}</p>}
+      {lesson && (
+        <div className="buttons">
+          {ctl.status === "pending" && !ctl.showHint && (
             <button type="button" onClick={() => (ctl.showHint = true)}>
               Hint (H)
             </button>
           )}
-          {lesson && (
-            <button type="button" onClick={() => ctl.setLive(!ctl.live)}>
-              {ctl.live ? "Turn by turn (L)" : "Play live (L)"}
-            </button>
-          )}
-          {lesson && ctl.live && ctl.status === "pending" && (
-            <button type="button" onClick={() => ctl.input({ type: "stop" })}>
-              ■ Stop (Space)
-            </button>
-          )}
-          {index < items.length - 1 && (
-            <button type="button" onClick={() => setIndex(index + 1)}>
-              Next
+          <button type="button" onClick={() => setDetails(!details)}>
+            {details ? "Hide the coach's numbers" : "Show the coach's numbers"}
+          </button>
+          <button type="button" onClick={() => ctl.setLive(!ctl.live)}>
+            {ctl.live ? "Turn by turn (L)" : "Play live (L)"}
+          </button>
+          {ctl.status === "pending" && (ctl.live || ctl.waiting) && (
+            <button type="button" onClick={() => input({ type: "stop" })}>
+              {ctl.live ? "■ Stop (Space)" : "■ Hold (Space)"}
             </button>
           )}
         </div>
-      </section>
-
-      <main className="board-wrap" ref={wrapRef} tabIndex={-1} {...gesture}>
-        <canvas
-          ref={canvasRef}
-          className="board"
-          role="img"
-          aria-label={`Lesson board: ${lesson?.title ?? demo?.title}`}
-        />
-      </main>
-    </div>
+      )}
+    </section>
   );
 }
 

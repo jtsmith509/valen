@@ -507,6 +507,86 @@ select {
   margin-top: 6px;
 }
 
+/* Lessons, step by step: chapters, step dots, the Basics panel */
+.chapters,
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chapters button.current,
+.steps button.current {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+.steps button {
+  min-width: 34px;
+  border-radius: 999px;
+}
+.steps button.seen {
+  opacity: 0.6;
+}
+.coach .step-count {
+  color: var(--dim);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.coach.basics h2 {
+  font-size: 24px;
+}
+.coach .say {
+  font-size: 17px;
+}
+.coach.basics .task {
+  font-size: 19px;
+}
+.coach .ask {
+  color: var(--cyan);
+}
+.coach .result {
+  font-size: 18px;
+}
+.buttons-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.buttons-row .next {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  font-weight: 600;
+  font-size: 17px;
+}
+.race-label .cyan {
+  color: var(--cyan);
+}
+.race-label .amber {
+  color: var(--amber);
+}
+.race-bar,
+.time-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 4px 0;
+}
+.race-bar .you {
+  background: var(--cyan);
+}
+.race-bar .amber {
+  margin-left: auto;
+  background: var(--amber);
+}
+.time-bar {
+  height: 4px;
+}
+.time-bar div {
+  background: var(--dim);
+}
+
 /* Top bar navigation and the settings panel */
 .topbar {
   flex-wrap: wrap;
