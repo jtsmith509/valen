@@ -26,6 +26,14 @@ words. You are always Cyan (`@`, squares `c`); the AI is Amber (`%`, squares `a`
 
 `wait [ticks]` lets time pass (50 ticks = 1 s; default 25) and then asks again at the next decision point.
 
+## Live mode
+
+`pnpm -s agent new game.json --live=10 ...` starts a live game: the clock keeps running while you think, 10 times
+slower than real time (10 s of your time = 1 s of game time), and each command lands at the tick the clock shows
+when you send it. `show` shows the position now. `wait` does nothing in a live game (time passes by itself).
+Command start-up time counts too, so a slowdown of 10 to 20 suits an agent that takes a few seconds per move.
+At 10x, a square takes 1.2 s of your time under the standard rules and 2.4 s under slower pieces.
+
 ## Rulesets worth comparing
 
 `micro@0.1.0` (baseline), `micro-supply@0.1.0`, `micro-supply-delay@0.1.0`, `micro-supply-piece@0.1.0`,
@@ -43,3 +51,16 @@ words. You are always Cyan (`@`, squares `c`); the AI is Amber (`%`, squares `a`
 > there was a real tension between grabbing territory and staying safe; any degenerate strategy or exploit (for
 > example stalling, or a way to win without engaging); what was confusing; and your ranking of the rulesets by
 > how interesting the decisions were. Do not change game code. Open a pull request with the report and game files.
+
+## Live playtest prompt (for Codex)
+
+> In the Valen repository, read `docs/agents/play-valen.md` and `docs/canonical-rules.md`. Play live games with
+> `pnpm -s agent new <file> --live=10 ...`: the clock runs while you think, so keep each decision quick and send a
+> command as soon as you have one. Play two games each against the novice opponent on advanced boards (seeds 21
+> and 22) under micro@0.1.0, micro-slow@0.1.0, micro-trail@0.1.0 and micro-supply-delay@0.1.0. Keep the game files
+> under `docs/playtests/games/`. Then write `docs/playtests/<today>-codex-live.md`: for each ruleset, results; how
+> often you felt rushed versus had time to plan; moments of tension (a risky grab, a near cut, a comeback) with
+> tick numbers; anything that felt like button-mashing, stalling or a dead position; what was confusing; and an
+> honest rating from 1 to 5 of how engaging the decisions were, with reasons. You cannot feel fun the way a person
+> does, so describe the decisions and tension concretely rather than guessing at enjoyment. Do not change game code.
+> Open a pull request with the report and game files.

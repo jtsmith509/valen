@@ -48,6 +48,12 @@ export interface AgentGame {
   readonly complexity: BoardComplexity;
   readonly opponent: string;
   readonly durationTicks: number | null;
+  /**
+   * Live mode: the game clock runs while the agent thinks, `slowdown` times slower than real time, from
+   * `startedAtMs` (wall clock). Actions land at the tick the clock shows when they are given. Omitted: the game
+   * pauses at every decision point instead.
+   */
+  readonly live?: { readonly slowdown: number; readonly startedAtMs: number };
   /** The agent always plays Cyan (player 0); the built-in AI plays Amber. */
   readonly actions: readonly AgentAction[];
 }
@@ -58,6 +64,8 @@ export function newAgentGame(opts: {
   complexity?: BoardComplexity;
   opponent?: string;
   durationTicks?: number | null;
+  /** Live mode: how many times slower than real time the clock runs, and the wall-clock start. */
+  live?: { slowdown: number; startedAtMs: number };
 }): AgentGame {
   const rules = getRuleset(opts.rules ?? "micro@0.1.0");
   if (!rules) throw new Error(`unknown ruleset ${opts.rules}`);
@@ -68,8 +76,17 @@ export function newAgentGame(opts: {
     complexity: opts.complexity ?? "advanced",
     opponent: resolveAiProfileId(opts.opponent ?? "novice"),
     durationTicks: opts.durationTicks === undefined ? rules.durationTicks : opts.durationTicks,
+    ...(opts.live ? { live: opts.live } : {}),
     actions: [],
   };
+}
+
+/** Live mode: the game tick the clock shows at wall-clock time `nowMs`. */
+export function liveTick(g: AgentGame, nowMs: number): number {
+  if (!g.live) throw new Error("not a live game");
+  const rules = getRuleset(g.rules);
+  const tickMs = rules?.tickMs ?? 20;
+  return Math.max(0, Math.floor((nowMs - g.live.startedAtMs) / (tickMs * g.live.slowdown)));
 }
 
 /** Whether the agent should be asked for a decision now: its piece is stopped, or just entered a junction. */
@@ -94,7 +111,7 @@ const toCommand = (a: AgentAction): Command | null =>
  * Re-simulates the game: every recorded action at its tick, the AI thinking every tick, then on to the agent's next
  * decision point (at least one tick, or the action's wait, after the last action).
  */
-export function replayAgentGame(g: AgentGame): ArcadeState {
+export function replayAgentGame(g: AgentGame, untilTick?: number): ArcadeState {
   const rules = getRuleset(g.rules);
   if (!rules) throw new Error(`unknown ruleset ${g.rules}`);
   const s = createMatch(rules, generateBoard(g.seed, { complexity: g.complexity }), { durationTicks: g.durationTicks });
@@ -103,9 +120,9 @@ export function replayAgentGame(g: AgentGame): ArcadeState {
   for (const a of g.actions) byTick.set(a.tick, [...(byTick.get(a.tick) ?? []), a]);
   const last = g.actions[g.actions.length - 1];
   const resumeAt = last ? last.tick + (last.kind === "wait" ? Math.max(1, last.ticks) : 1) : 0;
-  const hardStop = resumeAt + 60_000;
+  const hardStop = untilTick ?? resumeAt + 60_000;
   while (!s.result && s.tick < hardStop) {
-    if (s.tick >= resumeAt && isDecisionPoint(s)) break;
+    if (untilTick === undefined && s.tick >= resumeAt && isDecisionPoint(s)) break;
     const mine = (byTick.get(s.tick) ?? []).map(toCommand).filter((c): c is Command => c !== null);
     stepMatch(s, [mine, ai.think(s)]);
   }
@@ -113,10 +130,25 @@ export function replayAgentGame(g: AgentGame): ArcadeState {
 }
 
 /** Records the agent's action at the current decision point and returns the updated game. */
-export function act(g: AgentGame, action: AgentActionInput): AgentGame {
+export function act(g: AgentGame, action: AgentActionInput, nowMs?: number): AgentGame {
+  if (g.live) {
+    // Live: the action lands when the clock says, never before an earlier action.
+    const lastTick = g.actions[g.actions.length - 1]?.tick ?? 0;
+    const tick = Math.max(lastTick, liveTick(g, nowMs ?? Date.now()));
+    if (replayAgentGame(g, tick).result) throw new Error("the match is over");
+    if (action.kind === "wait") return g; // time passes by itself in a live game
+    return { ...g, actions: [...g.actions, { ...action, tick } as AgentAction] };
+  }
   const s = replayAgentGame(g);
   if (s.result) throw new Error("the match is over");
   return { ...g, actions: [...g.actions, { ...action, tick: s.tick } as AgentAction] };
+}
+
+/** The position to show now: the next decision point, or in a live game the tick the clock shows. */
+export function currentState(g: AgentGame, nowMs?: number): ArcadeState {
+  if (!g.live) return replayAgentGame(g);
+  const lastTick = g.actions[g.actions.length - 1]?.tick ?? 0;
+  return replayAgentGame(g, Math.max(lastTick, liveTick(g, nowMs ?? Date.now())));
 }
 
 const DIR_NAMES: Record<number, string> = { [Dir.N]: "north", [Dir.E]: "east", [Dir.S]: "south", [Dir.W]: "west" };
@@ -221,6 +253,12 @@ export function describe(g: AgentGame, s: ArcadeState): string {
   }
   out.push("");
   out.push(...ruleText(g, s));
+  if (g.live && !s.result)
+    out.push(
+      "",
+      `LIVE: the game clock keeps running while you think, ${g.live.slowdown}x slower than real time ` +
+        `(${g.live.slowdown} s of yours = 1 s of game). Your command lands when you send it, not at this tick.`,
+    );
   if (!s.result)
     out.push(
       "",

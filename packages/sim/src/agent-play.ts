@@ -2,12 +2,13 @@
  * Turn-by-turn play for outside agents (docs/agents/play-valen.md). The game lives in a JSON file.
  *
  *   pnpm agent new game.json [--rules=micro-trail@0.1.0] [--opponent=novice] [--seed=7] [--board=advanced] [--time=120|none]
+ *                            [--live=10]   (live: the clock runs while you think, 10x slower than real time)
  *   pnpm agent show game.json
  *   pnpm agent move game.json <n|e|s|w|stop|wait [ticks]|resign>
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import type { BoardComplexity, Direction } from "@valen/engine";
-import { type AgentGame, act, DIR_BY_LETTER, describe, newAgentGame, replayAgentGame } from "./agent-game.js";
+import { type AgentGame, act, currentState, DIR_BY_LETTER, describe, newAgentGame } from "./agent-game.js";
 
 const [cmd, file, ...rest] = process.argv.slice(2);
 const flag = (name: string) => rest.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -28,6 +29,10 @@ if (cmd === "new") {
     seed: flag("seed") === undefined ? undefined : Number(flag("seed")),
     complexity: flag("board") as BoardComplexity | undefined,
     durationTicks: time === undefined ? undefined : time === "none" ? null : Math.round(Number(time) * 50),
+    live:
+      flag("live") === undefined
+        ? undefined
+        : { slowdown: Math.max(1, Number(flag("live")) || 10), startedAtMs: Date.now() },
   });
   save(game);
 } else if (cmd === "show") {
@@ -44,4 +49,4 @@ if (cmd === "new") {
   save(game);
 } else fail(`unknown command ${cmd}`);
 
-console.log(describe(game, replayAgentGame(game)));
+console.log(describe(game, currentState(game)));

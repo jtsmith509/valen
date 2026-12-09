@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type AgentGame,
   act,
+  currentState,
   describe as describeGame,
   isDecisionPoint,
   newAgentGame,
@@ -52,5 +53,28 @@ describe("agent play", () => {
     expect(replayAgentGame(g).result?.reason).toBe("resignation");
     expect(() => act(g, { kind: "stop" })).toThrow(/over/);
     expect(() => newAgentGame({ rules: "nope@1" })).toThrow(/unknown ruleset/);
+  });
+});
+
+describe("live agent play", () => {
+  it("lands actions at the tick the slowed clock shows and replays them exactly", () => {
+    const start = 1_000_000;
+    let g = newAgentGame({ seed: 4, live: { slowdown: 10, startedAtMs: start }, durationTicks: 600 });
+    expect(currentState(g, start).tick).toBe(0);
+    // 2 s of wall time at 10x slower = 0.2 s of game = 10 ticks.
+    g = act(
+      g,
+      { kind: "move", dir: exits(currentState(g, start).board, currentState(g, start).board.starts[0])[0]! },
+      start + 2000,
+    );
+    expect(g.actions[0]?.tick).toBe(10);
+    expect(currentState(g, start + 4000).tick).toBe(20);
+    expect(act(g, { kind: "wait", ticks: 5 }, start + 5000)).toBe(g); // time passes by itself
+    // After the time limit the match is over and refuses moves.
+    const late = start + 600 * 20 * 10 + 1000;
+    expect(currentState(g, late).result?.reason).toBe("time");
+    expect(() => act(g, { kind: "stop" }, late)).toThrow(/over/);
+    const again = JSON.parse(JSON.stringify(g)) as AgentGame;
+    expect(canonicalState(currentState(again, late))).toBe(canonicalState(currentState(g, late)));
   });
 });
