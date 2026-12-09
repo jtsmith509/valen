@@ -259,6 +259,12 @@ function expectMirrored(a: ArcadeState, b: ArcadeState) {
     if (b.claimedAt[r] !== a.claimedAt[c]) fail(`claimedAt of ${c}`);
     const br = a.breach[c]!;
     if (b.breach[r] !== (br === NEUTRAL ? NEUTRAL : 1 - br)) fail(`breach of ${c}`);
+    // Territory-weakness state (review 3, M6): trails, their previous owners and cut-off timers.
+    const pr = a.provisional[c]!;
+    if (b.provisional[r] !== (pr === NEUTRAL ? NEUTRAL : 1 - pr)) fail(`provisional of ${c}`);
+    const po = a.prevOwner[c]!;
+    if (b.prevOwner[r] !== (po === NEUTRAL ? NEUTRAL : 1 - po)) fail(`prevOwner of ${c}`);
+    if (b.cutAt[r] !== a.cutAt[c]) fail(`cutAt of ${c}`);
   }
   if (b.dominance.player !== swapP(a.dominance.player) || b.dominance.ticks !== a.dominance.ticks) fail("dominance");
   if ((a.result === null) !== (b.result === null)) fail("result presence");
@@ -791,4 +797,35 @@ describe("terminal ordering (review addendum regression)", () => {
     expect(s.result?.reason).toBe("dominance");
     expect(s.result?.winner).toBe(0);
   });
+});
+
+describe("directed simultaneous territory cases, mirrored every tick (review 3, M6)", () => {
+  // 4x4 open grid, Cyan home 0, Amber home 15 (cell c mirrors to 15 - c). Cyan runs east to 2 then south through
+  // 6, 10 into Amber's trail at 14; Amber does the mirror image into Cyan's trail at 1, on the same tick.
+  const board = fullGrid(4, 4, [0, 15]);
+  const schedule = (first: Direction, second: Direction): Schedule => [
+    ...Array.from({ length: 7 }, (_, at) => ({ at, cmd: move(first) })),
+    ...Array.from({ length: 60 }, (_, i) => ({ at: 7 + i, cmd: move(second) })),
+  ];
+  const cyan = schedule(Dir.E, Dir.S);
+  const amber = schedule(Dir.W, Dir.N);
+
+  for (const key of [
+    "micro-trail@0.1.0",
+    "micro-trail-revert@0.1.0",
+    "micro-trail-steal@0.1.0",
+    "micro-supply-delay@0.1.0",
+    "micro-supply@0.1.0",
+    "micro-enclose-all@0.1.0",
+  ]) {
+    it(`${key}: crossing into each other's territory on the same tick stays mirror-exact`, () => {
+      const rules = RULESETS[key]!;
+      const a = playMirroredPair(rules, board, cyan, amber, 60);
+      // Both pieces reached the other's side.
+      expect(a.pieces[0]!.cell).toBe(14);
+      expect(a.pieces[1]!.cell).toBe(1);
+      // Under open trails both trails were cut on the same tick: Cyan no longer holds square 2, nor Amber 13.
+      if (key.startsWith("micro-trail")) expect([a.owner[2] === 0, a.owner[13] === 1]).toEqual([false, false]);
+    });
+  }
 });
