@@ -128,3 +128,13 @@ describe("simulation harness", () => {
     expect(scoreEquivalentElo(1)).toBeCloseTo(scoreEquivalentElo(0.995), 6);
   });
 });
+
+describe("round robin failures (review addendum regression)", () => {
+  it("rejects with the failing job's key and the worker's error", async () => {
+    const { roundRobin } = await import("../src/round-robin.js");
+    const broken = { ...MICRO_RULES_V0_1, traversalTicks: 0 }; // createMatch rejects this inside the worker
+    await expect(roundRobin([novice, expert], [1], "beginner", broken)).rejects.toThrow(
+      /job 0:1 failed: .*traversalTicks/s,
+    );
+  }, 30_000);
+});
