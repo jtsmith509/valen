@@ -165,8 +165,8 @@ export class ArcadeAi {
   private opponentDist: number[] | null = null;
   /** Under guard zones: enemy squares the opposing piece guards, while a choice is evaluated. */
   private guardedByOpponent: ReadonlySet<number> = new Set();
-  /** The latest `bufferChance` roll: whether that junction visit is planned ahead. */
-  private bufferRoll: { site: number; visit: number; yes: boolean } | null = null;
+  /** Recent `bufferChance` rolls by "site:visit": whether that junction visit is planned ahead. */
+  private bufferRolls = new Map<string, boolean>();
 
   constructor(
     readonly player: PlayerId,
@@ -183,18 +183,27 @@ export class ArcadeAi {
     c.next = this.next && { ...this.next };
     c.avoid = this.avoid && { ...this.avoid };
     c.leadTicks = this.leadTicks;
-    c.bufferRoll = this.bufferRoll && { ...this.bufferRoll };
+    c.bufferRolls = new Map(this.bufferRolls);
     return c;
   }
 
-  /** Whether this junction visit is planned ahead (see `bufferChance`): rolled once per site and visit. */
+  /**
+   * Whether this junction visit is planned ahead (see `bufferChance`): rolled once per site and visit, so the roll
+   * made when queueing a second turn is the one used when that junction becomes the current one.
+   */
   private plansAhead(site: number, visit: number): boolean {
     if (!this.profile.buffersTurns) return false;
     const chance = this.profile.bufferChance ?? 1;
     if (chance >= 1) return true;
-    if (this.bufferRoll?.site !== site || this.bufferRoll.visit !== visit)
-      this.bufferRoll = { site, visit, yes: this.rng.next() < chance };
-    return this.bufferRoll.yes;
+    const key = `${site}:${visit}`;
+    let yes = this.bufferRolls.get(key);
+    if (yes === undefined) {
+      yes = this.rng.next() < chance;
+      this.bufferRolls.set(key, yes);
+      // Only the current and the next junction matter: keep the map small.
+      for (const old of this.bufferRolls.keys()) if (this.bufferRolls.size > 4) this.bufferRolls.delete(old);
+    }
+    return yes;
   }
 
   /** Commands to issue for the coming tick. Never mutates `s`. */
@@ -292,6 +301,7 @@ export class ArcadeAi {
     const site2 = path[path.length - 1];
     if (site2 === undefined) return [];
     const visit2 = d.visit + path.length;
+    if (!this.plansAhead(site2, visit2)) return []; // this junction is only decided on arrival
     if (this.next === null || this.next.site !== site2 || this.next.visit !== visit2) {
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : d.site;
       const travel = travelTicks + this.pathTicks(s, path);
