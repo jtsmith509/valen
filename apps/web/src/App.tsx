@@ -30,6 +30,7 @@ import {
 } from "./game/controller.js";
 import { renderBoard } from "./game/render.js";
 import { resultScoreText } from "./game/score";
+import { IntroView } from "./intro/IntroView.js";
 import { LessonView } from "./lessons/LessonView.js";
 
 const KEY_DIRS: Record<string, Direction> = {
@@ -55,6 +56,32 @@ function formatLimit(seconds: number): string {
     return `${words[m] ?? m} minute${m === 1 ? "" : "s"}`;
   }
   return `${seconds} seconds`;
+}
+
+type View = "intro" | "play" | "lessons";
+const INTRO_SEEN_KEY = "valen.introSeen";
+
+/**
+ * The first screen: ?view= picks one; otherwise a first visit opens How to play, except from a shared match link
+ * (one that names a board seed), which goes straight to that match.
+ */
+function initialView(): View {
+  const q = new URLSearchParams(window.location.search);
+  const v = q.get("view");
+  if (v === "lessons" || v === "intro" || v === "play") return v;
+  if (q.has("seed")) return "play";
+  try {
+    return window.localStorage.getItem(INTRO_SEEN_KEY) ? "play" : "intro";
+  } catch {
+    return "play"; // storage blocked: do not show the intro on every visit
+  }
+}
+function markIntroSeen(): void {
+  try {
+    window.localStorage.setItem(INTRO_SEEN_KEY, "1");
+  } catch {
+    // storage blocked: nothing to remember
+  }
 }
 
 /** A note for a link whose rules this build does not offer (withdrawn or unknown), or null. */
@@ -180,11 +207,14 @@ export function App() {
   reducedRef.current = reducedMotion;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<"play" | "lessons">(() =>
-    new URLSearchParams(window.location.search).get("view") === "lessons" ? "lessons" : "play",
-  );
+  const [view, setView] = useState<View>(initialView);
   const viewRef = useRef(view);
   viewRef.current = view;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef(settingsOpen);
+  settingsRef.current = settingsOpen;
+  /** Whether opening Settings paused a running match (so closing it resumes the match). */
+  const pausedForSettings = useRef(false);
 
   // Main loop: fixed-step simulation, render every frame, refresh HUD ~15x per second.
   useEffect(() => {
@@ -274,16 +304,46 @@ export function App() {
     },
   };
   const afterSetting = () => {
+    if (settingsRef.current) {
+      // A new match started behind the open panel: hold it (countdown included) until the panel closes.
+      game.pauseForBackground();
+      pausedForSettings.current = game.paused;
+      pointerChoice.current = false;
+      return;
+    }
     if (pointerChoice.current) wrapRef.current?.focus({ preventScroll: true });
     pointerChoice.current = false;
   };
   const rematch = useCallback(() => startMatch({ ...game.setup }), [game, startMatch]);
+  const openSettings = () => {
+    pausedForSettings.current = !game.paused && !game.state.result;
+    game.pauseForBackground();
+    setSettingsOpen(true);
+  };
+  const closeSettings = () => {
+    // Resume only a match that Settings paused; a setting that started a new match is already running.
+    if (pausedForSettings.current && game.paused) game.togglePause();
+    pausedForSettings.current = false;
+    setSettingsOpen(false);
+    wrapRef.current?.focus({ preventScroll: true });
+  };
+  const closeSettingsRef = useRef(closeSettings);
+  closeSettingsRef.current = closeSettings;
+  const firstSetting = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (settingsOpen) firstSetting.current?.focus();
+  }, [settingsOpen]);
   const newBoard = useCallback(() => startMatch({ ...game.setup, seed: randomSeed() }), [game, startMatch]);
 
   // Keyboard.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (viewRef.current !== "play") return; // the lessons screen has its own keys
+      if (settingsRef.current) {
+        // The settings panel is open: Escape closes it; the game keys wait until it is closed.
+        if (e.key === "Escape") closeSettingsRef.current();
+        return;
+      }
       if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Space and Enter on a focused button activate that button, as usual, but only on the first press:
@@ -408,6 +468,22 @@ export function App() {
         : "";
 
   if (view === "lessons") return <LessonView onExit={() => setView("play")} reducedMotion={reducedMotion} />;
+  if (view === "intro")
+    return (
+      <IntroView
+        reducedMotion={reducedMotion}
+        matchMinutes={setup.timeLimit === null ? null : setup.timeLimit / 60}
+        onPlay={() => {
+          markIntroSeen();
+          setView("play");
+          rematch(); // a fresh countdown, not one that ran out behind this page
+        }}
+        onLessons={() => {
+          markIntroSeen();
+          setView("lessons");
+        }}
+      />
+    );
 
   return (
     <div className="app">
@@ -416,16 +492,36 @@ export function App() {
           <span className="wordmark">{BRAND.name.toUpperCase()}</span>
           <span className="tagline">{BRAND.tagline}</span>
         </div>
-        <button
-          type="button"
-          className="lessons-button"
-          onClick={() => {
-            game.pauseForBackground();
-            setView("lessons");
-          }}
-        >
-          Lessons
-        </button>
+        <nav className="topnav">
+          <button
+            type="button"
+            onClick={() => {
+              game.pauseForBackground();
+              setView("intro");
+            }}
+          >
+            How to play
+          </button>
+          <button
+            type="button"
+            className="lessons-button"
+            onClick={() => {
+              game.pauseForBackground();
+              setView("lessons");
+            }}
+          >
+            Lessons
+          </button>
+          <button
+            type="button"
+            className="settings-button"
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen}
+            onClick={openSettings}
+          >
+            ⚙ Settings
+          </button>
+        </nav>
         <div className="mode">
           Micro · one panel ·{" "}
           {s.rules.maturity === "experimental"
@@ -558,89 +654,7 @@ export function App() {
         </nav>
       )}
 
-      <section className="telemetry">
-        <Stat label="Your traversals" value={s.stats[0].traversals} />
-        <Stat label="Your commands" value={s.stats[0].commands} />
-        <Stat label="Longest chain" value={s.stats[0].longestChain} />
-        <Stat label="Collisions" value={s.stats[0].collisions} />
-        <Stat label="AI traversals" value={s.stats[1].traversals} />
-      </section>
-
-      <section className="controls">
-        <label>
-          Opponent
-          <select
-            {...settingProps}
-            value={setup.difficulty}
-            onChange={(e) => {
-              // Follow the opponent's default rules unless the player picked rules themselves.
-              const rules = setup.rulesChosen ? setup.rules : defaultRulesFor(e.target.value);
-              startMatch({ ...setup, difficulty: e.target.value, rules });
-              afterSetting();
-            }}
-          >
-            {AI_PROFILES.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Board
-          <select
-            {...settingProps}
-            value={setup.complexity}
-            onChange={(e) => {
-              startMatch({ ...setup, complexity: e.target.value as BoardComplexity });
-              afterSetting();
-            }}
-          >
-            <option value="beginner">Beginner paths</option>
-            <option value="advanced">Advanced paths</option>
-            <option value="expert">Expert paths</option>
-            <option value="hubs">Hub paths (experimental)</option>
-          </select>
-        </label>
-        <label>
-          Rules
-          <select
-            {...settingProps}
-            value={setup.rules}
-            onChange={(e) => {
-              startMatch({ ...setup, rules: e.target.value, rulesChosen: true });
-              afterSetting();
-            }}
-          >
-            {Object.keys(RULESETS).map((key) => (
-              <option key={key} value={key}>
-                {RULE_LABELS[key] ?? RULESETS[key]?.name}
-                {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Time
-          <select
-            {...settingProps}
-            value={timeLimitParam(setup.timeLimit)}
-            onChange={(e) => {
-              startMatch({
-                ...setup,
-                timeLimit: (parseTimeLimit(e.target.value) ?? { value: DEFAULT_TIME_LIMIT }).value,
-              });
-              afterSetting();
-            }}
-          >
-            {TIME_LIMITS.map((t) => (
-              <option key={timeLimitParam(t)} value={timeLimitParam(t)}>
-                {t === null ? "No limit" : `${t / 60} min`}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className="seed">Board #{setup.seed}</span>
+      <section className="actions">
         <button type="button" onClick={pressed(rematch)}>
           Restart
         </button>
@@ -653,26 +667,124 @@ export function App() {
         <button type="button" onClick={pressed(() => game.resign())} disabled={!!result}>
           Resign
         </button>
-        <label>
-          Touch
-          <select
-            {...settingProps}
-            value={touchControls}
-            onChange={(e) => {
-              setTouchControls(e.target.value as TouchControls);
-              afterSetting();
-            }}
-          >
-            <option value="swipe">Swipe pad</option>
-            <option value="buttons">Buttons</option>
-            <option value="off">Off</option>
-          </select>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedOverride(e.target.checked)} />
-          Reduce effects (ripples, glow, flashes)
-        </label>
       </section>
+
+      <section className="telemetry">
+        <Stat label="Your traversals" value={s.stats[0].traversals} />
+        <Stat label="Your commands" value={s.stats[0].commands} />
+        <Stat label="Longest chain" value={s.stats[0].longestChain} />
+        <Stat label="Collisions" value={s.stats[0].collisions} />
+        <Stat label="AI traversals" value={s.stats[1].traversals} />
+      </section>
+
+      {settingsOpen && (
+        // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes the panel (keyboard handler above)
+        <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && closeSettings()}>
+          <section className="controls settings-panel" role="dialog" aria-modal="true" aria-label="Settings">
+            <div className="settings-head">
+              <h2>Settings</h2>
+              <button type="button" onClick={closeSettings}>
+                Close
+              </button>
+            </div>
+            <p className="settings-note">Changing a setting starts a new match.</p>
+            <label>
+              Opponent
+              <select
+                ref={firstSetting}
+                {...settingProps}
+                value={setup.difficulty}
+                onChange={(e) => {
+                  // Follow the opponent's default rules unless the player picked rules themselves.
+                  const rules = setup.rulesChosen ? setup.rules : defaultRulesFor(e.target.value);
+                  startMatch({ ...setup, difficulty: e.target.value, rules });
+                  afterSetting();
+                }}
+              >
+                {AI_PROFILES.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Board
+              <select
+                {...settingProps}
+                value={setup.complexity}
+                onChange={(e) => {
+                  startMatch({ ...setup, complexity: e.target.value as BoardComplexity });
+                  afterSetting();
+                }}
+              >
+                <option value="beginner">Beginner paths</option>
+                <option value="advanced">Advanced paths</option>
+                <option value="expert">Expert paths</option>
+                <option value="hubs">Hub paths (experimental)</option>
+              </select>
+            </label>
+            <label>
+              Rules
+              <select
+                {...settingProps}
+                value={setup.rules}
+                onChange={(e) => {
+                  startMatch({ ...setup, rules: e.target.value, rulesChosen: true });
+                  afterSetting();
+                }}
+              >
+                {Object.keys(RULESETS).map((key) => (
+                  <option key={key} value={key}>
+                    {RULE_LABELS[key] ?? RULESETS[key]?.name}
+                    {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Time
+              <select
+                {...settingProps}
+                value={timeLimitParam(setup.timeLimit)}
+                onChange={(e) => {
+                  startMatch({
+                    ...setup,
+                    timeLimit: (parseTimeLimit(e.target.value) ?? { value: DEFAULT_TIME_LIMIT }).value,
+                  });
+                  afterSetting();
+                }}
+              >
+                {TIME_LIMITS.map((t) => (
+                  <option key={timeLimitParam(t)} value={timeLimitParam(t)}>
+                    {t === null ? "No limit" : `${t / 60} min`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Touch
+              <select
+                {...settingProps}
+                value={touchControls}
+                onChange={(e) => {
+                  setTouchControls(e.target.value as TouchControls);
+                  afterSetting();
+                }}
+              >
+                <option value="swipe">Swipe pad</option>
+                <option value="buttons">Buttons</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedOverride(e.target.checked)} />
+              Reduce effects (ripples, glow, flashes)
+            </label>
+            <span className="seed">Board #{setup.seed}</span>
+          </section>
+        </div>
+      )}
 
       {notice && (
         <div className="lag" role="status">

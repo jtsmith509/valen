@@ -2,12 +2,23 @@
 
 ## Unreleased
 
-### Lessons step by step (decision 0016)
+### Lessons step by step (decision 0017)
 
 - Lessons now start with a Basics chapter: six one-idea steps on tiny boards (your piece, claim squares,
   junctions, meet Amber, Amber moves too, how to win), with no numbers and a "Next step" after each.
 - Attack-and-defence lessons rewritten in plain words; the coach's numbers are hidden unless you ask for them.
 - `@valen/coach`: `sketchBoard` (hand-drawn lesson boards) and the Basics step runner.
+
+### How to play, Settings and a one-minute default (decision 0016)
+
+- How to play page: the first screen on a first visit (and from the new How to play button, or `?view=intro`).
+  Five small animated boards, one rule each: sliding and stopping at junctions, steering ahead, claiming squares,
+  taking back Amber's squares (a two-square swing), and the bigger territory winning. Then Play, or Learn step by
+  step (the Lessons). Shared match links (with a board seed) still open the match directly.
+- Settings button in the top bar: Opponent, Board, Rules, Time, Touch and Reduce effects now live in a Settings
+  panel. The match waits while it is open. Restart, New board, Pause and Resign stay under the board.
+- On a computer with a mouse the swipe pad is a slim strip, so the board, buttons and stats fit on one screen.
+- The default time limit in the web client is now 1 minute (the ruleset default stays 120 s).
 
 ### Dev site (decision 0015)
 

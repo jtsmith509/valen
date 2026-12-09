@@ -40,9 +40,40 @@ async function startPreview(): Promise<ChildProcess> {
 const commands = async (page: Page) =>
   (await page.waitForTimeout(250)) ??
   Number((await page.locator(".stat", { hasText: "Your commands" }).locator(".v").textContent())?.replace(/\D/g, ""));
-/** A settings menu by its visible name (the select sits inside a label that starts with that name). */
-const menu = (page: Page, name: string) =>
-  page.locator(".controls label", { hasText: new RegExp(`^${name}`) }).locator("select");
+/** Open the Settings panel unless it is already open. */
+async function openSettings(page: Page) {
+  if (await page.locator(".settings-panel").isVisible()) return;
+  await page.getByRole("button", { name: /Settings/ }).click();
+  await page.locator(".settings-panel").waitFor({ state: "visible" });
+}
+async function closeSettings(page: Page) {
+  if (await page.locator(".settings-panel").isVisible())
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+}
+/**
+ * A settings menu by its visible name (the select sits inside a label that starts with that name). The menus live in
+ * the Settings panel: each use opens it, and choosing or reading a value closes it again, as a player would.
+ */
+const menu = (page: Page, name: string) => {
+  const select = () => page.locator(".controls label", { hasText: new RegExp(`^${name}`) }).locator("select");
+  return {
+    click: async () => {
+      await openSettings(page);
+      await select().click();
+    },
+    selectOption: async (value: string) => {
+      await openSettings(page);
+      await select().selectOption(value);
+      await closeSettings(page);
+    },
+    inputValue: async () => {
+      await openSettings(page);
+      const v = await select().inputValue();
+      await closeSettings(page);
+      return v;
+    },
+  };
+};
 /** Wait for the pre-match countdown (it starts on every new match) to show and then finish. */
 async function afterCountdown(page: Page) {
   await page
@@ -144,7 +175,7 @@ async function run(browser: Browser) {
   }
 
   {
-    // Lessons (decision 0014, step by step in 0016): opening them from a link must not let the match play itself
+    // Lessons (decision 0014, step by step in 0017): opening them from a link must not let the match play itself
     // in the background. The Basics wait for you; a key moves your piece; a finished step offers the next one.
     const page = await browser.newPage({ viewport: { width: 800, height: 1300 } });
     await page.goto(`${url("micro@0.1.0")}&view=lessons`);
@@ -172,7 +203,7 @@ async function run(browser: Browser) {
     await page.getByRole("button", { name: "Back to play" }).click();
     await page.waitForTimeout(500);
     const clock = (await page.locator(".time").textContent())?.trim();
-    check(clock === "2:00", `the match did not play itself while the lessons were open (clock ${clock})`);
+    check(clock === "1:00", `the match did not play itself while the lessons were open (clock ${clock})`);
     await page.close();
   }
 
@@ -180,7 +211,7 @@ async function run(browser: Browser) {
     // Time limit: the menu sets the clock, "No limit" shows an open clock, and the URL keeps the choice.
     const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
     await page.goto(url("micro@0.1.0"));
-    check((await page.locator(".time").textContent())?.trim() === "2:00", "default time limit is 2 minutes");
+    check((await page.locator(".time").textContent())?.trim() === "1:00", "default time limit is 1 minute");
     await menu(page, "Time").selectOption("300");
     await page.waitForTimeout(250);
     check((await page.locator(".time").textContent())?.trim() === "5:00", "choosing 5 min sets the clock to 5:00");
@@ -227,7 +258,7 @@ async function run(browser: Browser) {
     const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
     await page.goto(url("micro@0.1.0"));
     await afterCountdown(page);
-    const pause = page.locator(".controls button", { hasText: /^(Pause|Resume)$/ });
+    const pause = page.locator(".actions button", { hasText: /^(Pause|Resume)$/ });
     await pause.focus();
     await page.keyboard.down("Enter");
     for (let k = 0; k < 5; k++) await page.keyboard.down("Enter"); // operating-system repeats
@@ -236,6 +267,7 @@ async function run(browser: Browser) {
     check((await pause.textContent())?.trim() === "Resume", "holding Enter on Pause pauses once (repeats ignored)");
 
     // Review addendum: Reduce effects follows a live system change until the player sets it.
+    await openSettings(page);
     const box = page.locator(".controls label", { hasText: /^Reduce effects/ }).locator("input");
     check(!(await box.isChecked()), "Reduce effects starts off without the system preference");
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -264,6 +296,49 @@ async function run(browser: Browser) {
     await page.waitForTimeout(250);
     const help = (await page.locator("footer.help").textContent()) ?? "";
     check(help.includes("no time limit") && !help.includes("two minutes"), "the help text follows the time limit");
+    await page.close();
+  }
+
+  {
+    // How to play: a first visit without a match link opens it; its boards animate; Play starts a match, and
+    // later visits go straight to the game.
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.goto(BASE);
+    check((await page.locator(".intro").count()) === 1, "a first visit opens How to play");
+    check((await page.locator(".intro-step canvas").count()) === 5, "How to play shows five steps");
+    const drawn = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLCanvasElement>(".intro-step canvas")].every((c) => {
+        const d = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data;
+        return !!d && d.some((v, i) => i % 4 === 3 && v > 0);
+      }),
+    );
+    check(drawn, "every step's board is drawn");
+    await page.getByRole("button", { name: "Play", exact: true }).first().click();
+    check((await page.locator("canvas.board").count()) === 1, "Play opens the game");
+    check((await page.locator(".overlay .count").count()) === 1, "Play starts with a fresh countdown");
+    await page.goto(BASE);
+    check((await page.locator(".intro").count()) === 0, "a later visit goes straight to the game");
+    await page.getByRole("button", { name: "How to play" }).click();
+    check((await page.locator(".intro").count()) === 1, "How to play opens from the game");
+    await page.close();
+  }
+
+  {
+    // Settings: one button opens the menus, the match waits while they are open, Escape closes them and resumes.
+    const page = await browser.newPage({ viewport: { width: 1408, height: 815 } });
+    await page.goto(url("micro@0.1.0"));
+    await afterCountdown(page);
+    await page.getByRole("button", { name: /Settings/ }).click();
+    check(await page.getByRole("dialog", { name: "Settings" }).isVisible(), "the Settings button opens the settings");
+    const t1 = await page.locator(".time").textContent();
+    await page.waitForTimeout(1200);
+    check((await page.locator(".time").textContent()) === t1, "the match waits while the settings are open");
+    await page.keyboard.press("Escape");
+    check((await page.locator(".settings-panel").count()) === 0, "Escape closes the settings");
+    check((await page.locator(".actions button", { hasText: "Pause" }).count()) === 1, "closing resumes the match");
+    // Desktop: the board, pad, buttons and stats fit on one screen (nothing cut off at the bottom).
+    const stats = (await page.locator(".telemetry").boundingBox())!;
+    check(stats.y + stats.height <= 815, `the stats fit on a 1408x815 screen (bottom at ${stats.y + stats.height})`);
     await page.close();
   }
 

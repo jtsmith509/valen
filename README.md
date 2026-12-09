@@ -41,7 +41,7 @@ against Beginner and Novice opponents the default rules are slower pieces (`micr
 - Pieces slide along a path automatically and stop at junctions. Press a direction early to take that turn at the
   next junction; press the opposite direction to reverse.
 - Every square you pass through becomes yours, including squares the opponent owned.
-- Hold 58 of 64 squares for 3 seconds to win outright; otherwise the larger territory when time runs out (2 minutes by default) wins.
+- Hold 58 of 64 squares for 3 seconds to win outright; otherwise the larger territory when time runs out (1 minute by default in the web client) wins.
 
 Full rules: [docs/canonical-rules.md](docs/canonical-rules.md).
 
