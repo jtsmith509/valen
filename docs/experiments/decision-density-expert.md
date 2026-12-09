@@ -1,6 +1,6 @@
 # Ruleset comparison: expert boards
 
-46,800 games (60 board seeds per pairing per ruleset, sides swapped). Intervals: 95% bootstrap resampling whole seeds. Rulesets: micro@0.1.0 vs micro-slow@0.1.0 vs micro-grace@0.2.0 vs micro-queue2@0.1.0 vs micro-flow@0.2.0. Runtime 137 s.
+46,800 games (60 board seeds per pairing per ruleset, sides swapped). Intervals: 95% bootstrap resampling whole seeds. Rulesets: micro@0.1.0 vs micro-slow@0.1.0 vs micro-grace@0.2.0 vs micro-queue2@0.1.0 vs micro-flow@0.2.0. Runtime 152 s.
 
 All competitors start deciding the next junction as soon as it is the next one ahead; each decision lands after the competitor's decision latency, moving or stopped. Under a two-turn queue the second turn is decided after the first has been sent (one decision at a time). Latencies are fixed. Scores are score shares (win 1, draw ½); win/draw/loss counts are given beside them.
 
@@ -81,7 +81,7 @@ All competitors start deciding the next junction as soon as it is the next one a
 | Mean winning margin (squares) | 40.1 | 35.7 | 39.5 | 37.9 | 38.6 |
 | Win rate of the 100 ms planner against the 240 ms planner | 100.0% | 60.0% | 100.0% | 98.3% | 96.7% |
 | Win rate of the 240 ms planner against the 100 ms planner (upsets) | 0.0% | 20.0% | 0.0% | 1.7% | 1.7% |
-| Missed decisions per game (junction stops), 100 ms planner vs 240 ms planner | 10.9 vs 180.9 | 1.4 vs 106.3 | 5.5 vs 54.8 | 12.7 vs 153.6 | 5.3 vs 47.1 |
+| Missed decisions per game (junction stops), 100 ms planner vs 240 ms planner | 7.6 vs 178.4 | 0.0 vs 104.6 | 3.1 vs 53.5 | 9.4 vs 150.5 | 2.8 vs 45.8 |
 | Second-slot turns queued per game, 100 ms planner vs 240 ms planner | 0.0 vs 0.0 | 0.0 vs 0.0 | 0.0 vs 0.0 | 223.7 vs 43.7 | 143.0 vs 35.0 |
 
 ## Paired changes against micro (same seeds, score share of the first competitor)

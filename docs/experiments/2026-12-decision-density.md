@@ -21,7 +21,8 @@ Full review 2 (`docs/reviews/2026-12-full-review-2.md`, findings H2, H3, M3) fou
 the grace hold short (fixed in `micro-grace@0.2.0` and `micro-flow@0.2.0`, decision 0009), that the headline
 quoted score share as a win rate, and that the result was sensitive to fixed bot latencies. Everything below was
 re-run with the fixed grace rule, win/draw/loss counts, paired per-seed effects, counts of missed decisions
-(stops at a junction for want of a turn) and queue use, and with 0, 60 and 120 ms of per-decision latency jitter.
+(stops at a junction for want of a turn; stops caused by a collision are excluded, after a Codex review finding
+on PR 8 — that correction lowered the counts slightly and changed no other figure) and queue use, and with 0, 60 and 120 ms of per-decision latency jitter.
 The standard-rules and slower-pieces columns with fixed latencies reproduce the first run exactly (the AI fixes
 in this review do not change play under those rules), so the first run's fixed-latency numbers stand; the grace
 and flow columns are new. The 120 ms jitter run covers advanced boards only.
@@ -86,8 +87,9 @@ The 140 ms edge by board complexity (score-equivalent Elo, fixed latency / 0–6
 
 Better planning (planner vs greedy, both 240 ms): the paired change from slower pieces is small and its
 interval includes zero on every board and latency model (advanced: +1.7 [−6.7, +10.7] fixed, −3.3 [−11.7, +5.0]
-with 60 ms jitter). Missed decisions per game for the 240 ms planner on advanced boards, fixed latency: 150
-(standard), 60 (slower pieces), 65 (grace), 69 (queue), 36 (grace + queue); the 100 ms planner misses 0.4–8.5.
+with 60 ms jitter). Missed decisions per game for the 240 ms planner on advanced boards, fixed latency: 149
+(standard), 60 (slower pieces), 64 (grace), 67 (queue), 35 (grace + queue); the 100 ms planner misses 0–5.6.
+(Collision stops are not counted as missed decisions; an earlier count included them, see below.)
 Cyan (southern start) scored 50.0% in every run.
 
 ## Interpretation

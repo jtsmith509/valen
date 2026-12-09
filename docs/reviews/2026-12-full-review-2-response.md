@@ -59,3 +59,11 @@ code first. Status: **fixed** (changed and tested), **partial** (main risk addre
   under the board (the default touch control; buttons or none are options). A tap on the pad stops.
 - Browser checks (`pnpm e2e`) run in CI.
 - New known issue: equal expert bots can settle into trading the same squares forever on some boards.
+
+## Codex review of PR 8
+
+- **P2: collision stops counted as missed decisions.** Correct: a piece blocked at a junction stops, and the
+  harness counted that as a missed decision. `missedDecisions()` now skips stops that come with a `blocked` event
+  for the same piece (unit test fails on the old counting). All decision-density, junction-rule and anti-snowball
+  runs were repeated: the missed-decision counts fell slightly (for example 150 → 149 for the 240 ms planner on
+  advanced boards, 8.5 → 5.6 for the 100 ms planner) and every other figure is unchanged.
