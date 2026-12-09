@@ -205,7 +205,7 @@ export function combinedTraversals(s: ArcadeState): number {
 export function plateau(s: ArcadeState): number {
   const tp = s.rules.timedPlateaus;
   if (!tp) return plateauIndex(s.rules, combinedTraversals(s));
-  // Timed plateaus (decision 0020): equal shares of the match's time limit, or one per untimedTicks if untimed.
+  // Timed plateaus (decision 0022): equal shares of the match's time limit, or one per untimedTicks if untimed.
   const i =
     s.durationTicks === null ? Math.floor(s.tick / tp.untimedTicks) : Math.floor((s.tick * tp.count) / s.durationTicks);
   return Math.min(tp.count - 1, i);

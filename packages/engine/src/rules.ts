@@ -79,7 +79,7 @@ export interface ArcadeRules {
    */
   readonly plateauTraversalTicks?: readonly number[];
   /**
-   * Timed plateaus (decision 0020): when set, plateaus come from the match clock instead of combined traversals.
+   * Timed plateaus (decision 0022): when set, plateaus come from the match clock instead of combined traversals.
    * A timed match has `count` plateaus, each an equal share of its time limit (plateau i from tick
    * floor(i * limit / count)); an untimed match climbs one plateau every `untimedTicks`, up to the last.
    * `plateauTraversalTicks` then needs `count` entries and `plateauThresholds` is unused.
@@ -264,7 +264,7 @@ export const MICRO_RAMP_RULES_V0_2 = experimental(
  * the game … the speed difference between the plateaus needs to be more noticeable and dramatic"). Each plateau
  * is a tenth of the match's time limit (6 s in a one-minute game); untimed matches climb one every 12 s. Pieces
  * get about 15% faster each plateau: 300, 260, 220, 180, 160, 140, 120, 100, 80, 60 ms per square. Standard
- * rules otherwise. The web app's default (decision 0020).
+ * rules otherwise. The web app's default (decision 0022).
  */
 export const MICRO_RAMP_RULES_V0_3 = experimental(
   "micro-ramp",

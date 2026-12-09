@@ -791,7 +791,7 @@ describe("experimental speed ramp by plateau", () => {
   });
 });
 
-describe("ten timed plateaus (decision 0020)", () => {
+describe("ten timed plateaus (decision 0022)", () => {
   const TIMED = RULESETS["micro-ramp@0.3.0"]!;
 
   it("splits a timed match into ten equal plateaus, each with its own speed", () => {

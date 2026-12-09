@@ -340,15 +340,15 @@ async function run(browser: Browser) {
     const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
     const rules = menu(page, "Rules");
     await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice`);
-    check((await rules.inputValue()) === "micro-ramp@0.2.0", "Novice opponent defaults to the slow-start ramp");
+    check((await rules.inputValue()) === "micro-ramp@0.3.0", "Novice opponent defaults to the slow-start ramp");
     check(
       JSON.stringify(await rules.optionValues()) ===
-        JSON.stringify(["micro-ramp@0.2.0", "micro@0.1.0", "micro-slow@0.1.0"]),
+        JSON.stringify(["micro-ramp@0.3.0", "micro@0.1.0", "micro-slow@0.1.0"]),
       "the Rules menu offers only the ramp, standard and slower pieces",
     );
     await menu(page, "Opponent").selectOption("expert");
     await page.waitForTimeout(250);
-    check((await rules.inputValue()) === "micro-ramp@0.2.0", "Expert opponent uses the same ramp");
+    check((await rules.inputValue()) === "micro-ramp@0.3.0", "Expert opponent uses the same ramp");
     await rules.selectOption("micro-slow@0.1.0");
     await menu(page, "Opponent").selectOption("beginner");
     await page.waitForTimeout(250);
@@ -406,10 +406,10 @@ async function run(browser: Browser) {
     await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice&rules=micro-grace@0.1.0`);
     const rules = menu(page, "Rules");
     check((await page.locator(".lag", { hasText: "withdrawn" }).count()) === 1, "a withdrawn link says why");
-    check((await rules.inputValue()) === "micro-ramp@0.2.0", "a withdrawn link falls back to the default rules");
+    check((await rules.inputValue()) === "micro-ramp@0.3.0", "a withdrawn link falls back to the default rules");
     await menu(page, "Opponent").selectOption("expert");
     await page.waitForTimeout(250);
-    check((await rules.inputValue()) === "micro-ramp@0.2.0", "after a withdrawn link, the rules stay on the default");
+    check((await rules.inputValue()) === "micro-ramp@0.3.0", "after a withdrawn link, the rules stay on the default");
     // The footer describes the actual time limit.
     await menu(page, "Time").selectOption("none");
     await page.waitForTimeout(250);
