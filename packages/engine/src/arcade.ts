@@ -81,6 +81,8 @@ export interface ArcadeState {
   pieces: Piece[];
   stats: [PlayerStats, PlayerStats];
   dominance: { player: PlayerId | null; ticks: number };
+  /** Square-ticks held so far (each tick adds each player's square count). Used by "held" scoring. */
+  held: [number, number];
   result: MatchResult | null;
   /** Events produced by the most recent tick (for presentation only). */
   events: GameEvent[];
@@ -164,6 +166,7 @@ export function createMatch(rules: ArcadeRules, board: Board, options: MatchOpti
     ],
     stats: [emptyStats(), emptyStats()],
     dominance: { player: null, ticks: 0 },
+    held: [0, 0],
     result: null,
     events: [],
   };
@@ -182,6 +185,7 @@ export function cloneState(s: ArcadeState): ArcadeState {
     pieces: s.pieces.map((p) => ({ ...p })),
     stats: [{ ...s.stats[0] }, { ...s.stats[1] }],
     dominance: { ...s.dominance },
+    held: [s.held[0], s.held[1]],
     events: [...s.events],
   };
 }
@@ -395,6 +399,10 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
   }
 
   applyTerritory(s);
+  if (s.rules.scoring === "held") {
+    s.held[0] += s.counts[0];
+    s.held[1] += s.counts[1];
+  }
   s.tick++;
   evaluateTerminal(s);
   return s;
@@ -488,6 +496,7 @@ function applyTerritory(s: ArcadeState): void {
 export function guardedCells(s: ArcadeState, player: PlayerId): number[] {
   const r = s.rules.guardRadius ?? 0;
   if (r <= 0) return [];
+  if (s.rules.guardWhileStopped && pieceOf(s, player).heading !== null) return [];
   const d = distancesFrom(s.board, pieceOf(s, player).cell);
   const out: number[] = [];
   d.forEach((x, c) => {
@@ -614,7 +623,7 @@ function evaluateTerminal(s: ArcadeState): void {
     return;
   }
   if (s.durationTicks !== null && s.tick >= s.durationTicks) {
-    const [a, b] = s.counts;
+    const [a, b] = rules.scoring === "held" ? s.held : s.counts;
     s.result = { winner: a === b ? null : a > b ? 0 : 1, reason: "time", tick: s.tick, counts: [a, b] };
   }
 }
@@ -645,7 +654,8 @@ export function canonicalState(s: ArcadeState): string {
     // Appended only when present, so canonical states (and pinned replays) of rulesets without a ramp are unchanged.
     ...(r.plateauTraversalTicks ? [`ramp${r.plateauTraversalTicks.join(",")}`] : []),
     ...(r.territory ? [`terr${JSON.stringify(r.territory)}`] : []),
-    ...(r.guardRadius ? [`guard${r.guardRadius}`] : []),
+    ...(r.guardRadius ? [`guard${r.guardRadius}${r.guardWhileStopped ? "still" : ""}`] : []),
+    ...(r.scoring === "held" ? [`held${s.held[0]},${s.held[1]}`] : []),
   ].join("/");
   const board = `${s.board.width}x${s.board.height}:${s.board.masks.map((m) => m.toString(16)).join("")}:${s.board.starts.join(",")}`;
   const pcs = s.pieces.map(

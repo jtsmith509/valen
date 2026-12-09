@@ -51,6 +51,14 @@ export interface ArcadeRules {
    * steps of your piece does not take it. Judged from where the pieces stood before the tick's moves.
    */
   readonly guardRadius?: number;
+  /** Guard zone only while the piece is stopped (guarding is a choice that costs movement). */
+  readonly guardWhileStopped?: boolean;
+  /**
+   * Scoring (default "count": squares held at the end). "held": the time result goes to the player with more
+   * square-ticks over the whole match (every tick adds each player's square count), so holding squares longer
+   * counts, and a raid that is soon taken back is worth little. Dominance is unchanged.
+   */
+  readonly scoring?: "count" | "held";
   /**
    * Decision-density experiments (docs/experiments/2026-12-decision-density.md). Omitted = off.
    * junctionGraceTicks: a piece that stops at a junction because it has no usable queued turn holds there
@@ -253,6 +261,24 @@ export const MICRO_GUARD2_RULES_V0_1 = experimental("micro-guard2", "Guard zone,
   guardRadius: 2,
 });
 
+/** Stronger defence rules, searched after the guard zones (decision 0013). */
+export const MICRO_GUARD3_RULES_V0_1 = experimental("micro-guard3", "Guard zone, 3 steps (experimental)", {
+  guardRadius: 3,
+});
+export const MICRO_GUARD_STILL_RULES_V0_1 = experimental(
+  "micro-guard-still",
+  "Guard zone while standing still (experimental)",
+  { guardRadius: 2, guardWhileStopped: true },
+);
+export const MICRO_HELD_RULES_V0_1 = experimental("micro-held", "Score by time held (experimental)", {
+  scoring: "held",
+});
+export const MICRO_HELD_GUARD2_RULES_V0_1 = experimental(
+  "micro-held-guard2",
+  "Score by time held, guard zone 2 steps (experimental)",
+  { scoring: "held", guardRadius: 2 },
+);
+
 /** Every playable ruleset by `id@version`. Look rulesets up with `getRuleset`, which ignores inherited keys. */
 export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
   Object.fromEntries(
@@ -282,6 +308,10 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_ENCLOSE_ALL_RULES_V0_1,
       MICRO_GUARD_RULES_V0_1,
       MICRO_GUARD2_RULES_V0_1,
+      MICRO_GUARD3_RULES_V0_1,
+      MICRO_GUARD_STILL_RULES_V0_1,
+      MICRO_HELD_RULES_V0_1,
+      MICRO_HELD_GUARD2_RULES_V0_1,
     ].map((r) => [`${r.id}@${r.version}`, r]),
   ),
 );

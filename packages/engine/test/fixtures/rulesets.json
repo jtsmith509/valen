@@ -587,5 +587,95 @@
       3200
     ],
     "guardRadius": 2
+  },
+  "micro-guard3@0.1.0": {
+    "id": "micro-guard3",
+    "version": "0.1.0",
+    "name": "Guard zone, 3 steps (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "guardRadius": 3
+  },
+  "micro-guard-still@0.1.0": {
+    "id": "micro-guard-still",
+    "version": "0.1.0",
+    "name": "Guard zone while standing still (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "guardRadius": 2,
+    "guardWhileStopped": true
+  },
+  "micro-held@0.1.0": {
+    "id": "micro-held",
+    "version": "0.1.0",
+    "name": "Score by time held (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "scoring": "held"
+  },
+  "micro-held-guard2@0.1.0": {
+    "id": "micro-held-guard2",
+    "version": "0.1.0",
+    "name": "Score by time held, guard zone 2 steps (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "scoring": "held",
+    "guardRadius": 2
   }
 }

@@ -20,6 +20,7 @@ export function mirrorState(s: ArcadeState): ArcadeState {
     return o === NEUTRAL ? NEUTRAL : 1 - o;
   });
   m.counts = [s.counts[1], s.counts[0]];
+  m.held = [s.held[1], s.held[0]];
   m.claimedAt = s.claimedAt.map((_, c) => s.claimedAt[rot(c)] as number);
   m.breach = s.breach.map((_, c) => {
     const o = s.breach[rot(c)] as number;
