@@ -1,6 +1,16 @@
 # Attack and defence styles (2026-12-09)
 
-## Answer first
+## Update: the right kind of defence pays
+
+Defence that **marks the opposing piece** pays, under the standard rules, with no new rule. A raider that also
+stays close to Amber's piece (the "chase" term: shadow it, block it, retake right behind it) beats the pure
+raider 56–71% on every ruleset and board style tested, and an "interceptor" (balanced attack plus marking) is
+level with the pure raider. Defence that guards *squares* (stay near your own ground) still only beats weak
+players. So Josh's intent holds once defence means marking the attacker, not guarding territory: pure defence
+of territory beats only weaker players, while the strongest players raid and mark at the same time. See
+"Follow-up: marking the opposing piece" at the end.
+
+## First answer (defence as guarding your own squares)
 
 Under every ruleset and board style tested, **pure attack wins**. The raider style (high value on retaking enemy
 squares, no defence term) beats every other style, including attack-first players with a small defence term. Pure
@@ -112,3 +122,20 @@ answer is the same. Two explanations remain: one piece cannot block a board full
 goes decides what the defender loses (the lesson curator found that holding still rarely saves anything); or the
 bots' defence (stay close to your own squares) is the wrong kind of defence. Raw tables:
 [advanced](attack-defense-styles-search-advanced.md), [hubs](attack-defense-styles-search-hubs.md).
+
+## Follow-up: marking the opposing piece
+
+A different kind of defence: the AI's plans are charged `chaseWeight / 8` per path step between the plan's end and
+the opposing piece, so it shadows the other piece (blocking it in corridors and retaking right behind it).
+**Interceptor**: balanced attack (`enemyWeight` 1.4) with `chaseWeight` 1.0. **Raider + chase**: the raider with
+`chaseWeight` 0.3 or 0.6. `pnpm sim:styles 40 <advanced|hubs> --chase --rules=micro@0.1.0,micro-slow@0.1.0`.
+
+| Rules, boards | Raider+chase 0.3 vs Raider | Raider+chase 0.6 vs Raider | Interceptor vs Raider | Interceptor vs Beginner / Novice |
+| --- | ---: | ---: | ---: | ---: |
+| standard, advanced | 56% | 59% | 50% | 100% / 100% |
+| standard, hubs | 65% | 71% | 43% | 100% / 100% |
+| slower pieces, advanced | 59% | 65% | 39% | 100% / 100% |
+| slower pieces, hubs | 56% | 56% | 58% | 100% / 100% |
+
+This is the first defence that adds to a strong attack. Raw tables:
+[advanced](attack-defense-styles-chase-advanced.md), [hubs](attack-defense-styles-chase-hubs.md).

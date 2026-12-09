@@ -87,10 +87,8 @@ async function main() {
     out.push(`| | ${cols.map((c) => LABEL[c] ?? LABEL_EXTRA[c]).join(" | ")} |`);
     out.push(`| --- | ${cols.map(() => "---:").join(" | ")} |`);
     const rows = [
-      "defender",
-      "raider",
-      "balanced",
-      ...COMPETITORS.filter((c) => c.id.startsWith("raider-guard")).map((c) => c.id),
+      ...STYLE_PROFILES.map((p) => p.id),
+      ...COMPETITORS.filter((c) => c.id.startsWith("raider-")).map((c) => c.id),
     ];
     for (const row of rows) {
       const cells = cols.map((col) => {
