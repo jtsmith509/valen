@@ -441,6 +441,23 @@ describe("territory forecasts follow the engine (review 3, H2)", () => {
     expect(value("micro-trail-revert@0.1.0")).toBeGreaterThan(value("micro-trail@0.1.0"));
     expect(value("micro-trail-steal@0.1.0")).toBeGreaterThan(value("micro-trail-revert@0.1.0"));
   });
+
+  it("open trails: entering a square of a trail it cuts still claims it, as a neutral square", () => {
+    // Amber's provisional trail on 2 and 3. Claiming both is worth one more neutral square than claiming one.
+    const s = createMatch({ ...RULESETS["micro-trail@0.1.0"]!, dominanceCells: 6 }, corridor(6, [1, 5]));
+    for (const c of [2, 3]) {
+      s.owner[c] = 1;
+      s.provisional[c] = 1;
+    }
+    s.counts = [1, 3];
+    const ai = new ArcadeAi(0, profile, 1) as unknown as {
+      territoryGain: (s: ArcadeState, claimed: Set<number>, opp: number, secured: number, end: number) => number;
+    };
+    const w = profile.enemyWeight;
+    const one = w + ai.territoryGain(s, new Set([2]), 5, 0, 2);
+    const both = 2 * w + ai.territoryGain(s, new Set([2, 3]), 5, 0, 3);
+    expect(both - one).toBeCloseTo(1, 9);
+  });
 });
 
 describe("arrival forecasts match the engine at shield and fortify boundaries (review 3, M5)", () => {

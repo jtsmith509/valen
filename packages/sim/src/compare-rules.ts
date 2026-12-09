@@ -253,7 +253,8 @@ async function main() {
     return share(led.filter((g) => g.halfA > g.halfB !== (g.scoreA === 1)).length, led.length);
   });
   metric("Decided games with a cut, lost by the side cut first", (rr) => {
-    const cut = done(rr).filter((g) => g.firstCut !== null && g.scoreA !== 0.5);
+    // Games whose first cut hit both sides on the same tick have no side cut first and are left out.
+    const cut = done(rr).filter((g) => (g.firstCut === "a" || g.firstCut === "b") && g.scoreA !== 0.5);
     return share(cut.filter((g) => (g.firstCut === "a") === (g.scoreA === 0)).length, cut.length);
   });
   out.push("");

@@ -63,8 +63,11 @@ export interface GameRecord {
   readonly halfB: number;
   /** Whether the game reached half time (otherwise halfA/halfB are the final counts). */
   readonly reachedHalf: boolean;
-  /** Territory rules: which competitor suffered the game's first cut (squares lost to supply or a trail cut). */
-  readonly firstCut: "a" | "b" | null;
+  /**
+   * Territory rules: which competitor suffered the game's first cut (squares lost to supply or a trail cut), or
+   * "both" when both were first cut on the same tick.
+   */
+  readonly firstCut: "a" | "b" | "both" | null;
 }
 
 export interface PlayOptions {
@@ -98,7 +101,7 @@ export function playGame(
   const enclosed = [0, 0];
   const halfTick = Math.floor((s.durationTicks ?? maxTicks) / 2);
   let half: readonly number[] | null = null;
-  let firstCut: number | null = null;
+  let firstCut: "0" | "1" | "both" | null = null;
   while (!s.result && s.tick < maxTicks) {
     if (s.tick === halfTick) half = [...s.counts];
     const queuedBefore = s.pieces.map((p) => p.queued);
@@ -107,13 +110,17 @@ export function playGame(
     s.pieces.forEach((p, i) => {
       if (p.queued !== null && p.queued !== queuedBefore[i]) second[i] = (second[i] as number) + 1;
     });
+    const cutThisTick = new Set<number>();
     for (const e of s.events) {
       if (e.type === "cut") {
         cutLoss[e.player] = (cutLoss[e.player] as number) + 1;
-        firstCut ??= e.player;
+        cutThisTick.add(e.player);
       }
       if (e.type === "enclosed") enclosed[e.player] = (enclosed[e.player] as number) + 1;
     }
+    // Events within a tick have no chronological order: both sides cut on the first cut tick is "both".
+    if (firstCut === null && cutThisTick.size > 0)
+      firstCut = cutThisTick.size === 2 ? "both" : cutThisTick.has(0) ? "0" : "1";
   }
   const reachedHalf = half !== null;
   half ??= [...s.counts];
@@ -139,7 +146,7 @@ export function playGame(
     halfA: half[aSide] as number,
     halfB: half[1 - aSide] as number,
     reachedHalf,
-    firstCut: firstCut === null ? null : firstCut === aSide ? "a" : "b",
+    firstCut: firstCut === null || firstCut === "both" ? firstCut : Number(firstCut) === aSide ? "a" : "b",
   };
 }
 

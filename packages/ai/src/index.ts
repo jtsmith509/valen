@@ -433,8 +433,9 @@ export class ArcadeAi {
           // neutral: the opponent loses it; cutter: it becomes ours; revert: ours again if it was ours before.
           const ours = rule.lost === "cutter" || (rule.lost === "revert" && s.prevOwner[c] === me);
           gain += ours ? 1 + w : 1;
-          // The plan valued claiming this square as an enemy square, but the cut resolves first.
-          if (claimed.has(c)) gain -= w;
+          // The plan valued claiming this square as an enemy square, but the cut resolves first: entering it
+          // then claims a neutral square (worth 1), or nothing more if the cut already made it ours.
+          if (claimed.has(c)) gain += (ours ? 0 : 1) - w;
         }
       }
       gain += 0.5 * secured; // securing the trail is worth part of what it would cost to lose it
