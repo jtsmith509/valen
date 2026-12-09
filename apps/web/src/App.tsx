@@ -23,6 +23,7 @@ import {
   defaultRulesFor,
   GameController,
   type MatchSetup,
+  MENU_RULES,
   parseSeed,
   parseTimeLimit,
   randomSeed,
@@ -118,7 +119,8 @@ function readInitialSetup(): MatchSetup {
 }
 
 const RULE_LABELS: Record<string, string> = {
-  "micro@0.1.0": "Standard: stop at junctions",
+  "micro-ramp@0.2.0": "Slow start, speeding up to standard",
+  "micro@0.1.0": "Standard speed throughout",
   "micro-slow-enclose@0.1.0": "Slower pieces + enclosure of neutral squares",
   "micro-slowqueue-enclose@0.1.0": "Slower pieces + two-turn queue + enclosure",
   "micro-rush@0.1.0": "Fast ramp: speeds up each plateau to full speed",
@@ -129,7 +131,7 @@ const RULE_LABELS: Record<string, string> = {
   "micro-shield@0.1.0": "Shield fresh claims",
   "micro-slowraid@0.1.0": "Slower on enemy ground",
   "micro-antisnowball@0.1.0": "All three anti-snowball rules",
-  "micro-slow@0.1.0": "Slower pieces (240 ms per square)",
+  "micro-slow@0.1.0": "Slower pieces throughout (240 ms per square)",
   "micro-grace@0.2.0": "Grace pause at junctions",
   "micro-queue2@0.1.0": "Queue turns two junctions ahead",
   "micro-flow@0.2.0": "Grace pause + two-turn queue",
@@ -752,7 +754,7 @@ export function App() {
                     afterSetting();
                   }}
                 >
-                  {Object.keys(RULESETS).map((key) => (
+                  {(MENU_RULES.includes(setup.rules) ? MENU_RULES : [...MENU_RULES, setup.rules]).map((key) => (
                     <option key={key} value={key}>
                       {RULE_LABELS[key] ?? RULESETS[key]?.name}
                       {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}

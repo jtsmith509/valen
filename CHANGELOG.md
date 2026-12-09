@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Slow start speeding up to standard, as the default (decision 0018)
+
+- Engine: `micro-ramp@0.2.0`: 240, 220, 180, 140 ms per square in plateaus I–IV, then the standard 120 ms.
+- Web: it is the default against every opponent (replaces slower pieces against Beginner and Novice only). The
+  Rules menu offers only the ramp, standard speed and slower pieces; links to other rulesets still open them.
+- How to play mentions that pieces start slow and speed up.
+
 ### Lessons step by step (decision 0017)
 
 - Lessons now start with a Basics chapter: six one-idea steps on tiny boards (your piece, claim squares,

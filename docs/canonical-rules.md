@@ -167,6 +167,11 @@ The mirrored-fairness property test covers each of these rulesets.
 (`plateauTraversalTicks` [12, 12, 11, 10, 9, 8, 8, 8]: ticks per square in plateaus I to VIII, shared by both
 pieces because plateaus come from combined traversals).
 
+## Default ruleset (decision 0018)
+
+`micro-ramp@0.2.0` is `micro@0.1.0` with `traversalTicks` 12 and `plateauTraversalTicks` [12, 11, 9, 7, 6, 6, 6, 6]:
+240, 220, 180 and 140 ms per square in plateaus I to IV, then the standard 120 ms from plateau V on.
+
 ## Experimental territory-weakness rulesets (decision 0012)
 
 Each is `micro@0.1.0` plus a `territory` rule. After each tick's movement and claims:
