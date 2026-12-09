@@ -68,3 +68,21 @@ A rule where your piece's position protects squares, so that a good route both r
 a **guard zone**, in which the opponent cannot claim squares within one step of your piece. Every route then
 defends something, and the skill is choosing routes that raid while keeping the guard where it matters. This is a
 proposal, not tested.
+
+## Follow-up: guard zones (Josh chose to try them, 2026-12-09)
+
+`micro-guard@0.1.0` (radius 1) and `micro-guard2@0.1.0` (radius 2): an opponent entering one of your squares within
+that many path steps of your piece does not take it. The AI knows the rule (it does not value guarded enemy squares,
+and counts its own squares inside its guard as safe). Same round robin, 40 seeds:
+
+| Rules, boards | Raider vs Balanced | Raider vs Raider+guard 0.15 / 0.3 | Defender vs Beginner / Novice | Defender vs Greedy |
+| --- | ---: | ---: | ---: | ---: |
+| guard 1, advanced | 99% | 69% / 80% | 91% / 64% | 3% |
+| guard 1, hubs | 88% | 58% / 64% | 95% / 74% | 6% |
+| guard 2, advanced | 90% | 49% / 76% | 86% / 75% | 3% |
+| guard 2, hubs | 96% | 63% / 60% | 94% / 73% | 5% |
+
+Guard zones do not change the picture: pure attack still wins, and pure defence still beats only Beginner and
+Novice. Part of the reason is that the raider's piece guards whatever it passes for free, so it already attacks
+and defends at once without trying; a deliberate defence term adds nothing on top. Raw tables:
+[advanced](attack-defense-styles-guard-advanced.md), [hubs](attack-defense-styles-guard-hubs.md).
