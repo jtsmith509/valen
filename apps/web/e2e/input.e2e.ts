@@ -566,6 +566,23 @@ async function run(browser: Browser) {
   }
 
   {
+    // Codex review (PR 28): where the smallest board and the controls cannot all fit (820x480 with the button pad),
+    // the screen scrolls instead of clipping the bottom controls.
+    const page = await browser.newPage({ viewport: { width: 820, height: 480 }, hasTouch: true, isMobile: true });
+    await page.goto(url("micro@0.1.0"));
+    await menu(page, "Touch").selectOption("buttons");
+    const app = await page.evaluate(() => {
+      const el = document.querySelector(".app.play") as HTMLElement;
+      return { overflow: getComputedStyle(el).overflowY, content: el.scrollHeight, box: el.clientHeight };
+    });
+    check(
+      app.content <= app.box || app.overflow === "auto" || app.overflow === "scroll",
+      `820x480 buttons: controls below the screen can be scrolled to (${JSON.stringify(app)})`,
+    );
+    await page.close();
+  }
+
+  {
     // A board that comes out exactly 300 px wide on a 1x screen (the canvas's default width) is still sized square.
     const page = await browser.newPage({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
     await page.goto(url("micro@0.1.0"));

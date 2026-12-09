@@ -934,7 +934,8 @@ select {
   .app.play {
     height: 100svh;
     min-height: 0;
-    overflow: hidden;
+    /* When even the smallest board and the controls cannot fit (short, wide windows), scroll rather than clip. */
+    overflow-y: auto;
     padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
   .app.play > * {
