@@ -246,19 +246,22 @@ async function run(browser: Browser) {
     }
     await page.close();
   }
-
-  {
-    // With the coach's numbers open on a phone, the lesson text scrolls inside its own column: the board stays
-    // whole and on screen, and the last button can still be reached.
-    const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
+  // With the coach's numbers open on a phone, the lesson text scrolls inside its own column: the board stays
+  // whole and on screen, and the last button can still be reached.
+  // Play-test (Codex, 2026-12-09): with the hint open too, the board keeps a playable size and Start over / Skip
+  // stay on screen without scrolling the text.
+  for (const [w, h] of [
+    [375, 667],
+    [390, 844],
+  ] as const) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
     await page.goto(`${url("micro@0.1.0")}&view=lessons`);
     await page.waitForTimeout(800);
     await page.getByRole("button", { name: "Attack and defence" }).click();
     await page.waitForTimeout(2500);
     await page.getByRole("button", { name: "Show the coach's numbers" }).click();
+    await page.getByRole("button", { name: "Hint (H)" }).click();
     await page.waitForTimeout(300);
-    const skip = page.getByRole("button", { name: "Skip" });
-    await skip.scrollIntoViewIfNeeded();
     const fit = await page.evaluate(() => {
       const c = document.querySelector("canvas.board")?.getBoundingClientRect();
       const b = [...document.querySelectorAll("button")].find((x) => x.textContent === "Skip")?.getBoundingClientRect();
@@ -276,10 +279,10 @@ async function run(browser: Browser) {
       fit.scroll <= fit.inner + 1 &&
         fit.boardTop >= 0 &&
         fit.boardBottom <= fit.inner + 1 &&
-        fit.boardHeight >= 140 &&
+        fit.boardHeight >= 240 &&
         fit.skipBottom <= fit.boardTop + 1 &&
         fit.skipTop >= 0,
-      `375x667 coach's numbers open: board whole and on screen, buttons reachable (${JSON.stringify(fit)})`,
+      `${w}x${h} coach's numbers and hint open: board whole and on screen, buttons on screen (${JSON.stringify(fit)})`,
     );
     await page.close();
   }
@@ -456,6 +459,47 @@ async function run(browser: Browser) {
     );
     await page.getByRole("button", { name: "How to play" }).click();
     check((await page.locator(".intro").count()) === 1, "How to play opens from the game");
+    await page.close();
+  }
+
+  {
+    // Play-test (Codex, 2026-12-09): reopening How to play during a match and pressing its button goes back to the
+    // same match, paused, instead of dealing a new board. With no time limit, step 5 does not talk about time.
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(url("micro@0.1.0"));
+    await afterCountdown(page);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(1500);
+    const before = await page.locator(".time").textContent();
+    await page.getByRole("button", { name: "How to play" }).click();
+    const back = page.getByRole("button", { name: "Back to the match" });
+    check((await back.count()) === 1, "How to play offers Back to the match while a match is under way");
+    await back.click();
+    check((await page.locator(".time").textContent()) === before, `the match is kept (clock ${before})`);
+    check((await page.locator(".overlay .title", { hasText: "Paused" }).count()) === 1, "the match waits, paused");
+    await menu(page, "Time").selectOption("none");
+    await page.getByRole("button", { name: "How to play" }).click();
+    const win = (await page.locator(".intro-step").nth(4).textContent()) ?? "";
+    check(!win.includes("time runs out"), `No limit: step 5 does not mention time running out (${win})`);
+    await page.close();
+  }
+
+  // Play-test (Codex, 2026-12-09): with a mouse and the button pad, New board / Restart / Pause / Resign stay on
+  // screen without scrolling.
+  for (const [w, h] of [
+    [1280, 900],
+    [1280, 720],
+    [1024, 768],
+  ] as const) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    await page.addInitScript(() => window.localStorage.setItem("valen.touchpad", "on"));
+    await page.goto(url("micro@0.1.0"));
+    const pad = await page.locator(".dpad").count();
+    const actions = (await page.locator(".actions").boundingBox())!;
+    check(
+      pad === 1 && actions.y + actions.height <= h,
+      `${w}x${h} button pad: the match buttons stay on screen (bottom at ${actions.y + actions.height})`,
+    );
     await page.close();
   }
 

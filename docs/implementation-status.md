@@ -38,6 +38,9 @@ Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-str
 `micro-ramp@0.2.0` (240 ms per square speeding up to the standard 120 ms) is the default against every opponent, and
 the Rules menu offers only it, `micro` and `micro-slow` (decision 0018; replaces the per-opponent default of decision 0010).
 
+Play-test 1 (Codex, 2026-12-09) fixes are in: How to play keeps a match under way, untimed and time-held rule text,
+the desktop button pad and the phone lesson layout (`docs/reviews/2026-12-codex-playtest-1-response.md`).
+
 ## Measured AI ladder (16 games per pairing, paired seeds, swapped sides)
 
 Win share of the row profile: novice beats beginner 100%; intermediate beats novice 100%;

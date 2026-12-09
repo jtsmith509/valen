@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Play-test 1 fixes (Codex, docs/reviews/2026-12-codex-playtest-1.md)
+
+- How to play no longer throws away a match under way: its button reads Back to the match and returns to it, paused.
+- With no time limit, How to play step 5 says how an untimed match is won instead of "When time runs out".
+- Time-held scoring (links only): the rules footer says squares × seconds decides, not the final territory.
+- Wide screens with a mouse: the button pad is compact and the board leaves room, so New board / Restart / Pause /
+  Resign stay on screen (1280 × 900: bottom at 882 px).
+- Phone lessons: the board keeps a playable size and only the lesson text scrolls; Start over and Skip stay on
+  screen with the coach's numbers and hint open. A board exactly 300 px wide no longer draws at half height.
+
 ### Slow start speeding up to standard, as the default (decision 0018)
 
 - Engine: `micro-ramp@0.2.0`: 240, 220, 180, 140 ms per square in plateaus I–IV, then the standard 120 ms.

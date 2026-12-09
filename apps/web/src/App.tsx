@@ -266,7 +266,7 @@ export function App() {
       if (canvas && wrap) {
         const size = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight));
         const dpr = window.devicePixelRatio || 1;
-        if (canvas.width !== size * dpr) {
+        if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
           canvas.width = size * dpr;
           canvas.height = size * dpr;
           canvas.style.width = `${size}px`;
@@ -487,6 +487,8 @@ export function App() {
   const domFrac = dom.player === null ? 0 : dom.ticks / s.rules.dominanceTicks;
   const countdown = game.countdownMs > 0 ? Math.ceil(game.countdownMs / 800) : 0;
   const result = s.result;
+  /** A match has started and not finished: leaving for How to play or Lessons must not throw it away. */
+  const matchInProgress = s.tick > 0 && !result;
   const me = pieceOf(s, 0);
   const pos = `column ${(me.cell % s.board.width) + 1}, row ${Math.floor(me.cell / s.board.width) + 1}`;
   const boardLabel =
@@ -508,6 +510,7 @@ export function App() {
       <IntroView
         reducedMotion={reducedMotion}
         matchMinutes={setup.timeLimit === null ? null : setup.timeLimit / 60}
+        matchInProgress={matchInProgress}
         hidden={hideIntro}
         onHiddenChange={(h) => {
           setHideIntro(h);
@@ -515,7 +518,9 @@ export function App() {
         }}
         onPlay={() => {
           setView("play");
-          newBoard(); // a fresh random board and countdown, not one that ran out behind this page
+          // A match under way is kept (paused, like coming back from Lessons). Otherwise deal a fresh random board
+          // and countdown, not one that ran out behind this page.
+          if (!matchInProgress) newBoard();
         }}
         onLessons={() => {
           setView("lessons");
@@ -856,7 +861,9 @@ export function App() {
         direction early to take that turn at the next junction.{" "}
         {s.durationTicks === null
           ? "With no time limit, the match ends by dominance or resignation."
-          : `The larger territory at the end of ${formatLimit((s.durationTicks * s.rules.tickMs) / 1000)} wins.`}
+          : s.rules.scoring === "held"
+            ? `At the end of ${formatLimit((s.durationTicks * s.rules.tickMs) / 1000)}, the player whose squares were held longest in total (squares × seconds over the whole match) wins, not the larger territory at the end.`
+            : `The larger territory at the end of ${formatLimit((s.durationTicks * s.rules.tickMs) / 1000)} wins.`}
         {s.rules.fortify && (
           <>
             {" "}

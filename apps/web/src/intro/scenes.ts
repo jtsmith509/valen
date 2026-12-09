@@ -33,6 +33,8 @@ export interface Scene {
   id: string;
   title: string;
   text: string;
+  /** Replaces `text` when the match has no time limit (a step that talks about time running out). */
+  untimedText?: string;
   width: number;
   height: number;
   /** Path polylines; consecutive cells are joined. */
@@ -266,6 +268,8 @@ export const SCENES: readonly Scene[] = [
     id: "win",
     title: "Biggest territory wins",
     text: "When time runs out, whoever has more squares wins. Hold almost the whole board (58 of 64 squares) for 3 seconds and you win straight away.",
+    untimedText:
+      "With no time limit, the match goes on until someone holds almost the whole board (58 of 64 squares) for 3 seconds. That player wins.",
     width: 5,
     height: 5,
     paths: [
