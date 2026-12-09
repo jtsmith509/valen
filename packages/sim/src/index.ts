@@ -53,6 +53,14 @@ export interface GameRecord {
   /** Times each competitor filled the second slot of a two-turn queue. */
   readonly secondTurnsA: number;
   readonly secondTurnsB: number;
+  /** Territory rules: squares each competitor lost to cuts (supply or trail) and gained by enclosure. */
+  readonly cutLossA: number;
+  readonly cutLossB: number;
+  readonly enclosedA: number;
+  readonly enclosedB: number;
+  /** Squares held by each competitor at half time (or at the end of a shorter game). */
+  readonly halfA: number;
+  readonly halfB: number;
 }
 
 export interface PlayOptions {
@@ -82,14 +90,24 @@ export function playGame(
   const ai1 = new ArcadeAi(1, (aIsCyan ? b : a).profile, aIsCyan ? seedB : seedA);
   const stops = [0, 0];
   const second = [0, 0];
+  const cutLoss = [0, 0];
+  const enclosed = [0, 0];
+  const halfTick = Math.floor((s.durationTicks ?? maxTicks) / 2);
+  let half: readonly number[] | null = null;
   while (!s.result && s.tick < maxTicks) {
+    if (s.tick === halfTick) half = [...s.counts];
     const queuedBefore = s.pieces.map((p) => p.queued);
     stepMatch(s, [ai0.think(s), ai1.think(s)] as [Command[], Command[]]);
     for (const piece of missedDecisions(s.board, s.events)) stops[piece] = (stops[piece] as number) + 1;
     s.pieces.forEach((p, i) => {
       if (p.queued !== null && p.queued !== queuedBefore[i]) second[i] = (second[i] as number) + 1;
     });
+    for (const e of s.events) {
+      if (e.type === "cut") cutLoss[e.player] = (cutLoss[e.player] as number) + 1;
+      if (e.type === "enclosed") enclosed[e.player] = (enclosed[e.player] as number) + 1;
+    }
   }
+  half ??= [...s.counts];
   const aSide = aIsCyan ? 0 : 1;
   const r = s.result;
   return {
@@ -105,6 +123,12 @@ export function playGame(
     junctionStopsB: stops[1 - aSide] as number,
     secondTurnsA: second[aSide] as number,
     secondTurnsB: second[1 - aSide] as number,
+    cutLossA: cutLoss[aSide] as number,
+    cutLossB: cutLoss[1 - aSide] as number,
+    enclosedA: enclosed[aSide] as number,
+    enclosedB: enclosed[1 - aSide] as number,
+    halfA: half[aSide] as number,
+    halfB: half[1 - aSide] as number,
   };
 }
 
@@ -304,3 +328,4 @@ export function fmtElo(s: Summary): string {
     return s.scoreRate >= 0.5 ? `${e(s.scoreRate)} [≥${e(s.ci95[0])}]` : `${e(s.scoreRate)} [≤${e(s.ci95[1])}]`;
   return `${e(s.scoreRate)} [${e(s.ci95[0])}, ${e(s.ci95[1])}]`;
 }
+export * from "./agent-game.js";

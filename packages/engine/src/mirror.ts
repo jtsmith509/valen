@@ -25,6 +25,14 @@ export function mirrorState(s: ArcadeState): ArcadeState {
     const o = s.breach[rot(c)] as number;
     return o === NEUTRAL ? NEUTRAL : 1 - o;
   });
+  const swapCell = (xs: readonly number[]) =>
+    xs.map((_, c) => {
+      const o = xs[rot(c)] as number;
+      return o === NEUTRAL ? NEUTRAL : 1 - o;
+    });
+  m.provisional = swapCell(s.provisional);
+  m.prevOwner = swapCell(s.prevOwner);
+  m.cutAt = s.cutAt.map((_, c) => s.cutAt[rot(c)] as number);
   m.pieces = s.pieces.map((_, i) => {
     const src = s.pieces[1 - i] as ArcadeState["pieces"][number];
     return {

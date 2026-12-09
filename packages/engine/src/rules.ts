@@ -11,6 +11,23 @@ export type FeatureMaturity = "stable" | "beta" | "experimental" | "disabled" | 
  */
 export type JunctionDefault = "stop" | "straight";
 
+/**
+ * Territory-weakness experiments (docs/experiments/2026-12-territory-weakness.md, decision 0012): rules that make
+ * aggressive expansion open weaknesses the opponent can exploit.
+ * supply: a player's squares count only while a path of their own squares links them to their home square
+ *   (`anchor` "home+piece": or to their piece). Cut-off squares turn neutral after `delayTicks` unless relinked.
+ *   Home squares cannot be taken by the opponent.
+ * trail: squares claimed away from your banked territory are provisional until your piece returns to a banked
+ *   square of yours. If the opponent's piece enters your provisional trail first, the whole trail is lost:
+ *   to neutral, back to the previous owner ("revert"), or to the cutter.
+ * enclosure: a group of at most `maxCells` connected squares that a player has walled off with their own squares
+ *   (no opposing piece inside) becomes theirs. Neutral squares only, unless `takesEnemy`.
+ */
+export type TerritoryRule =
+  | { readonly kind: "supply"; readonly anchor: "home" | "home+piece"; readonly delayTicks: number }
+  | { readonly kind: "trail"; readonly lost: "neutral" | "revert" | "cutter" }
+  | { readonly kind: "enclosure"; readonly maxCells: number; readonly takesEnemy: boolean };
+
 export interface ArcadeRules {
   readonly id: string;
   readonly version: string;
@@ -25,6 +42,8 @@ export interface ArcadeRules {
    * enemyExtraTicks: extra ticks needed to enter a square the opponent owns.
    */
   readonly fortify?: { readonly afterTicks: number };
+  /** Territory-weakness experiment (see `TerritoryRule`). Omitted = off. */
+  readonly territory?: TerritoryRule;
   readonly shieldTicks?: number;
   readonly enemyExtraTicks?: number;
   /**
@@ -185,6 +204,42 @@ export const MICRO_SLOWQUEUE_RULES_V0_1 = experimental(
   { traversalTicks: 12, turnQueue: 2 },
 );
 
+/** Territory-weakness variants (decision 0012). */
+export const MICRO_SUPPLY_RULES_V0_1 = experimental("micro-supply", "Supply lines (experimental)", {
+  territory: { kind: "supply", anchor: "home", delayTicks: 0 },
+});
+export const MICRO_SUPPLY_DELAY_RULES_V0_1 = experimental(
+  "micro-supply-delay",
+  "Supply lines, 1 s to relink (experimental)",
+  { territory: { kind: "supply", anchor: "home", delayTicks: 50 } },
+);
+export const MICRO_SUPPLY_PIECE_RULES_V0_1 = experimental(
+  "micro-supply-piece",
+  "Supply lines to home or piece (experimental)",
+  { territory: { kind: "supply", anchor: "home+piece", delayTicks: 0 } },
+);
+export const MICRO_TRAIL_RULES_V0_1 = experimental("micro-trail", "Open trails (experimental)", {
+  territory: { kind: "trail", lost: "neutral" },
+});
+export const MICRO_TRAIL_REVERT_RULES_V0_1 = experimental(
+  "micro-trail-revert",
+  "Open trails, cut trail reverts (experimental)",
+  { territory: { kind: "trail", lost: "revert" } },
+);
+export const MICRO_TRAIL_STEAL_RULES_V0_1 = experimental(
+  "micro-trail-steal",
+  "Open trails, cutter takes the trail (experimental)",
+  { territory: { kind: "trail", lost: "cutter" } },
+);
+export const MICRO_ENCLOSE_RULES_V0_1 = experimental("micro-enclose", "Enclosure of neutral squares (experimental)", {
+  territory: { kind: "enclosure", maxCells: 12, takesEnemy: false },
+});
+export const MICRO_ENCLOSE_ALL_RULES_V0_1 = experimental(
+  "micro-enclose-all",
+  "Enclosure of any squares (experimental)",
+  { territory: { kind: "enclosure", maxCells: 12, takesEnemy: true } },
+);
+
 /** Every playable ruleset by `id@version`. Look rulesets up with `getRuleset`, which ignores inherited keys. */
 export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
   Object.fromEntries(
@@ -204,6 +259,14 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_PACE200_RULES_V0_1,
       MICRO_SLOWQUEUE_RULES_V0_1,
       MICRO_RAMP_RULES_V0_1,
+      MICRO_SUPPLY_RULES_V0_1,
+      MICRO_SUPPLY_DELAY_RULES_V0_1,
+      MICRO_SUPPLY_PIECE_RULES_V0_1,
+      MICRO_TRAIL_RULES_V0_1,
+      MICRO_TRAIL_REVERT_RULES_V0_1,
+      MICRO_TRAIL_STEAL_RULES_V0_1,
+      MICRO_ENCLOSE_RULES_V0_1,
+      MICRO_ENCLOSE_ALL_RULES_V0_1,
     ].map((r) => [`${r.id}@${r.version}`, r]),
   ),
 );

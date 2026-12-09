@@ -73,6 +73,14 @@ const RULE_LABELS: Record<string, string> = {
   "micro-pace200@0.1.0": "Pieces at 200 ms per square",
   "micro-slowqueue@0.1.0": "Slower pieces + two-turn queue",
   "micro-ramp@0.1.0": "Pieces speed up by plateau",
+  "micro-supply@0.1.0": "Supply lines",
+  "micro-supply-delay@0.1.0": "Supply lines, 1 s to relink",
+  "micro-supply-piece@0.1.0": "Supply lines to home or piece",
+  "micro-trail@0.1.0": "Open trails (cut trail goes neutral)",
+  "micro-trail-revert@0.1.0": "Open trails (cut trail reverts)",
+  "micro-trail-steal@0.1.0": "Open trails (cutter takes the trail)",
+  "micro-enclose@0.1.0": "Enclosure of neutral squares",
+  "micro-enclose-all@0.1.0": "Enclosure of any squares",
 };
 
 const DIR_NAMES: Record<Direction, string> = { [Dir.N]: "north", [Dir.E]: "east", [Dir.S]: "south", [Dir.W]: "west" };
@@ -650,6 +658,40 @@ export function App() {
         )}
         {(s.rules.turnQueue ?? 1) >= 2 && (
           <> While sliding you can queue turns for the next two junctions: the second press sets the second turn.</>
+        )}
+        {s.rules.plateauTraversalTicks && <> Pieces speed up as the plateau rises.</>}
+        {s.rules.territory?.kind === "supply" && (
+          <>
+            {" "}
+            Supply lines: your squares count only while a path of your own squares links them to your home square
+            (ringed){s.rules.territory.anchor === "home+piece" ? " or to your piece" : ""}. Cut-off squares (dotted)
+            turn neutral
+            {s.rules.territory.delayTicks > 0
+              ? ` after ${(s.rules.territory.delayTicks * s.rules.tickMs) / 1000}s unless you relink them`
+              : " at once"}
+            . Home squares cannot be taken.
+          </>
+        )}
+        {s.rules.territory?.kind === "trail" && (
+          <>
+            {" "}
+            Open trails: squares you claim away from your own territory are provisional (striped) until your piece gets
+            back onto a square of yours. If the opponent's piece crosses your trail first, you lose all of it
+            {s.rules.territory.lost === "cutter"
+              ? " to them"
+              : s.rules.territory.lost === "revert"
+                ? " back to its previous owners"
+                : " to neutral"}
+            .
+          </>
+        )}
+        {s.rules.territory?.kind === "enclosure" && (
+          <>
+            {" "}
+            Enclosure: wall off a group of up to {s.rules.territory.maxCells}{" "}
+            {s.rules.territory.takesEnemy ? "" : "neutral "}squares with your own squares (no enemy piece inside) and it
+            becomes yours at once.
+          </>
         )}
       </footer>
     </div>

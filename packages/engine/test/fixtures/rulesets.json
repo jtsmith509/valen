@@ -338,5 +338,210 @@
       8,
       8
     ]
+  },
+  "micro-supply@0.1.0": {
+    "id": "micro-supply",
+    "version": "0.1.0",
+    "name": "Supply lines (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "territory": {
+      "kind": "supply",
+      "anchor": "home",
+      "delayTicks": 0
+    }
+  },
+  "micro-supply-delay@0.1.0": {
+    "id": "micro-supply-delay",
+    "version": "0.1.0",
+    "name": "Supply lines, 1 s to relink (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "territory": {
+      "kind": "supply",
+      "anchor": "home",
+      "delayTicks": 50
+    }
+  },
+  "micro-supply-piece@0.1.0": {
+    "id": "micro-supply-piece",
+    "version": "0.1.0",
+    "name": "Supply lines to home or piece (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "territory": {
+      "kind": "supply",
+      "anchor": "home+piece",
+      "delayTicks": 0
+    }
+  },
+  "micro-trail@0.1.0": {
+    "id": "micro-trail",
+    "version": "0.1.0",
+    "name": "Open trails (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "territory": {
+      "kind": "trail",
+      "lost": "neutral"
+    }
+  },
+  "micro-trail-revert@0.1.0": {
+    "id": "micro-trail-revert",
+    "version": "0.1.0",
+    "name": "Open trails, cut trail reverts (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "territory": {
+      "kind": "trail",
+      "lost": "revert"
+    }
+  },
+  "micro-trail-steal@0.1.0": {
+    "id": "micro-trail-steal",
+    "version": "0.1.0",
+    "name": "Open trails, cutter takes the trail (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "territory": {
+      "kind": "trail",
+      "lost": "cutter"
+    }
+  },
+  "micro-enclose@0.1.0": {
+    "id": "micro-enclose",
+    "version": "0.1.0",
+    "name": "Enclosure of neutral squares (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "territory": {
+      "kind": "enclosure",
+      "maxCells": 12,
+      "takesEnemy": false
+    }
+  },
+  "micro-enclose-all@0.1.0": {
+    "id": "micro-enclose-all",
+    "version": "0.1.0",
+    "name": "Enclosure of any squares (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "territory": {
+      "kind": "enclosure",
+      "maxCells": 12,
+      "takesEnemy": true
+    }
   }
 }

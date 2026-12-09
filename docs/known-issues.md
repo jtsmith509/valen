@@ -9,6 +9,9 @@
   squares while other squares stay neutral (for example beginner board 16: 14–14 after two minutes, both
   pieces cycling). Enemy squares are worth more than neutral ones to the planner, so trading can look better
   than expanding. The AI under-values safe neutral territory.
+- **Territory AI does not defend.** Under the territory rules the AI attacks weak points (cuts, enclosures,
+  trails) and banks its trail when a route passes home, but does not deliberately protect its own weak points.
+  Bot results under those rules understate defensive play.
 - **Untimed matches can run on.** With "No limit" a match ends only by dominance or resignation. Against a
   human this is the point; two bots that trade squares forever (above) would never finish, so the harness and
   experiments keep the ruleset's timed default.

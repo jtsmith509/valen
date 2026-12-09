@@ -6,3 +6,4 @@ export * from "./mirror.js";
 export * from "./replay.js";
 export * from "./rng.js";
 export * from "./rules.js";
+export * from "./territory.js";

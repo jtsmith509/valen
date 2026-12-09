@@ -14,9 +14,11 @@ Last updated: 2026-12-08 (Milestone 1).
 | AI opponent, 5 difficulty levels (beginner → expert), segment look-ahead planning, collision memory, one decision-latency model (optional jitter), decisions keyed by junction visit, timed square states forecast at arrival | `packages/ai/src/index.ts` | `ai.test.ts` (slot-specific legality check, no state mutation, mirrored decisions under every ruleset, latency, forced-corner and loop regressions, fortify forecast, strength ordering, determinism) |
 | Web client: canvas renderer with interpolation, claim ripples, keyboard, swipe and always-on touch pad, HUD, dominance meter, countdown, pause, rematch, new board, difficulty and board selectors, reduced effects, shareable seed URLs | `apps/web` | `pnpm e2e` in CI (swipe, touch pad, settings focus, small screens) |
 | Simulation harness: paired seeds, swapped sides, parallel workers with failure handling, tick budget with unfinished games reported apart, seed-clustered bootstrap intervals (one-sided bounds for sweeps), win/draw/loss, paired effects between rulesets, missed-decision and queue-use counts, latency jitter | `packages/sim` | `harness.test.ts` |
+| Territory-weakness rules (supply lines, open trails, enclosure), experimental | `packages/engine/src/territory.ts`, `arcade.ts` | `territory.test.ts`; mirror properties per ruleset |
+| Agent play: turn-by-turn and live (slowed clock) CLI for outside agents, deterministic game files | `packages/sim/src/agent-game.ts`, `agent-play.ts` | `agent-game.test.ts` |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 153 passing (`pnpm test`), plus 22 browser checks (`pnpm e2e`).
+Test count: 195 passing (`pnpm test`), plus 22 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density).
 

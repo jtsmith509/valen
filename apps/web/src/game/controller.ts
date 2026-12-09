@@ -230,6 +230,8 @@ export class GameController {
     for (const e of events) {
       if (e.type === "claim") this.claims.push({ cell: e.cell, player: e.player, at: this.clock });
       if (e.type === "blocked") this.bumps.push({ cell: e.target, player: e.piece, at: this.clock });
+      if (e.type === "enclosed") this.claims.push({ cell: e.cell, player: e.player, at: this.clock });
+      if (e.type === "cut") this.bumps.push({ cell: e.cell, player: e.player, at: this.clock });
     }
     const cutoff = this.clock - FX_LIFETIME_MS;
     this.claims = this.claims.filter((f) => f.at >= cutoff);

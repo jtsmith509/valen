@@ -231,6 +231,17 @@ async function main() {
     (rr) =>
       `${perGame(rr, "planner-100", "planner-240", (g) => g.secondTurnsA)} vs ${perGame(rr, "planner-100", "planner-240", (g) => g.secondTurnsB)}`,
   );
+  metric("Squares lost to cuts per game (both players)", (rr) =>
+    (all(rr).reduce((t, g) => t + g.cutLossA + g.cutLossB, 0) / all(rr).length).toFixed(1),
+  );
+  metric("Squares gained by enclosure per game (both players)", (rr) =>
+    (all(rr).reduce((t, g) => t + g.enclosedA + g.enclosedB, 0) / all(rr).length).toFixed(1),
+  );
+  metric("Comebacks: decided games won by the side behind at half time", (rr) => {
+    const led = all(rr).filter((g) => !g.censored && g.scoreA !== 0.5 && g.halfA !== g.halfB);
+    const back = led.filter((g) => g.halfA > g.halfB !== (g.scoreA === 1));
+    return pct(back.length / Math.max(1, led.length));
+  });
   out.push("");
 
   if (runs.length > 1) {

@@ -127,6 +127,12 @@ export async function roundRobin(
       junctionStopsB: g.junctionStopsA,
       secondTurnsA: g.secondTurnsB,
       secondTurnsB: g.secondTurnsA,
+      cutLossA: g.cutLossB,
+      cutLossB: g.cutLossA,
+      enclosedA: g.enclosedB,
+      enclosedB: g.enclosedA,
+      halfA: g.halfB,
+      halfB: g.halfA,
       cyan: g.cyan === "a" ? "b" : "a",
     }));
   };

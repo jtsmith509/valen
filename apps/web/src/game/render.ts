@@ -59,6 +59,23 @@ export function renderBoard(
     ctx.fill();
     if (o !== NEUTRAL)
       drawSquareState(ctx, s, c, o as 0 | 1, ox + x * cell + inset, oy + y * cell + inset, cell - inset * 2);
+    if (s.rules.territory?.kind === "supply" && (c === s.board.starts[0] || c === s.board.starts[1])) {
+      // Supply lines: home squares (the anchors) are ringed in their owner's colour.
+      const home = c === s.board.starts[0] ? 0 : 1;
+      ctx.save();
+      ctx.strokeStyle = THEME.player[home];
+      ctx.lineWidth = Math.max(1.5, cell * 0.06);
+      roundRect(
+        ctx,
+        ox + x * cell + inset * 2,
+        oy + y * cell + inset * 2,
+        cell - inset * 4,
+        cell - inset * 4,
+        cell * 0.12,
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // Claim ripples.
@@ -228,6 +245,32 @@ function drawSquareState(
       ctx.strokeStyle = THEME.playerPath[o];
     }
     roundRect(ctx, x + m, y + m, size - 2 * m, size - 2 * m, size * 0.1);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (s.provisional[c] === o) {
+    // Open trails: provisional squares are striped until banked.
+    ctx.save();
+    roundRect(ctx, x, y, size, size, size * 0.12);
+    ctx.clip();
+    ctx.strokeStyle = THEME.playerPath[o];
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = Math.max(1, size * 0.07);
+    for (let k = -size; k < size; k += size * 0.3) {
+      ctx.beginPath();
+      ctx.moveTo(x + k, y + size);
+      ctx.lineTo(x + k + size, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if ((s.cutAt[c] ?? -1) >= 0) {
+    // Supply lines: a cut-off square waiting to be lost has a dotted white frame.
+    ctx.save();
+    ctx.setLineDash([size * 0.08, size * 0.08]);
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = Math.max(1.5, size * 0.06);
+    roundRect(ctx, x + size * 0.1, y + size * 0.1, size * 0.8, size * 0.8, size * 0.1);
     ctx.stroke();
     ctx.restore();
   }
