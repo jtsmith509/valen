@@ -543,5 +543,49 @@
       "maxCells": 12,
       "takesEnemy": true
     }
+  },
+  "micro-guard@0.1.0": {
+    "id": "micro-guard",
+    "version": "0.1.0",
+    "name": "Guard zone, 1 step (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "guardRadius": 1
+  },
+  "micro-guard2@0.1.0": {
+    "id": "micro-guard2",
+    "version": "0.1.0",
+    "name": "Guard zone, 2 steps (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 6,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "guardRadius": 2
   }
 }

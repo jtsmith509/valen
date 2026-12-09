@@ -1,10 +1,14 @@
 import {
+  type ArcadeRules,
   type ArcadeState,
   type Command,
   canonicalState,
   createMatch,
+  Dir,
+  dominanceCellsFor,
   exits,
   generateBoard,
+  getRuleset,
   MICRO_RULES_V0_1,
   mirrorState,
   type PlayerId,
@@ -13,6 +17,7 @@ import {
   stepMatch,
 } from "@valen/engine";
 import { describe, expect, it } from "vitest";
+import { corridor } from "../../engine/test/helpers.js";
 import { AI_PROFILES, type AiProfile, ArcadeAi, aiProfile, STYLE_PROFILES, styleProfile } from "../src/index.js";
 
 /** Final-state digests recorded before the defence term existed: existing profiles must play exactly as before. */
@@ -123,5 +128,34 @@ describe("AI styles", () => {
     const opp = aiProfile("intermediate");
     const avg = (p: AiProfile) => seeds.reduce((t, sd) => t + meanExposure(sd, p, opp), 0) / seeds.length;
     expect(avg(styleProfile("defender"))).toBeLessThan(avg(styleProfile("raider")));
+  });
+});
+
+describe("AI under guard zones", () => {
+  const sharp: AiProfile = {
+    id: "sharp",
+    label: "sharp",
+    reactionTicks: 0,
+    horizon: 1,
+    blunderRate: 0,
+    buffersTurns: true,
+    enemyWeight: 1.4,
+  };
+  function firstMove(key: string): Command[] {
+    const b = corridor(8, [3, 7]);
+    const r = getRuleset(key) as ArcadeRules;
+    const s = createMatch({ ...r, dominanceCells: dominanceCellsFor(8) }, b);
+    s.owner[0] = 0;
+    s.owner[5] = 1;
+    s.owner[6] = 1;
+    s.counts[0]++;
+    s.counts[1] += 2;
+    return new ArcadeAi(0, sharp, 1).think(s);
+  }
+  it("raids enemy squares when nothing guards them", () => {
+    expect(firstMove("micro@0.1.0")).toEqual([{ type: "move", dir: Dir.E }]);
+  });
+  it("does not value enemy squares the opposing piece guards", () => {
+    expect(firstMove("micro-guard2@0.1.0")).toEqual([{ type: "move", dir: Dir.W }]);
   });
 });

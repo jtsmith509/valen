@@ -47,6 +47,11 @@ export interface ArcadeRules {
   readonly shieldTicks?: number;
   readonly enemyExtraTicks?: number;
   /**
+   * Guard zone (decision 0013, experimental): an opponent entering one of your squares within this many path
+   * steps of your piece does not take it. Judged from where the pieces stood before the tick's moves.
+   */
+  readonly guardRadius?: number;
+  /**
    * Decision-density experiments (docs/experiments/2026-12-decision-density.md). Omitted = off.
    * junctionGraceTicks: a piece that stops at a junction because it has no usable queued turn holds there
    *   for this many ticks without moving. A move given during the hold is taken when it ends; stop withdraws
@@ -240,6 +245,14 @@ export const MICRO_ENCLOSE_ALL_RULES_V0_1 = experimental(
   { territory: { kind: "enclosure", maxCells: 12, takesEnemy: true } },
 );
 
+/** Guard zones (decision 0013): your piece protects your squares around it. */
+export const MICRO_GUARD_RULES_V0_1 = experimental("micro-guard", "Guard zone, 1 step (experimental)", {
+  guardRadius: 1,
+});
+export const MICRO_GUARD2_RULES_V0_1 = experimental("micro-guard2", "Guard zone, 2 steps (experimental)", {
+  guardRadius: 2,
+});
+
 /** Every playable ruleset by `id@version`. Look rulesets up with `getRuleset`, which ignores inherited keys. */
 export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
   Object.fromEntries(
@@ -267,6 +280,8 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_TRAIL_STEAL_RULES_V0_1,
       MICRO_ENCLOSE_RULES_V0_1,
       MICRO_ENCLOSE_ALL_RULES_V0_1,
+      MICRO_GUARD_RULES_V0_1,
+      MICRO_GUARD2_RULES_V0_1,
     ].map((r) => [`${r.id}@${r.version}`, r]),
   ),
 );

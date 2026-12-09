@@ -8,6 +8,7 @@ import {
   distancesFrom,
   enclosedCells,
   exits,
+  guardedCells,
   opposite,
   type Piece,
   type PlayerId,
@@ -150,6 +151,8 @@ export class ArcadeAi {
   private leadTicks = 0;
   /** Path steps from the opponent's piece to every cell, while a choice is evaluated with a defence term. */
   private opponentDist: number[] | null = null;
+  /** Under guard zones: enemy squares the opposing piece guards, while a choice is evaluated. */
+  private guardedByOpponent: ReadonlySet<number> = new Set();
 
   constructor(
     readonly player: PlayerId,
@@ -299,6 +302,8 @@ export class ArcadeAi {
     const opponentCell = pieceOf(s, (1 - this.player) as PlayerId).cell;
     const targetDist = distanceToUnowned(s, this.player);
     this.opponentDist = (this.profile.defendWeight ?? 0) > 0 ? distancesFrom(s.board, opponentCell) : null;
+    // Guard zones: enemy squares around the opposing piece now cannot be taken (assumed to stay guarded).
+    this.guardedByOpponent = new Set(guardedCells(s, other(this.player)));
     let best: Plan | null = null;
     for (const d of options) {
       const v = this.evaluate(
@@ -346,7 +351,7 @@ export class ArcadeAi {
         return 0.5;
       case "enemy":
       case "breached-by-me":
-        return w;
+        return this.guardedByOpponent.has(c) ? 0 : w;
       case "fortified":
         // Half the value per pass: the first breaches it, a second pass in the same plan takes it.
         return w * 0.5;
@@ -434,9 +439,15 @@ export class ArcadeAi {
     const opp = this.opponentDist;
     if (opp === null) return 0;
     const mine = distancesFrom(s.board, end);
+    const guard = s.rules.guardRadius ?? 0; // squares inside our own guard zone at the plan's end are safe
     let exposed = 0;
     s.owner.forEach((o, c) => {
-      if ((o === this.player || claimed.has(c)) && (opp[c] as number) < (mine[c] as number)) exposed++;
+      if (
+        (o === this.player || claimed.has(c)) &&
+        (opp[c] as number) < (mine[c] as number) &&
+        (mine[c] as number) > guard
+      )
+        exposed++;
     });
     return ((this.profile.defendWeight ?? 0) * exposed) / 8;
   }

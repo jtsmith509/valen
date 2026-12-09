@@ -1,4 +1,4 @@
-import { autoContinue, type Board, cellCount, exits, step as pathStep } from "./board.js";
+import { autoContinue, type Board, cellCount, distancesFrom, exits, step as pathStep } from "./board.js";
 import { type Direction, opposite } from "./directions.js";
 import { type ArcadeRules, type JunctionDefault, plateauIndex } from "./rules.js";
 import { enclosedCells, unsuppliedCells } from "./territory.js";
@@ -106,6 +106,7 @@ export function compatibilityProblems(rules: ArcadeRules, board: Board): string[
   const nonNegInt = (x: number | undefined) => x === undefined || (Number.isInteger(x) && x >= 0);
   if (!nonNegInt(rules.shieldTicks) || !nonNegInt(rules.enemyExtraTicks) || !nonNegInt(rules.junctionGraceTicks))
     problems.push("shieldTicks, enemyExtraTicks and junctionGraceTicks must be non-negative integers");
+  if (!nonNegInt(rules.guardRadius)) problems.push("guardRadius must be a non-negative integer");
   if (rules.fortify !== undefined && !posInt(rules.fortify.afterTicks))
     problems.push("fortify.afterTicks must be a positive integer");
   if (rules.turnQueue !== undefined && rules.turnQueue !== 1 && rules.turnQueue !== 2)
@@ -353,6 +354,11 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
     }
   }
 
+  // Guard zones are judged from where the pieces stand before this tick's moves, the same for both players.
+  const guards: readonly [ReadonlySet<number>, ReadonlySet<number>] | null = s.rules.guardRadius
+    ? [new Set(guardedCells(s, 0)), new Set(guardedCells(s, 1))]
+    : null;
+
   // 3. Apply results. Under open trails, a piece entering the opponent's provisional trail cuts it; both
   // cuts are judged from the positions before this tick's claims, so simultaneous cuts are symmetric.
   if (s.rules.territory?.kind === "trail") {
@@ -378,7 +384,7 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
     stats.traversals++;
     stats.currentChain++;
     stats.longestChain = Math.max(stats.longestChain, stats.currentChain);
-    enterSquare(s, pc.owner, target);
+    enterSquare(s, pc.owner, target, guards?.[1 - pc.owner]);
     // Assisted sliding (spec 7.4).
     const next = nextHeading(s.board, pc, heading, s.rules.junctionDefault);
     if (next === null) {
@@ -395,7 +401,11 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
 }
 
 /** A piece of `player` enters `cell`: claim it, and under open trails mark or bank the trail. */
-function enterSquare(s: ArcadeState, player: PlayerId, cell: number): void {
+function enterSquare(s: ArcadeState, player: PlayerId, cell: number, guarded?: ReadonlySet<number>): void {
+  if (guarded?.has(cell) && s.owner[cell] === 1 - player) {
+    s.events.push({ type: "shielded", cell, player }); // guard zone: the owner's piece protects it
+    return;
+  }
   if (s.rules.territory?.kind !== "trail") {
     claimSquare(s, player, cell);
     return;
@@ -472,6 +482,18 @@ function applyTerritory(s: ArcadeState): void {
       setOwner(s, c, p);
       s.events.push({ type: "enclosed", cell: c, player: p, previous });
     }
+}
+
+/** Cells within the ruleset's guard radius (path steps) of `player`'s piece, its own cell included; [] when off. */
+export function guardedCells(s: ArcadeState, player: PlayerId): number[] {
+  const r = s.rules.guardRadius ?? 0;
+  if (r <= 0) return [];
+  const d = distancesFrom(s.board, pieceOf(s, player).cell);
+  const out: number[] = [];
+  d.forEach((x, c) => {
+    if (x >= 0 && x <= r) out.push(c);
+  });
+  return out;
 }
 
 /** Ticks a piece of `player` needs to enter `target` (slower on enemy ground when enabled). */
@@ -623,6 +645,7 @@ export function canonicalState(s: ArcadeState): string {
     // Appended only when present, so canonical states (and pinned replays) of rulesets without a ramp are unchanged.
     ...(r.plateauTraversalTicks ? [`ramp${r.plateauTraversalTicks.join(",")}`] : []),
     ...(r.territory ? [`terr${JSON.stringify(r.territory)}`] : []),
+    ...(r.guardRadius ? [`guard${r.guardRadius}`] : []),
   ].join("/");
   const board = `${s.board.width}x${s.board.height}:${s.board.masks.map((m) => m.toString(16)).join("")}:${s.board.starts.join(",")}`;
   const pcs = s.pieces.map(
