@@ -44,11 +44,9 @@ Do not attempt to implement the entire specification in one uncontrolled coding 
 
 ---
 
-# 2. History and creative inspiration
+# 2. Design goals and evolution
 
-Valen originated from an attempt to imagine a real, playable futuristic strategy game built around a handful of evocative ideas.
-
-Those starting ideas were:
+Valen is an original, real, playable futuristic strategy game. Its design goals are:
 
 - Two players acting at very high speed.
 - Simultaneous competitive action.
@@ -63,11 +61,7 @@ Those starting ideas were:
 - Defensive strategies that could prevent an opponent from achieving victory indefinitely.
 - A formal competitive culture involving masters and grandmasters.
 
-No complete rules existed for those ideas.
-
-Valen is an original game developed from these general concepts.
-
-The project subsequently evolved through several design iterations:
+The design evolved through several iterations:
 
 1. A conventional turn-based abstract strategy game.
 2. A three-panel territorial control game.
@@ -78,7 +72,8 @@ The project subsequently evolved through several design iterations:
 7. Experimental finger-based and optical hand-tracking control systems.
 8. A complete competitive ecosystem inspired by chess and organized sports.
 
-The resulting design should preserve the intellectual challenge, rapid tactical decision-making, visual spectacle, and competitive culture of the original inspiration without depending on third-party intellectual property.
+The game should combine intellectual challenge, rapid tactical decision-making, visual spectacle and a strong
+competitive culture, using only original names, rules, art and audio.
 
 ---
 

@@ -52,32 +52,43 @@ const RULE_LABELS: Record<string, string> = {
   "micro-slowraid@0.1.0": "Slower on enemy ground",
   "micro-antisnowball@0.1.0": "All three anti-snowball rules",
   "micro-slow@0.1.0": "Slower pieces (240 ms per square)",
-  "micro-grace@0.1.0": "Grace pause at junctions",
+  "micro-grace@0.2.0": "Grace pause at junctions",
   "micro-queue2@0.1.0": "Queue turns two junctions ahead",
-  "micro-flow@0.1.0": "Grace pause + two-turn queue",
+  "micro-flow@0.2.0": "Grace pause + two-turn queue",
 };
 
 const DIR_NAMES: Record<Direction, string> = { [Dir.N]: "north", [Dir.E]: "east", [Dir.S]: "south", [Dir.W]: "west" };
 
-/** Touch pad visibility: shown everywhere by default; desktop players can hide it. */
-function useTouchPadSetting(): [boolean, (v: boolean) => void] {
-  const [show, setShow] = useState(() => {
+/**
+ * On-screen touch controls: an anchored swipe pad (the default), the button pad, or none.
+ * Stored as "swipe" | "on" (buttons, the original value) | "off".
+ */
+type TouchControls = "swipe" | "buttons" | "off";
+function useTouchControlsSetting(): [TouchControls, (v: TouchControls) => void] {
+  const [mode, setMode] = useState<TouchControls>(() => {
     try {
-      return window.localStorage.getItem("valen.touchpad") !== "off";
+      const v = window.localStorage.getItem("valen.touchpad");
+      return v === "on" ? "buttons" : v === "off" ? "off" : "swipe";
     } catch {
-      return true;
+      return "swipe";
     }
   });
-  const update = (v: boolean) => {
-    setShow(v);
+  const update = (v: TouchControls) => {
+    setMode(v);
     try {
-      window.localStorage.setItem("valen.touchpad", v ? "on" : "off");
+      window.localStorage.setItem("valen.touchpad", v === "buttons" ? "on" : v);
     } catch {
       // Storage may be unavailable in sandboxed frames; the setting then lasts for this visit.
     }
   };
-  return [show, update];
+  return [mode, update];
 }
+
+/** Anchored swipe: distance from where the finger landed that counts as a flick, and the re-arm zone. */
+const STICK_TRIGGER_PX = 26;
+const STICK_REARM_PX = 12;
+/** Under a direction change while held, the new axis must clearly dominate (avoids flicker on diagonals). */
+const STICK_HYSTERESIS = 1.3;
 
 /** Activate a control without leaving keyboard focus on it after a mouse or touch press. */
 const pressed = (fn: () => void) => (e: React.MouseEvent<HTMLElement>) => {
@@ -157,7 +168,7 @@ export function App() {
   }, [game]);
 
   const send = useCallback((cmd: Command) => game.input(cmd), [game]);
-  const [showPad, setShowPad] = useTouchPadSetting();
+  const [touchControls, setTouchControls] = useTouchControlsSetting();
 
   const startMatch = useCallback(
     (next: MatchSetup) => {
@@ -184,6 +195,21 @@ export function App() {
     },
     [game],
   );
+  // After choosing from a settings menu with the mouse or touch, hand focus back to the board so the movement
+  // keys work at once. Keyboard use of the menu keeps native focus behaviour.
+  const pointerChoice = useRef(false);
+  const settingProps = {
+    onPointerDown: () => {
+      pointerChoice.current = true;
+    },
+    onKeyDown: () => {
+      pointerChoice.current = false;
+    },
+  };
+  const afterSetting = () => {
+    if (pointerChoice.current) wrapRef.current?.focus({ preventScroll: true });
+    pointerChoice.current = false;
+  };
   const rematch = useCallback(() => startMatch({ ...game.setup }), [game, startMatch]);
   const newBoard = useCallback(() => startMatch({ ...game.setup, seed: randomSeed() }), [game, startMatch]);
 
@@ -219,14 +245,18 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [game, send, rematch, newBoard]);
 
-  // Swipes on the board: broad gestures, never precise taps on cells (spec 11, 12.2). One pointer owns
-  // the gesture at a time; other fingers are ignored, and only the owner ending or being cancelled
-  // clears it. Holding and changing direction chains turns without lifting.
-  const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
+  // Anchored swipes, on the board and on the swipe pad: broad gestures, never precise taps on cells (spec 11,
+  // 12.2). The point where the finger lands is the centre of a virtual joystick and stays put. Moving the
+  // finger away from it, up, down, left or right, sends that direction once; moving to another direction
+  // while still holding sends that one; coming back near the centre re-arms, so the same direction can be
+  // flicked again without lifting. One pointer owns the gesture; other fingers are ignored. A tap on the
+  // swipe pad (no flick) is a stop.
+  const swipe = useRef<{ x: number; y: number; id: number; dir: Direction | null; moved: boolean } | null>(null);
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (swipe.current !== null) return; // another finger already owns the gesture
     if ((e.target as HTMLElement).closest("button")) return; // overlay buttons keep normal clicks
-    swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, dir: null, moved: false };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -238,17 +268,40 @@ export function App() {
     if (!st || st.id !== e.pointerId) return;
     const dx = e.clientX - st.x;
     const dy = e.clientY - st.y;
-    if (Math.hypot(dx, dy) < 24) return;
-    const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? Dir.E : Dir.W) : dy > 0 ? Dir.S : Dir.N;
+    const r = Math.hypot(dx, dy);
+    if (r < STICK_REARM_PX) {
+      st.dir = null;
+      return;
+    }
+    if (r < STICK_TRIGGER_PX) return;
+    st.moved = true;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    const dir = ax > ay ? (dx > 0 ? Dir.E : Dir.W) : dy > 0 ? Dir.S : Dir.N;
+    if (dir === st.dir) return;
+    if (st.dir !== null && Math.max(ax, ay) < STICK_HYSTERESIS * Math.min(ax, ay)) return;
+    st.dir = dir;
     send({ type: "move", dir });
-    swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
   };
   const onPointerEnd = (e: React.PointerEvent) => {
     if (swipe.current?.id === e.pointerId) swipe.current = null;
   };
+  const onPadPointerUp = (e: React.PointerEvent) => {
+    const st = swipe.current;
+    if (st?.id === e.pointerId && !st.moved && e.type === "pointerup") send({ type: "stop" });
+    onPointerEnd(e);
+  };
+  const gestureProps = {
+    onPointerDown,
+    onPointerMove,
+    onPointerUp: onPointerEnd,
+    onPointerCancel: onPointerEnd,
+    onLostPointerCapture: onPointerEnd,
+  };
   const padPress = (cmd: Command) => ({
     // Pointer down for touch latency; keyboard activation (Enter/Space, detail 0) through click.
     onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return; // right and middle clicks are not presses
       e.preventDefault();
       send(cmd);
     },
@@ -349,20 +402,12 @@ export function App() {
         )}
       </div>
 
-      <main
-        className="board-wrap"
-        ref={wrapRef}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
-        onLostPointerCapture={onPointerEnd}
-      >
+      <main className="board-wrap" ref={wrapRef} tabIndex={-1} {...gestureProps}>
         <canvas ref={canvasRef} className="board" role="img" aria-label={boardLabel} />
         {countdown > 0 && !result && (
           <div className="overlay soft">
             <div className="count">{countdown}</div>
-            <div className="hint">Swipe on the board or use the touch pad · Arrows / WASD · Space stops</div>
+            <div className="hint">Hold and flick on the board or the pad · Arrows / WASD · Space stops</div>
           </div>
         )}
         {game.paused && !result && (
@@ -399,7 +444,18 @@ export function App() {
         )}
       </main>
 
-      {showPad && (
+      {touchControls === "swipe" && (
+        <div
+          className="swipepad"
+          role="application"
+          aria-label="Swipe pad: hold a finger down and flick up, down, left or right; tap to stop"
+          {...gestureProps}
+          onPointerUp={onPadPointerUp}
+        >
+          <span aria-hidden="true">Hold and flick ▲ ▼ ◀ ▶ · tap to stop</span>
+        </div>
+      )}
+      {touchControls === "buttons" && (
         <nav className="dpad" aria-label="Touch pad">
           <button type="button" className="up" aria-label="Move north" {...padPress({ type: "move", dir: Dir.N })}>
             ▲
@@ -430,7 +486,14 @@ export function App() {
       <section className="controls">
         <label>
           Opponent
-          <select value={setup.difficulty} onChange={(e) => startMatch({ ...setup, difficulty: e.target.value })}>
+          <select
+            {...settingProps}
+            value={setup.difficulty}
+            onChange={(e) => {
+              startMatch({ ...setup, difficulty: e.target.value });
+              afterSetting();
+            }}
+          >
             {AI_PROFILES.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
@@ -441,8 +504,12 @@ export function App() {
         <label>
           Board
           <select
+            {...settingProps}
             value={setup.complexity}
-            onChange={(e) => startMatch({ ...setup, complexity: e.target.value as BoardComplexity })}
+            onChange={(e) => {
+              startMatch({ ...setup, complexity: e.target.value as BoardComplexity });
+              afterSetting();
+            }}
           >
             <option value="beginner">Beginner paths</option>
             <option value="advanced">Advanced paths</option>
@@ -451,7 +518,14 @@ export function App() {
         </label>
         <label>
           Rules
-          <select value={setup.rules} onChange={(e) => startMatch({ ...setup, rules: e.target.value })}>
+          <select
+            {...settingProps}
+            value={setup.rules}
+            onChange={(e) => {
+              startMatch({ ...setup, rules: e.target.value });
+              afterSetting();
+            }}
+          >
             {Object.keys(RULESETS).map((key) => (
               <option key={key} value={key}>
                 {RULE_LABELS[key] ?? RULESETS[key]?.name}
@@ -473,9 +547,20 @@ export function App() {
         <button type="button" onClick={pressed(() => game.resign())} disabled={!!result}>
           Resign
         </button>
-        <label className="check">
-          <input type="checkbox" checked={showPad} onChange={(e) => setShowPad(e.target.checked)} />
-          Touch pad
+        <label>
+          Touch
+          <select
+            {...settingProps}
+            value={touchControls}
+            onChange={(e) => {
+              setTouchControls(e.target.value as TouchControls);
+              afterSetting();
+            }}
+          >
+            <option value="swipe">Swipe pad</option>
+            <option value="buttons">Buttons</option>
+            <option value="off">Off</option>
+          </select>
         </label>
         <label className="check">
           <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedMotion(e.target.checked)} />
@@ -490,7 +575,10 @@ export function App() {
       )}
 
       <footer className="help">
-        Every square your piece passes through becomes yours. Pieces slide along paths and{" "}
+        {s.rules.fortify || (s.rules.shieldTicks ?? 0) > 0
+          ? "Entering a square claims it, except as the rules below describe. "
+          : "Every square your piece passes through becomes yours. "}
+        Pieces slide along paths and{" "}
         {s.rules.junctionDefault === "straight" ? "carry straight through junctions" : "stop at junctions"}; press a
         direction early to take that turn at the next junction. The larger territory at the end of two minutes wins.
         {s.rules.fortify && (

@@ -8,10 +8,10 @@ import {
   deriveSeed,
   type GameEvent,
   generateBoard,
+  getRuleset,
   MatchRecorder,
   MICRO_RULES_V0_1,
   type Replay,
-  RULESETS,
   stepMatch,
 } from "@valen/engine";
 
@@ -55,7 +55,7 @@ export function randomSeed(): number {
  */
 function buildMatch(requested: MatchSetup): { setup: MatchSetup; rules: ArcadeRules; state: ArcadeState } {
   const setup = { ...requested, difficulty: resolveAiProfileId(requested.difficulty) };
-  const rules = RULESETS[setup.rules] ?? MICRO_RULES_V0_1;
+  const rules = getRuleset(setup.rules) ?? MICRO_RULES_V0_1;
   setup.rules = `${rules.id}@${rules.version}`;
   let lastError: unknown;
   for (let k = 0; k < 8; k++) {

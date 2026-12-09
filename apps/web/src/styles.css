@@ -293,6 +293,19 @@ select {
   align-items: center;
   gap: 6px;
   color: var(--dim);
+  min-width: 0;
+  max-width: 100%;
+}
+.controls select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.board-wrap:focus {
+  outline: none;
+}
+.board-wrap:focus-visible {
+  outline: 2px solid var(--edge);
 }
 .controls .check {
   cursor: pointer;
@@ -356,8 +369,28 @@ select {
   }
 }
 /* With the touch pad shown, size the board so the board and pad fit on one screen. */
-.app:has(.dpad) .board-wrap {
+.app:has(.dpad, .swipepad) .board-wrap {
   max-height: max(240px, calc(100svh - 415px));
+}
+.swipepad {
+  align-self: center;
+  width: min(100%, 360px);
+  height: 180px;
+  border: 1px dashed var(--edge);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.02);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dim);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.swipepad:active {
+  background: rgba(255, 255, 255, 0.05);
 }
 .sr-only {
   position: absolute;
@@ -392,9 +425,13 @@ select {
   .mode {
     display: none;
   }
-  /* Keep the board and the touch pad on screen together on phones. */
-  .app:has(.dpad) .board-wrap {
-    max-height: calc(100svh - 325px);
+  /* Keep the board and the touch pad on screen together on phones, but never shrink the board below a
+     playable size: on very short screens the page scrolls instead. */
+  .app:has(.dpad, .swipepad) .board-wrap {
+    max-height: max(200px, calc(100svh - 325px));
+  }
+  .swipepad {
+    height: 150px;
   }
   .app:has(.dpad) .dpad {
     grid-template-columns: repeat(3, 80px);

@@ -322,19 +322,30 @@ describe("mirrored fairness (property)", () => {
     );
   });
 
-  it("holds under every registered ruleset (anti-snowball variants included)", () => {
-    const all = Object.values(RULESETS);
+  // Every registered ruleset gets its own runs, without resignations so each case plays its mechanics out,
+  // on generated boards and on a collision-heavy open grid (grace, queue and territory rules all trigger there).
+  const moveOrStop = fc.oneof(
+    fc.constantFrom(Dir.N, Dir.E, Dir.S, Dir.W).map(move),
+    fc.constant<Command>({ type: "stop" }),
+  );
+  const busySchedule = fc.array(fc.record({ at: fc.integer({ min: 0, max: 900 }), cmd: moveOrStop }), {
+    maxLength: 150,
+  });
+  it.each(Object.keys(RULESETS))("holds under %s on generated and open boards", (key) => {
+    const rules = RULESETS[key] as ArcadeRules;
     fc.assert(
       fc.property(
-        fc.constantFrom(...all),
-        fc.integer({ min: 0, max: 100000 }),
-        schedule(900, 90),
-        schedule(900, 90),
-        (rules, seed, s0, s1) => {
-          playMirroredPair(rules, generateBoard(seed), s0, s1, 1000);
+        fc.oneof(
+          fc.integer({ min: 0, max: 100000 }).map((seed) => generateBoard(seed)),
+          fc.constant(fullGrid(8, 8, [0, 63])),
+        ),
+        busySchedule,
+        busySchedule,
+        (board, s0, s1) => {
+          playMirroredPair(rules, board, s0, s1, 1000);
         },
       ),
-      { numRuns: 120 },
+      { numRuns: 25 },
     );
   });
 
@@ -599,7 +610,7 @@ describe("experimental anti-snowball rules", () => {
 });
 
 describe("experimental decision-density rules", () => {
-  const GRACE = RULESETS["micro-grace@0.1.0"]!;
+  const GRACE = RULESETS["micro-grace@0.2.0"]!;
   const QUEUE2 = RULESETS["micro-queue2@0.1.0"]!;
   const G = GRACE.junctionGraceTicks!;
 
@@ -627,6 +638,37 @@ describe("experimental decision-density rules", () => {
     };
     expect(leaveTick(1)).toBe(leaveTick(G - 3));
     expect(leaveTick(G + 4)).toBeGreaterThan(leaveTick(1));
+  });
+
+  it("stop withdraws a turn given during the hold but does not shorten it", () => {
+    const enterTick = (cmds: Command[][]) => {
+      const s = createMatch(GRACE, fullGrid(4, 4, [0, 15]));
+      run(s, T, [[move(Dir.E)], []]);
+      for (const c of cmds) stepMatch(s, [c, []]);
+      while (s.pieces[0]!.cell === 1) stepMatch(s, NONE);
+      return s.tick;
+    };
+    const turnOnly = enterTick([[move(Dir.S)]]);
+    expect(enterTick([[{ type: "stop" }], [move(Dir.S)]])).toBe(turnOnly);
+    expect(enterTick([[move(Dir.S)], [{ type: "stop" }], [move(Dir.S)]])).toBe(turnOnly);
+    const s = createMatch(GRACE, fullGrid(4, 4, [0, 15]));
+    run(s, T, [[move(Dir.E)], []]);
+    stepMatch(s, [[move(Dir.S)], []]);
+    stepMatch(s, [[{ type: "stop" }], []]);
+    expect(s.pieces[0]!).toMatchObject({ heading: null, buffered: null, grace: G - 2 });
+  });
+
+  it("delays a turn given on the first hold tick by exactly the hold length", () => {
+    // Reference: the same decision under the standard rules, where a stopped piece moves at once.
+    const enterTick = (rules: ArcadeRules) => {
+      const s = createMatch(rules, fullGrid(4, 4, [0, 15]));
+      run(s, T, [[move(Dir.E)], []]);
+      expect(s.pieces[0]!).toMatchObject({ cell: 1, heading: null });
+      stepMatch(s, [[move(Dir.S)], []]);
+      while (s.pieces[0]!.cell === 1) stepMatch(s, NONE);
+      return s.tick;
+    };
+    expect(enterTick(GRACE)).toBe(enterTick(MICRO_RULES_V0_1) + G);
   });
 
   it("becomes an ordinary stop when the hold ends with no turn", () => {

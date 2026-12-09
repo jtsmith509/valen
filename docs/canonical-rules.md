@@ -78,16 +78,27 @@ Then, after movement on every tick, in this order:
 A finished match accepts no further ticks or commands.
 
 A ruleset must fit its board: `createMatch` rejects combinations where the dominance threshold is not a
-strict majority of the board's squares, the start squares are invalid, or timing values are not positive.
+strict majority of the board's squares, the start squares are not two distinct integer cell indices, timing
+values are not positive integers, experimental timing values (shield, raid delay, grace) are negative or
+fractional, `turnQueue` is not 1 or 2, or plateau thresholds are not increasing.
+
+### Ruleset versions
+
+Rulesets are looked up by their exact `id@version` key (`getRuleset`). Published versions are frozen at run time
+and pinned by a test fixture; a behaviour change gets a new version. A version whose behaviour had to change
+after publication is **withdrawn**: it can no longer be played or replayed, and the reason is reported
+(`micro-grace@0.1.0`, `micro-flow@0.1.0`; decision 0009).
 
 ### Replays
 
-A replay stores the ruleset key, the full board topology (with seed and generator version), and every
+A replay stores its format (currently 2) and state-digest scheme (`fnv1a64-canonical-v2`), the ruleset key, the full board topology (with seed and generator version), and every
 command with the tick it was issued for. Commands recorded at tick *t* are applied by the step from *t* to
 *t*+1, and the replay runs until the recorded final tick, so every ending, resignation included, is
 reproduced. Verification compares a digest of the canonical state (`canonicalState`): ruleset identity and
 parameters, board topology, tick, ownership, counts, every piece field, all player statistics, dominance and
-the result. The digest detects divergence; it is not a cryptographic integrity check.
+the result. The digest detects divergence; it is not a cryptographic integrity check. Replays in another
+format or digest scheme (format 1 predates the resignation terminal phase) are rejected rather than
+re-simulated under different rules. A fixture replay per registered ruleset must keep verifying.
 
 Board seeds are unsigned 32-bit integers (0 to 4,294,967,295) everywhere: generator, URLs and replays.
 
@@ -95,7 +106,7 @@ Board seeds are unsigned 32-bit integers (0 to 4,294,967,295) everywhere: genera
 
 Identical to `micro@0.1.0` except at junctions: a piece with no usable queued turn **carries straight on** if
 a straight exit exists, and stops only where there is none (for example the stem of a T). Maturity:
-experimental, not recommended (see decision 0006). Selectable in the prototype under "Junctions".
+experimental, not recommended (see decision 0006). Selectable in the prototype's Rules menu.
 
 ## Experimental anti-snowball rulesets (@0.1.0)
 
@@ -114,16 +125,21 @@ Each is `micro@0.1.0` plus the rules below; `micro-antisnowball` has all three. 
 Claim, breach and repair are resolved per entering piece after the simultaneous movement step, so they cannot
 depend on processing order (covered by the mirrored-fairness property test over every registered ruleset).
 
-## Experimental decision-density rulesets (@0.1.0)
+## Experimental decision-density rulesets
 
-Each is `micro@0.1.0` plus the rules below; `micro-flow` has grace and queue together. Experimental, not adopted
+`micro-slow@0.1.0`, `micro-grace@0.2.0`, `micro-queue2@0.1.0`, `micro-flow@0.2.0`. Each is `micro@0.1.0` plus the
+rules below; `micro-flow` has grace and queue together. Experimental, not adopted
 (decision 0008).
 
 - **Slower pieces (`micro-slow`, `traversalTicks` = 12):** a square takes 12 ticks (240 ms) instead of 6.
-- **Grace pause (`micro-grace`, `junctionGraceTicks` = 15):** a piece that stops at a junction because it has
-  no usable buffered turn holds for 15 ticks. A legal move command during the hold is buffered (the piece stays
-  put) and the piece sets off in that direction when the hold ends; a stop command during the hold still
-  counts. If the hold ends with nothing buffered, the piece is simply stopped and later moves start at once.
+- **Grace pause (`micro-grace`, `junctionGraceTicks` = G = 15):** a piece that stops at a junction because it
+  has no usable buffered turn holds there. If it entered the junction on the step ending at tick *T*, the steps
+  ending at *T*+1 … *T*+G are the hold: the piece makes no progress. A move to any legal exit during the hold is
+  buffered (a later one replaces it); a stop command withdraws it but does not end the hold. On the hold's last
+  step the buffered turn becomes the heading, and progress starts on the next step, so a turn given at any
+  point during the hold leaves exactly G ticks later than the same turn under `micro@0.1.0` would have when
+  given on the first tick. If the hold ends with nothing buffered, the piece is an ordinary stopped piece.
+  (0.1.0 let a stop end the hold and started progress on its last tick; withdrawn.)
 - **Two-turn queue (`micro-queue2`, `turnQueue` = 2):** while a turn is already buffered, a further turn
   command fills a second slot for the junction after next. When the first turn is taken the second moves up;
   if the first turn is not used at its junction, the second is dropped. A reversal clears both. With the

@@ -4,6 +4,7 @@
     "includes": [
       "packages/**/*.ts",
       "apps/web/src/**/*.{ts,tsx,css}",
+      "apps/web/e2e/**/*.ts",
       "apps/web/vite.config.ts",
       "*.ts",
       "*.json",

@@ -123,6 +123,10 @@ export async function roundRobin(
       scoreA: 1 - g.scoreA,
       squaresA: g.squaresB,
       squaresB: g.squaresA,
+      junctionStopsA: g.junctionStopsB,
+      junctionStopsB: g.junctionStopsA,
+      secondTurnsA: g.secondTurnsB,
+      secondTurnsB: g.secondTurnsA,
       cyan: g.cyan === "a" ? "b" : "a",
     }));
   };
@@ -139,42 +143,69 @@ export async function roundRobin(
 }
 
 /**
- * Score against the whole field with a joint seed bootstrap: each replicate resamples board seeds once
- * and applies the same draw to every pairing, so the shared-seed correlation across the matrix is kept.
+ * Joint seed bootstrap of every competitor's score against the field: each replicate draws board seeds once and
+ * applies the same draw to every competitor and pairing, so the shared-seed correlation across the matrix is
+ * kept. Returns replicates[r][i] = competitor i's field score in replicate r. Censored games are excluded.
  */
+export function jointFieldReplicates(
+  competitors: readonly Competitor[],
+  seeds: readonly number[],
+  games: (i: number, j: number) => GameRecord[],
+  replicates = BOOTSTRAP_REPLICATES,
+): number[][] {
+  const seedIndex = new Map(seeds.map((s, i) => [s, i]));
+  const sums = competitors.map((_, i) => {
+    const sum = new Array<number>(seeds.length).fill(0);
+    const cnt = new Array<number>(seeds.length).fill(0);
+    for (let j = 0; j < competitors.length; j++) {
+      if (i === j) continue;
+      for (const g of games(i, j)) {
+        if (g.censored) continue;
+        const k = seedIndex.get(g.seed) as number;
+        sum[k] = (sum[k] as number) + g.scoreA;
+        cnt[k] = (cnt[k] as number) + 1;
+      }
+    }
+    return { sum, cnt };
+  });
+  const rng = createRng(0xf1e1d);
+  const out: number[][] = [];
+  for (let r = 0; r < replicates; r++) {
+    const draw = Array.from({ length: seeds.length }, () => rng.int(seeds.length));
+    out.push(
+      sums.map(({ sum, cnt }) => {
+        let s = 0;
+        let c = 0;
+        for (const k of draw) {
+          s += sum[k] as number;
+          c += cnt[k] as number;
+        }
+        return c ? s / c : 0.5;
+      }),
+    );
+  }
+  return out;
+}
+
+/** Score against the whole field with the joint seed bootstrap above. */
 export function fieldStandings(
   competitors: readonly Competitor[],
   seeds: readonly number[],
   games: (i: number, j: number) => GameRecord[],
   replicates = BOOTSTRAP_REPLICATES,
 ): Standing[] {
-  const seedIndex = new Map(seeds.map((s, i) => [s, i]));
+  const reps = jointFieldReplicates(competitors, seeds, games, replicates);
   return competitors.map((competitor, i) => {
     const all = competitors.flatMap((_, j) => (i === j ? [] : games(i, j)));
-    const sum = new Array<number>(seeds.length).fill(0);
-    const cnt = new Array<number>(seeds.length).fill(0);
-    for (const g of all) {
-      const k = seedIndex.get(g.seed) as number;
-      sum[k] = (sum[k] as number) + g.scoreA;
-      cnt[k] = (cnt[k] as number) + 1;
-    }
-    const rng = createRng(0xf1e1d); // the same seed draws for every competitor
-    const stats: number[] = [];
-    for (let r = 0; r < replicates; r++) {
-      let s = 0;
-      let c = 0;
-      for (let n = 0; n < seeds.length; n++) {
-        const k = rng.int(seeds.length);
-        s += sum[k] as number;
-        c += cnt[k] as number;
-      }
-      stats.push(c ? s / c : 0.5);
-    }
-    stats.sort((x, y) => x - y);
+    const stats = reps.map((r) => r[i] as number).sort((x, y) => x - y);
+    const summary = summarize(all);
     return {
       competitor,
-      summary: summarize(all),
-      fieldCi95: [stats[Math.floor(0.025 * replicates)] as number, stats[Math.ceil(0.975 * replicates) - 1] as number],
+      summary,
+      // A competitor that won (or lost) every seed has no spread to resample: keep the exact one-sided bound.
+      fieldCi95: summary.sweep
+        ? summary.ci95
+        : [stats[Math.floor(0.025 * replicates)] as number, stats[Math.ceil(0.975 * replicates) - 1] as number],
     };
   });
 }

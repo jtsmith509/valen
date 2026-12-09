@@ -17,9 +17,18 @@ pursued on its own.
 
 ## Reasons
 
-`docs/experiments/2026-12-decision-density.md`: slower pieces cut the 140 ms edge from 798 to 80
-score-equivalent Elo on advanced boards (and from 920 to 120 on expert boards) while better planning keeps its
-value. The two-turn queue helps on beginner and advanced boards only. The grace pause makes the edge larger.
+`docs/experiments/2026-12-decision-density.md` (first run, fixed bot latencies): slower pieces cut the 140 ms
+edge from 798 to 80 score-equivalent Elo on advanced boards (and from 920 to 120 on expert boards) while better
+planning keeps its value. The two-turn queue helps on beginner and advanced boards only. The grace pause makes the edge larger.
+
+## Revision after full review 2 (2026-12-08)
+
+The grace rulesets were fixed and re-versioned (`@0.2.0`, decision 0009) and everything was re-run with
+win/draw/loss counts, paired effects and per-decision latency jitter (`docs/experiments/2026-12-decision-density.md`).
+Slower pieces still reduce the 140 ms edge in every condition, but with 60–120 ms of latency variation the faster
+bot still wins 87–90% of games (against 44% with fixed latencies). The decision stands, with narrower wording:
+slower pieces are the leading candidate, the size of their effect is model-dependent, and decision density is
+part of the cause rather than an established full explanation. Human play decides.
 
 ## Consequences
 
