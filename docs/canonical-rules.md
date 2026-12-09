@@ -155,6 +155,13 @@ rules below; `micro-flow` has grace and queue together. Experimental, not adopte
 
 The mirrored-fairness property test covers each of these rulesets.
 
+## Experimental speed rulesets (decision 0011)
+
+`micro-pace160@0.1.0`, `micro-pace180@0.1.0`, `micro-pace200@0.1.0` (`traversalTicks` 8, 9, 10: 160, 180,
+200 ms per square), `micro-slowqueue@0.1.0` (12 ticks and the two-turn queue) and `micro-ramp@0.1.0`
+(`plateauTraversalTicks` [12, 12, 11, 10, 9, 8, 8, 8]: ticks per square in plateaus I to VIII, shared by both
+pieces because plateaus come from combined traversals).
+
 ## Not yet implemented
 
 Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces, deployment,

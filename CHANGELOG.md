@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Speed sweep (decision 0011)
+
+- Experimental `micro-pace160/180/200@0.1.0`, `micro-slowqueue@0.1.0` and `micro-ramp@0.1.0` (speed rises by
+  plateau, `plateauTraversalTicks`). `make-fixtures` keeps existing pinned replays byte for byte. Results in
+  `docs/experiments/2026-12-speed-sweep.md`.
+
 ### Time limits and easier defaults
 
 - Engine: the time limit is a per-match option (`createMatch(rules, board, { durationTicks })`, null = none),
