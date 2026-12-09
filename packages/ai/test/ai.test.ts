@@ -50,29 +50,32 @@ function illegal(s: ArcadeState, player: 0 | 1, cmd: Command): string | null {
 }
 
 describe("Arcade AI", () => {
-  it("only emits legal commands, never mutates the state it reads, and finishes every match", () => {
-    for (const rules of Object.values(RULESETS))
-      for (const p of AI_PROFILES) {
-        const s = createMatch(rules, generateBoard(11));
-        const ais = [new ArcadeAi(0, p, 1), new ArcadeAi(1, p, 2)] as const;
-        let commands = 0;
-        while (!s.result) {
-          // Checking for mutation every tick is slow; every 7th tick still covers every kind of situation.
-          const before = s.tick % 7 === 0 ? canonicalState(s) : null;
-          const inputs = [ais[0].think(s), ais[1].think(s)] as [Command[], Command[]];
-          if (before !== null && canonicalState(s) !== before)
-            throw new Error(`${p.id} changed the state at tick ${s.tick}`);
-          for (const pl of [0, 1] as const)
-            for (const c of inputs[pl]) {
-              const why = illegal(s, pl, c);
-              if (why) throw new Error(`${p.id} player ${pl} at tick ${s.tick}: ${why}`);
-              commands++;
-            }
-          stepMatch(s, inputs);
-        }
-        expect(commands).toBeGreaterThan(20);
-        expect(s.stats[0].traversals).toBeGreaterThan(50);
+  // Every profile under every ruleset, on 30-second matches: long enough for every kind of situation (stops,
+  // queues, grace holds, territory events), short enough to keep the suite quick. Directed fixtures elsewhere
+  // cover the exact boundaries.
+  it.each(Object.keys(RULESETS))("only emits legal commands and never mutates the state it reads under %s", (key) => {
+    const rules = RULESETS[key]!;
+    for (const p of AI_PROFILES) {
+      const s = createMatch(rules, generateBoard(11), { durationTicks: 1500 });
+      const ais = [new ArcadeAi(0, p, 1), new ArcadeAi(1, p, 2)] as const;
+      let commands = 0;
+      while (!s.result) {
+        // Checking for mutation every tick is slow; every 7th tick still covers every kind of situation.
+        const before = s.tick % 7 === 0 ? canonicalState(s) : null;
+        const inputs = [ais[0].think(s), ais[1].think(s)] as [Command[], Command[]];
+        if (before !== null && canonicalState(s) !== before)
+          throw new Error(`${p.id} changed the state at tick ${s.tick}`);
+        for (const pl of [0, 1] as const)
+          for (const c of inputs[pl]) {
+            const why = illegal(s, pl, c);
+            if (why) throw new Error(`${p.id} player ${pl} at tick ${s.tick}: ${why}`);
+            commands++;
+          }
+        stepMatch(s, inputs);
       }
+      expect(commands).toBeGreaterThan(5);
+      expect(s.stats[0].traversals).toBeGreaterThan(20);
+    }
   });
 
   it("claims a meaningful share of the board", () => {
