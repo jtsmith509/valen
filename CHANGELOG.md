@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Speeding up all game
+
+- Engine: experimental `micro-blitz` (180 → 60 ms per square, a level every 10–15 s, two-turn queue).
+  Experiment: docs/experiments/2026-12-blitz-ramp.md.
+
 ### Fast speed ramp
 
 - Engine: experimental `micro-rush` (200 ms per square, 20 ms faster each plateau, full speed from plateau V)
