@@ -72,13 +72,58 @@ async function run(browser: Browser) {
     await page.mouse.up();
     check((await commands(page)) === 1, "a long straight swipe sends one command");
 
-    // M4: right-clicking the touch pad does nothing.
+    // M4: right-clicking the button pad does nothing.
+    await page.locator("select").nth(3).selectOption("buttons");
     const before = await commands(page);
     for (const label of ["Move north", "Move east", "Move south", "Move west", "Stop"]) {
       const b = page.getByRole("button", { name: label, exact: true });
       if (await b.count()) await b.click({ button: "right" });
     }
     check((await commands(page)) === before, "right-clicks on the touch pad send no commands");
+    await page.close();
+  }
+
+  {
+    // Anchored swipe pad (the default touch control): hold, flick, come back to re-arm, flick again; tap stops.
+    const page = await browser.newPage({ viewport: { width: 800, height: 1000 }, hasTouch: true });
+    await page.goto(url("micro@0.1.0"));
+    await afterCountdown(page);
+    const pad = (await page.locator(".swipepad").boundingBox())!;
+    const cx = pad.x + pad.width / 2;
+    const cy = pad.y + pad.height / 2;
+    const vec: Record<number, [number, number]> = { 1: [0, -1], 2: [1, 0], 4: [0, 1], 8: [-1, 0] };
+    const first = startExits[0] as number;
+    const side = first === 1 || first === 4 ? [2, 8] : [1, 4];
+    const flickTo = async (d: number) => {
+      const [vx, vy] = vec[d] as [number, number];
+      for (const k of [10, 20, 30, 40, 50]) await page.mouse.move(cx + vx * k, cy + vy * k);
+    };
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await flickTo(first);
+    check((await commands(page)) === 1, "swipe pad: a held flick sends one command");
+    await page.mouse.move(cx + 2, cy + 2);
+    await flickTo(side[0] as number);
+    await page.mouse.move(cx, cy);
+    await flickTo(side[1] as number);
+    await page.mouse.up();
+    check((await commands(page)) === 3, "swipe pad: returning to the centre re-arms, without lifting");
+    // Wait until the piece is stopped, flick it along one of its paths, then tap at once: the tap is a stop.
+    await page.waitForFunction(
+      () => document.querySelector("canvas.board")?.getAttribute("aria-label")?.includes("stopped"),
+      null,
+      { timeout: 5000 },
+    );
+    const text = (await page.locator("canvas.board").getAttribute("aria-label")) ?? "";
+    const names: Record<string, number> = { north: 1, east: 2, south: 4, west: 8 };
+    const path = names[/Paths from here: (\w+)/.exec(text)?.[1] ?? "north"] as number;
+    const c0 = await commands(page);
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await flickTo(path);
+    await page.mouse.up();
+    await page.mouse.click(cx, cy);
+    check((await commands(page)) === c0 + 2, "swipe pad: a tap stops");
     await page.close();
   }
 
