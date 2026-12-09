@@ -105,7 +105,7 @@ and defends at once without trying; a deliberate defence term adds nothing on to
 | time held, advanced | 100% | 63% / 73% | 98% / 78% | 10% |
 | time held, hubs | 90% | 70% / 60% | 100% / 83% | 8% |
 | time held + guard 2, advanced | 100% | 63% / 88% | 93% / 75% | 0% |
-| time held + guard 2, hubs | 100% | 63% / 75% | 95% / 83% | 0% |
+| time held + guard 2, hubs | 100% | 60% / 75% | 95% / 83% | 0% |
 
 Still no rule where adding defence helps a strong attacker. Across thirteen rulesets and two board styles the
 answer is the same. Two explanations remain: one piece cannot block a board full of loops, so where the attacker
