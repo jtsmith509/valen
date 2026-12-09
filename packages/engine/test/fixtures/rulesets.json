@@ -20,6 +20,154 @@
       3200
     ]
   },
+  "micro-slow-enclose@0.1.0": {
+    "id": "micro-slow-enclose",
+    "version": "0.1.0",
+    "name": "Slower pieces and enclosure of neutral squares (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 12,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "territory": {
+      "kind": "enclosure",
+      "maxCells": 12,
+      "takesEnemy": false
+    }
+  },
+  "micro-slowqueue-enclose@0.1.0": {
+    "id": "micro-slowqueue-enclose",
+    "version": "0.1.0",
+    "name": "Slower pieces, two-turn queue and enclosure of neutral squares (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 12,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "turnQueue": 2,
+    "territory": {
+      "kind": "enclosure",
+      "maxCells": 12,
+      "takesEnemy": false
+    }
+  },
+  "micro-rush@0.1.0": {
+    "id": "micro-rush",
+    "version": "0.1.0",
+    "name": "Fast speed ramp to full speed (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 10,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      10,
+      9,
+      8,
+      7,
+      6,
+      6,
+      6,
+      6
+    ]
+  },
+  "micro-rushqueue@0.1.0": {
+    "id": "micro-rushqueue",
+    "version": "0.1.0",
+    "name": "Fast speed ramp to full speed with two-turn queue (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 10,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      10,
+      9,
+      8,
+      7,
+      6,
+      6,
+      6,
+      6
+    ],
+    "turnQueue": 2
+  },
+  "micro-blitz@0.1.0": {
+    "id": "micro-blitz",
+    "version": "0.1.0",
+    "name": "Speeds up all game, past full speed (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 9,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      180,
+      300,
+      450,
+      650,
+      900
+    ],
+    "plateauTraversalTicks": [
+      9,
+      8,
+      7,
+      6,
+      5,
+      4,
+      3,
+      3
+    ],
+    "turnQueue": 2
+  },
   "micro-straight@0.1.0": {
     "id": "micro-straight",
     "version": "0.1.0",

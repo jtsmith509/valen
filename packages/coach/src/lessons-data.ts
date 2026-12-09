@@ -1,6 +1,6 @@
 import type { Lesson } from "./lessons.js";
 
-/** Every lesson: slower pieces, an advanced board, Amber at Novice speed. Positions from the curator (decision 0013). */
+/** Every lesson: slower pieces, an advanced board, Amber at Novice speed. Positions from the curator (decision 0014). */
 function lesson(
   id: string,
   title: string,

@@ -47,7 +47,7 @@ export interface ArcadeRules {
   readonly shieldTicks?: number;
   readonly enemyExtraTicks?: number;
   /**
-   * Guard zone (decision 0013, experimental): an opponent entering one of your squares within this many path
+   * Guard zone (decision 0014, experimental): an opponent entering one of your squares within this many path
    * steps of your piece does not take it. Judged from where the pieces stood before the tick's moves.
    */
   readonly guardRadius?: number;
@@ -210,6 +210,35 @@ export const MICRO_RAMP_RULES_V0_1 = experimental("micro-ramp", "Pieces speed up
   traversalTicks: 12,
   plateauTraversalTicks: [12, 12, 11, 10, 9, 8, 8, 8],
 });
+/**
+ * Faster ramp (Josh, 2026-12-09: "moves need to come faster … like Tetris … past a certain plateau, full speed"):
+ * 200 ms per square in plateau I, 20 ms faster each plateau, full speed (the standard 120 ms) from plateau V
+ * (400 combined traversals) on. Also with the two-turn queue.
+ */
+export const MICRO_RUSH_RULES_V0_1 = experimental("micro-rush", "Fast speed ramp to full speed (experimental)", {
+  traversalTicks: 10,
+  plateauTraversalTicks: [10, 9, 8, 7, 6, 6, 6, 6],
+});
+export const MICRO_RUSHQUEUE_RULES_V0_1 = experimental(
+  "micro-rushqueue",
+  "Fast speed ramp to full speed with two-turn queue (experimental)",
+  { traversalTicks: 10, plateauTraversalTicks: [10, 9, 8, 7, 6, 6, 6, 6], turnQueue: 2 },
+);
+/**
+ * Tetris-style ramp (Josh, 2026-12-09: "still a little slow … progressively faster"): pieces speed up at every
+ * plateau and keep going past the standard 120 ms: 180, 160, 140, 120, 100, 80, 60, 60 ms per square, with closer
+ * plateau thresholds so a new level comes every 10–15 s, and the two-turn queue.
+ */
+export const MICRO_BLITZ_RULES_V0_1 = experimental(
+  "micro-blitz",
+  "Speeds up all game, past full speed (experimental)",
+  {
+    traversalTicks: 9,
+    plateauThresholds: [40, 100, 180, 300, 450, 650, 900],
+    plateauTraversalTicks: [9, 8, 7, 6, 5, 4, 3, 3],
+    turnQueue: 2,
+  },
+);
 /** Slower pieces with turns queued for the next two junctions. */
 export const MICRO_SLOWQUEUE_RULES_V0_1 = experimental(
   "micro-slowqueue",
@@ -253,7 +282,7 @@ export const MICRO_ENCLOSE_ALL_RULES_V0_1 = experimental(
   { territory: { kind: "enclosure", maxCells: 12, takesEnemy: true } },
 );
 
-/** Guard zones (decision 0013): your piece protects your squares around it. */
+/** Guard zones (decision 0014): your piece protects your squares around it. */
 export const MICRO_GUARD_RULES_V0_1 = experimental("micro-guard", "Guard zone, 1 step (experimental)", {
   guardRadius: 1,
 });
@@ -261,7 +290,7 @@ export const MICRO_GUARD2_RULES_V0_1 = experimental("micro-guard2", "Guard zone,
   guardRadius: 2,
 });
 
-/** Stronger defence rules, searched after the guard zones (decision 0013). */
+/** Stronger defence rules, searched after the guard zones (decision 0014). */
 export const MICRO_GUARD3_RULES_V0_1 = experimental("micro-guard3", "Guard zone, 3 steps (experimental)", {
   guardRadius: 3,
 });
@@ -279,11 +308,31 @@ export const MICRO_HELD_GUARD2_RULES_V0_1 = experimental(
   { scoring: "held", guardRadius: 2 },
 );
 
+/**
+ * The two rules that played best by hand (decision 0013): slower pieces (240 ms per square) with enclosure of
+ * neutral squares, alone and with the two-turn queue.
+ */
+export const MICRO_SLOW_ENCLOSE_RULES_V0_1 = experimental(
+  "micro-slow-enclose",
+  "Slower pieces and enclosure of neutral squares (experimental)",
+  { traversalTicks: 12, territory: { kind: "enclosure", maxCells: 12, takesEnemy: false } },
+);
+export const MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1 = experimental(
+  "micro-slowqueue-enclose",
+  "Slower pieces, two-turn queue and enclosure of neutral squares (experimental)",
+  { traversalTicks: 12, turnQueue: 2, territory: { kind: "enclosure", maxCells: 12, takesEnemy: false } },
+);
+
 /** Every playable ruleset by `id@version`. Look rulesets up with `getRuleset`, which ignores inherited keys. */
 export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
   Object.fromEntries(
     [
       MICRO_RULES_V0_1,
+      MICRO_SLOW_ENCLOSE_RULES_V0_1,
+      MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1,
+      MICRO_RUSH_RULES_V0_1,
+      MICRO_RUSHQUEUE_RULES_V0_1,
+      MICRO_BLITZ_RULES_V0_1,
       MICRO_STRAIGHT_RULES_V0_1,
       MICRO_FORTIFY_RULES_V0_1,
       MICRO_SHIELD_RULES_V0_1,

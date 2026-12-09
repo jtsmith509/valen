@@ -144,7 +144,7 @@ async function run(browser: Browser) {
   }
 
   {
-    // Lessons (decision 0013): opening them from a link must not let the match play itself in the background;
+    // Lessons (decision 0014): opening them from a link must not let the match play itself in the background;
     // a lesson pauses for a choice, and a key or a flick on the board makes it.
     const page = await browser.newPage({ viewport: { width: 800, height: 1300 } });
     await page.goto(`${url("micro@0.1.0")}&view=lessons`);

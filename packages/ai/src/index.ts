@@ -100,7 +100,7 @@ export const AI_PROFILES: readonly AiProfile[] = [
 export const DEFAULT_AI_PROFILE_ID = "intermediate";
 
 /**
- * Playing styles for the attack-and-defence lessons and experiments (decision 0013), all at the intermediate
+ * Playing styles for the attack-and-defence lessons and experiments (decision 0014), all at the intermediate
  * skill level so that comparing them measures style, not speed. Not offered as menu opponents.
  */
 export const STYLE_PROFILES: readonly AiProfile[] = [

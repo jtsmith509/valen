@@ -1,4 +1,4 @@
-# 0013: Attack and defence lessons, hub boards and defence experiments
+# 0014: Attack and defence lessons, hub boards and defence experiments
 
 Date: 2026-12-09. Status: accepted for the prototype (all rules experimental).
 

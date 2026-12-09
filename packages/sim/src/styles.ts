@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Attack and defence styles (decision 0013): defender, raider and balanced AI styles, all at the intermediate skill
+ * Attack and defence styles (decision 0014): defender, raider and balanced AI styles, all at the intermediate skill
  * level, against each other and against weaker players, in a full round robin. The question: does pure defence beat
  * weaker players and lose to a balanced one, and do hub boards change that?
  *

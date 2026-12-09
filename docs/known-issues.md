@@ -2,7 +2,7 @@
 
 ## Balance (Milestone 1 observations from AI-vs-AI runs)
 
-- **Guarding territory does not pay (measured, decision 0013).** No tested rule (guard zones, time-held scoring,
+- **Guarding territory does not pay (measured, decision 0014).** No tested rule (guard zones, time-held scoring,
   hub boards, anti-snowball rules) made staying near your own squares help a strong attacker. Marking the
   opposing piece does. Lessons teach marking; a two-pieces-each experiment could test territorial guarding again.
 - **Lesson objectives depend on the AI.** Lesson positions and objectives are pinned to the current AI; an AI

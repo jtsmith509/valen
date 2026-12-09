@@ -20,7 +20,7 @@ const fit = (key: string, cells: number) => {
   return { ...r, dominanceCells: dominanceCellsFor(cells) };
 };
 
-describe("stronger defence rules (search after decision 0013)", () => {
+describe("stronger defence rules (search after decision 0014)", () => {
   it("registers guard3, guard-still, held and held-guard2", () => {
     expect(getRuleset("micro-guard3@0.1.0")?.guardRadius).toBe(3);
     expect(getRuleset("micro-guard-still@0.1.0")).toMatchObject({ guardRadius: 2, guardWhileStopped: true });

@@ -14,7 +14,7 @@ import { Dir, type Direction, opposite } from "./directions.js";
 import { createRng, deriveSeed, type Rng } from "./rng.js";
 
 export const GENERATOR_VERSION = "braid-sym180@1";
-/** Experimental hub boards (decision 0013). */
+/** Experimental hub boards (decision 0014). */
 export const HUB_GENERATOR_VERSION = "hubs-sym180@1";
 
 export interface GeneratorOptions {

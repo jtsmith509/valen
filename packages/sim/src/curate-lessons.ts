@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Lesson curator (decision 0013): plays AI games on candidate boards and, at Cyan's decision points, plays every
+ * Lesson curator (decision 0014): plays AI games on candidate boards and, at Cyan's decision points, plays every
  * choice out for real (Amber by the lesson opponent, Cyan continued by the advanced AI). It prints positions where
  * one kind of choice clearly beats the others, for each lesson theme. A person picks from the list; the chosen
  * position is frozen in packages/coach/src/lessons-data.ts.

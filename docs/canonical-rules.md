@@ -189,7 +189,7 @@ Each is `micro@0.1.0` plus a `territory` rule. After each tick's movement and cl
 Territory state is part of the canonical state for these rulesets only. The mirrored-fairness property covers
 each of them.
 
-## Experimental defence rules and hub boards (decision 0013)
+## Experimental defence rules and hub boards (decision 0014)
 
 - **Guard zones (`micro-guard`, `micro-guard2`, `micro-guard3`: `guardRadius` 1, 2, 3):** an opponent entering one
   of your squares within that many path steps of your piece does not take it (a `shielded` event). Neutral squares

@@ -89,7 +89,7 @@
 ### Task 4: Design check experiment
 
 **Files:**
-- Create: `packages/sim/src/styles.ts`, `docs/experiments/2026-12-attack-defense-styles.md` (+ raw tables), `docs/decisions/0013-attack-defense-lessons-and-hub-boards.md`
+- Create: `packages/sim/src/styles.ts`, `docs/experiments/2026-12-attack-defense-styles.md` (+ raw tables), `docs/decisions/0014-attack-defense-lessons-and-hub-boards.md`
 - Modify: root `package.json` (`"sim:styles": "tsx packages/sim/src/styles.ts"`), `docs/experiments/README.md`
 
 **Interfaces:**

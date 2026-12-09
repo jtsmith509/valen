@@ -23,7 +23,7 @@ reverse it. So the current rules do not yet support the intent that skilled play
 
 Josh (2026-12-09): a defensive strategy that passes up obvious expansion should work only against weaker players;
 a skilled player should be offensive and defensive at the same time. Does that hold under the current rules, and
-do hub boards (decision 0013) help?
+do hub boards (decision 0014) help?
 
 ## Method
 

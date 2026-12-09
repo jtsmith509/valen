@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Attack and defence lessons (decision 0013)
+### Attack and defence lessons (decision 0014)
 
 - Lessons screen (Lessons button, or `?view=lessons`): six turn-based lessons (Swing, Reach, Walls, Raid or
   guard, Mark the raider, Doing both) and three demos. The game pauses at each of your decisions; the coach plays
@@ -12,6 +12,24 @@
 - Experimental: hub boards (board menu "Hub paths"), guard zones, time-held scoring (Rules menu).
 - Finding: guarding your own squares never pays against a strong attacker under any tested rule; marking the
   opposing piece does, under the standard rules.
+
+### Speeding up all game
+
+- Engine: experimental `micro-blitz` (180 → 60 ms per square, a level every 10–15 s, two-turn queue).
+  Experiment: docs/experiments/2026-12-blitz-ramp.md.
+
+### Fast speed ramp
+
+- Engine: experimental `micro-rush` (200 ms per square, 20 ms faster each plateau, full speed from plateau V)
+  and `micro-rushqueue` (the same with the two-turn queue). Experiment: docs/experiments/2026-12-fast-ramp.md.
+
+### Slower pieces with neutral enclosure
+
+- Engine: two experimental rulesets, `micro-slow-enclose` (240 ms per square + enclosure of neutral squares) and
+  `micro-slowqueue-enclose` (the same with the two-turn queue), listed right after the standard rules in the
+  Rules menu (decision 0013).
+- Experiment: docs/experiments/2026-12-slow-enclose.md. With the queue the combination keeps the reflex edge low
+  and planning meaningful; without it, enclosure brings part of the reflex race back.
 
 ### Full review 3 fixes
 
