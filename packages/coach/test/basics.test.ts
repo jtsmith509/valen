@@ -32,7 +32,7 @@ describe("Basics chapter", () => {
     expect(stepStatus(run)).toBe("met");
   });
 
-  it("2. squares the piece enters turn cyan", () => {
+  it("2. squares the piece enters turn blue", () => {
     const run = startStep(byId("claim"));
     playTurn(run, move(EAST));
     expect(stepStatus(run)).toBe("met");

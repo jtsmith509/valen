@@ -36,7 +36,7 @@ export interface Competitor {
 
 export interface GameRecord {
   readonly seed: number;
-  /** Which competitor played Cyan (start square in the southern half). */
+  /** Which competitor played Blue (start square in the southern half). */
   readonly cyan: "a" | "b";
   /** Result from competitor A's point of view: 1 win, 0.5 draw, 0 loss. */
   readonly scoreA: number;
@@ -179,7 +179,7 @@ export interface Summary {
   draws: number;
   losses: number;
   censored: number;
-  /** Score of whoever played Cyan, over these games (0.5 = no side advantage in this sample). */
+  /** Score of whoever played Blue, over these games (0.5 = no side advantage in this sample). */
   cyanScore: number;
   meanSquareMargin: number;
   dominanceWins: number;

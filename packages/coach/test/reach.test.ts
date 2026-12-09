@@ -47,8 +47,8 @@ describe("reachMap", () => {
 describe("exposed and targets", () => {
   it("lists own squares the opponent reaches first and opponent squares this player reaches first", () => {
     const s = smallMatch(corridor(8, [0, 7]));
-    s.owner[6] = 0; // a Cyan square deep in Amber's side
-    s.owner[1] = 1; // an Amber square deep in Cyan's side
+    s.owner[6] = 0; // a Blue square deep in Amber's side
+    s.owner[1] = 1; // an Amber square deep in Blue's side
     expect(exposed(s, 0)).toEqual([6]);
     expect(targets(s, 0)).toEqual([1]);
     expect(exposed(s, 1)).toEqual([1]);

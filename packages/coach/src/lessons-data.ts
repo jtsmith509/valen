@@ -57,7 +57,7 @@ export const LESSONS: readonly Lesson[] = [
     "walls",
     "Be a wall",
     "Two pieces can never share a square. If your piece stands in a narrow path, Amber cannot get through.",
-    "Keep the five outlined squares cyan for a few seconds.",
+    "Keep the five outlined squares blue for a few seconds.",
     "Sometimes the best move is not to move. Space (or Hold) keeps your piece where it is.",
     112,
     784,
@@ -99,7 +99,7 @@ export const LESSONS: readonly Lesson[] = [
   ),
 ];
 
-/** A watched match between two AI players (Cyan and Amber both AI). */
+/** A watched match between two AI players (Blue and Amber both AI). */
 export interface Demo {
   readonly id: string;
   readonly title: string;
@@ -117,7 +117,7 @@ export const DEMOS: readonly Demo[] = [
   {
     id: "defender-vs-beginner",
     title: "Defender vs Beginner",
-    caption: "Cyan guards its own ground and passes up raids. Against a weak player that is enough.",
+    caption: "Blue guards its own ground and passes up raids. Against a weak player that is enough.",
     rules: "micro-slow@0.1.0",
     board: { seed: 207, complexity: "advanced" },
     cyan: { profile: "defender", seed: 208 },
@@ -137,7 +137,7 @@ export const DEMOS: readonly Demo[] = [
   {
     id: "marker-vs-raider",
     title: "Raider + marking vs Raider",
-    caption: "Cyan raids too, but keeps its piece close to Amber's: it blocks Amber and retakes right behind it.",
+    caption: "Blue raids too, but keeps its piece close to Amber's: it blocks Amber and retakes right behind it.",
     rules: "micro-slow@0.1.0",
     board: { seed: DEMO_MARK_SEED, complexity: "advanced" },
     cyan: { profile: "raider-chase", seed: DEMO_MARK_SEED + 1 },

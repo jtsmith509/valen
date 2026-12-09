@@ -7,12 +7,12 @@ import type { Board } from "@valen/engine";
  *   |   |        link rows: "|" under a square joins it to the square below
  *   o-o-o-A
  *
- * Square characters: "o" path, "C" Cyan's start, "A" Amber's start, "x" Amber's hidden start (no paths),
- * "*" the star (a target), "a" a square Amber already owns, "c" a square Cyan already owns, "." no path.
+ * Square characters: "o" path, "C" Blue's start, "A" Amber's start, "x" Amber's hidden start (no paths),
+ * "*" the star (a target), "a" a square Amber already owns, "c" a square Blue already owns, "." no path.
  */
 export interface Sketch {
   readonly board: Board;
-  /** Cells by mark: "*" stars, "a" Amber-owned, "c" Cyan-owned. */
+  /** Cells by mark: "*" stars, "a" Amber-owned, "c" Blue-owned. */
   readonly marks: {
     readonly star: readonly number[];
     readonly amber: readonly number[];

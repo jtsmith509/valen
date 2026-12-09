@@ -55,7 +55,7 @@ describe("guard zone (micro-guard)", () => {
     s.owner[4] = 0;
     s.counts[0]++;
     s.counts[1]++;
-    // Cyan heads for 3 (Amber's, two steps from Amber), Amber for 4 (Cyan's, two steps from Cyan).
+    // Blue heads for 3 (Amber's, two steps from Amber), Amber for 4 (Blue's, two steps from Blue).
     stepMatch(s, [[{ type: "move", dir: Dir.E }], [{ type: "move", dir: Dir.W }]]);
     for (let i = 0; i < 5; i++) stepMatch(s, [[], []] as [Command[], Command[]]);
     expect(s.pieces[0]?.cell).toBe(3);

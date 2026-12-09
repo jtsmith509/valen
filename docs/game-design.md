@@ -274,11 +274,11 @@ Each panel contains:
 - A control meter.
 - A defined orientation where mechanically relevant.
 
-The players are Cyan and Amber.
+The players are Blue and Amber.
 
 Each panel has a control meter ranging from −3 to +3.
 
-- Positive values favor Cyan.
+- Positive values favor Blue.
 - Negative values favor Amber.
 - Zero represents neutral alignment.
 

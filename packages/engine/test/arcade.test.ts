@@ -178,12 +178,12 @@ describe("assisted sliding", () => {
 describe("territory", () => {
   it("ownership persists after a piece leaves and can be reclaimed", () => {
     const s = createMatch(MICRO_RULES_V0_1, corridor(8, [0, 7]));
-    run(s, 3 * T, [[move(Dir.E)], []]); // Cyan owns 0..3
+    run(s, 3 * T, [[move(Dir.E)], []]); // Blue owns 0..3
     run(s, 3 * T, [[move(Dir.W)], []]); // back to 0
     expect(s.owner.slice(0, 4)).toEqual([0, 0, 0, 0]);
-    run(s, 4 * T, [[], [move(Dir.W)]]); // Amber slides from 7 west to 4 (wait, stops before Cyan? Cyan is at 0)
+    run(s, 4 * T, [[], [move(Dir.W)]]); // Amber slides from 7 west to 4 (wait, stops before Blue? Blue is at 0)
     expect(s.owner[4]).toBe(1);
-    expect(s.owner[3]).toBe(1); // reclaimed from Cyan
+    expect(s.owner[3]).toBe(1); // reclaimed from Blue
     checkInvariants(s);
   });
 });
@@ -215,7 +215,7 @@ describe("collision resolution (spec 7.9)", () => {
 
   it("may follow into a square that is being vacated in the same tick", () => {
     const s = createMatch(MICRO_RULES_V0_1, corridor(5, [0, 1]));
-    // Amber starts moving first so both pieces are travelling east in lockstep after Cyan starts.
+    // Amber starts moving first so both pieces are travelling east in lockstep after Blue starts.
     stepMatch(s, [[move(Dir.E)], [move(Dir.E)]]);
     run(s, T - 1, NONE);
     expect(s.pieces[1]!.cell).toBe(2);
@@ -278,8 +278,8 @@ type Schedule = ReadonlyArray<{ readonly at: number; readonly cmd: Command }>;
 const byTick = (sched: Schedule, t: number) => sched.filter((e) => e.at === t).map((e) => e.cmd);
 
 /**
- * Match A plays (s0 for Cyan, s1 for Amber). Match B swaps the players and rotates every command:
- * Cyan plays the mirror of s1, Amber the mirror of s0. B must be A's exact mirror image every tick.
+ * Match A plays (s0 for Blue, s1 for Amber). Match B swaps the players and rotates every command:
+ * Blue plays the mirror of s1, Amber the mirror of s0. B must be A's exact mirror image every tick.
  */
 function playMirroredPair(rules: ArcadeRules, board: Board, s0: Schedule, s1: Schedule, ticks: number) {
   const a = createMatch(rules, board);
@@ -427,9 +427,9 @@ describe("terminal conditions", () => {
   it("dominance must be continuous", () => {
     const rules = { ...quick, durationTicks: null, dominanceCells: 5, dominanceTicks: 1000 };
     const s = createMatch(rules, corridor(8, [0, 7]));
-    run(s, 4 * T, [[move(Dir.E)], []]); // Cyan owns 0..4
+    run(s, 4 * T, [[move(Dir.E)], []]); // Blue owns 0..4
     expect(s.dominance.player).toBe(0);
-    run(s, 4 * T, [[move(Dir.W)], []]); // Cyan returns to 0
+    run(s, 4 * T, [[move(Dir.W)], []]); // Blue returns to 0
     run(s, 3 * T, [[], [move(Dir.W)]]); // Amber reclaims 4
     expect(s.owner[4]).toBe(1);
     expect(s.dominance.player).toBeNull();
@@ -568,10 +568,10 @@ describe("experimental keep-straight junction rule", () => {
 });
 
 describe("experimental anti-snowball rules", () => {
-  // Corridor 0..7: Cyan at 0, Amber at 7. Cyan claims 1..3 then steps back to 0; Amber raids westward.
+  // Corridor 0..7: Blue at 0, Amber at 7. Blue claims 1..3 then steps back to 0; Amber raids westward.
   function setup(rules: ArcadeRules, waitTicks: number) {
     const s = createMatch({ ...rules, durationTicks: null }, corridor(8, [0, 7]));
-    run(s, 3 * T, [[move(Dir.E)], []]); // Cyan owns 0..3, standing on 3
+    run(s, 3 * T, [[move(Dir.E)], []]); // Blue owns 0..3, standing on 3
     run(s, 3 * T, [[move(Dir.W)], []]); // back to 0
     run(s, waitTicks, NONE);
     return s;
@@ -595,7 +595,7 @@ describe("experimental anti-snowball rules", () => {
     const s = setup(MICRO_FORTIFY_RULES_V0_1, 120);
     run(s, 4 * T, [[], [move(Dir.W)]]); // Amber breaches 3 and stands on it
     run(s, T, [[], [move(Dir.E)]]); // Amber steps back to 4
-    run(s, 3 * T, [[move(Dir.E)], []]); // Cyan walks 0 -> 3
+    run(s, 3 * T, [[move(Dir.E)], []]); // Blue walks 0 -> 3
     expect(s.pieces[0]!.cell).toBe(3);
     expect(s.breach[3]).toBe(NEUTRAL);
     expect(s.owner[3]).toBe(0);
@@ -609,9 +609,9 @@ describe("experimental anti-snowball rules", () => {
 
   it("fresh claims are shielded, then become stealable", () => {
     const s = createMatch({ ...MICRO_SHIELD_RULES_V0_1, durationTicks: null }, corridor(4, [0, 3]));
-    run(s, T, [[move(Dir.E)], []]); // Cyan claims 1 at tick T-1
-    run(s, T, [[move(Dir.W)], [move(Dir.W)]]); // Amber claims 2, Cyan back to 0
-    run(s, T, [[], [move(Dir.W)]]); // Amber enters 1 within 1.5 s of Cyan's claim
+    run(s, T, [[move(Dir.E)], []]); // Blue claims 1 at tick T-1
+    run(s, T, [[move(Dir.W)], [move(Dir.W)]]); // Amber claims 2, Blue back to 0
+    run(s, T, [[], [move(Dir.W)]]); // Amber enters 1 within 1.5 s of Blue's claim
     expect(s.pieces[1]!.cell).toBe(1);
     expect(s.owner[1]).toBe(0);
     expect(squareStatus(s, 1, 1)).toBe("shielded");
@@ -795,7 +795,7 @@ describe("terminal ordering (review addendum regression)", () => {
   it("dominance that qualifies on the final timed tick wins by dominance, not on time", () => {
     const rules = { ...MICRO_RULES_V0_1, dominanceCells: 5, dominanceTicks: 3 };
     const s = createMatchStrict(rules, corridor(8, [0, 7]), { durationTicks: 50 });
-    // Cyan owns five of eight squares and has held dominance for two ticks; the next tick is the last.
+    // Blue owns five of eight squares and has held dominance for two ticks; the next tick is the last.
     for (let c = 0; c < 5; c++) s.owner[c] = 0;
     s.owner[7] = 1;
     s.counts = [5, 1];
@@ -809,8 +809,8 @@ describe("terminal ordering (review addendum regression)", () => {
 });
 
 describe("directed simultaneous territory cases, mirrored every tick (review 3, M6)", () => {
-  // 4x4 open grid, Cyan home 0, Amber home 15 (cell c mirrors to 15 - c). Cyan runs east to 2 then south through
-  // 6, 10 into Amber's trail at 14; Amber does the mirror image into Cyan's trail at 1, on the same tick.
+  // 4x4 open grid, Blue home 0, Amber home 15 (cell c mirrors to 15 - c). Blue runs east to 2 then south through
+  // 6, 10 into Amber's trail at 14; Amber does the mirror image into Blue's trail at 1, on the same tick.
   const board = fullGrid(4, 4, [0, 15]);
   const schedule = (first: Direction, second: Direction): Schedule => [
     ...Array.from({ length: 7 }, (_, at) => ({ at, cmd: move(first) })),
@@ -833,7 +833,7 @@ describe("directed simultaneous territory cases, mirrored every tick (review 3, 
       // Both pieces reached the other's side.
       expect(a.pieces[0]!.cell).toBe(14);
       expect(a.pieces[1]!.cell).toBe(1);
-      // Under open trails both trails were cut on the same tick: Cyan no longer holds square 2, nor Amber 13.
+      // Under open trails both trails were cut on the same tick: Blue no longer holds square 2, nor Amber 13.
       if (key.startsWith("micro-trail")) expect([a.owner[2] === 0, a.owner[13] === 1]).toEqual([false, false]);
     });
   }

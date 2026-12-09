@@ -37,7 +37,7 @@ the default rules against every opponent are a slow start speeding up to the sta
 
 ## How a match works
 
-- The board is an 8×8 network of paths. You are Cyan; the AI is Amber. Both move at the same time and speed.
+- The board is an 8×8 network of paths. You are Blue; the AI is Amber. Both move at the same time and speed.
 - Pieces slide along a path automatically and stop at junctions. Press a direction early to take that turn at the
   next junction; press the opposite direction to reverse.
 - Every square you pass through becomes yours, including squares the opponent owned.

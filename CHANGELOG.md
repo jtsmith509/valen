@@ -9,6 +9,12 @@
   Rules menu offers only the ramp, standard speed and slower pieces; links to other rulesets still open them.
 - How to play mentions that pieces start slow and speed up.
 
+### Player name: Blue
+
+- The player's side is called **Blue** everywhere it is named: game, How to play, lessons, agent CLI, sim output
+  and the living docs (Josh, 2026-12-09). The colour is unchanged. Historical experiment reports and reviews keep
+  the old name.
+
 ### Lessons fit on one screen
 
 - Every lesson step fits the display without scrolling, on computers and phones; on wide screens the text sits

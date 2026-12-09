@@ -127,7 +127,7 @@ describe("Arcade AI", () => {
   });
 
   it("keeps a decision's deadline through forced corners (regression)", () => {
-    // 4x2 panel. Cyan starts at (0,1) = 4: east into the corner (1,1) = 5, north into the corner
+    // 4x2 panel. Blue starts at (0,1) = 4: east into the corner (1,1) = 5, north into the corner
     // (1,0) = 1, then east to the junction (2,0) = 2, which has exits W, E and S.
     const masks = new Array<number>(8).fill(0);
     const link = (a: number, b: number, d: Direction) => {
@@ -152,7 +152,7 @@ describe("Arcade AI", () => {
     };
     const rules = { ...MICRO_RULES_V0_1, dominanceCells: 8 };
     const T = rules.traversalTicks;
-    // Latency 14: the junction becomes the decision site when Cyan sets off (tick ~11) and Cyan reaches
+    // Latency 14: the junction becomes the decision site when Blue sets off (tick ~11) and Blue reaches
     // it about 3 squares later (~29). Restarting the clock at either corner would make it stop there.
     const profile: AiProfile = { ...aiProfile("advanced"), reactionTicks: 14, blunderRate: 0 };
     const s = createMatch(rules, board);
@@ -195,8 +195,8 @@ describe("Arcade AI", () => {
   });
 
   it("judges shield expiry at when it can actually arrive, decision latency included", () => {
-    // Corridor 0-1-2-3. Cyan stopped at 1, Amber at 3. Square 0 is Amber's, claimed at tick 0 and shielded
-    // until tick 75; square 2 is neutral. At tick 60 with a 25-tick latency, Cyan cannot move before tick 85,
+    // Corridor 0-1-2-3. Blue stopped at 1, Amber at 3. Square 0 is Amber's, claimed at tick 0 and shielded
+    // until tick 75; square 2 is neutral. At tick 60 with a 25-tick latency, Blue cannot move before tick 85,
     // when the shield has expired, so reclaiming square 0 (worth more than neutral) is the better plan.
     const masks = [Dir.E, Dir.E | Dir.W, Dir.E | Dir.W, Dir.W];
     const board: Board = {
@@ -271,7 +271,7 @@ describe("AI junction visits and territory forecasting", () => {
       link(y * 4 + 3, y * 4 + 7, Dir.S);
     }
     link(1, 5, Dir.S);
-    // Amber parks on the spur, so Cyan's loop passes the same junction every lap.
+    // Amber parks on the spur, so Blue's loop passes the same junction every lap.
     return { width: 4, height: 4, masks, starts: [0, 5], seed: 0, generatorVersion: "test", complexity: "beginner" };
   }
 
@@ -299,8 +299,8 @@ describe("AI junction visits and territory forecasting", () => {
   });
 
   it("values a square by whether it will be fortified when the piece gets there", () => {
-    // Corridor 0-1-2-3, Cyan at 1, Amber at 3. Square 0 is Amber's, claimed at tick 0; it fortifies at tick 100.
-    // At tick 90 with a 30-tick latency, Cyan cannot arrive before it is fortified, so square 0 is worth half,
+    // Corridor 0-1-2-3, Blue at 1, Amber at 3. Square 0 is Amber's, claimed at tick 0; it fortifies at tick 100.
+    // At tick 90 with a 30-tick latency, Blue cannot arrive before it is fortified, so square 0 is worth half,
     // less than the neutral square 2.
     const masks = [Dir.E, Dir.E | Dir.W, Dir.E | Dir.W, Dir.W];
     const board: Board = {
@@ -342,7 +342,7 @@ describe("AI planning under territory rules (Codex review of PR 11)", () => {
   const profile: AiProfile = { ...aiProfile("advanced"), reactionTicks: 0, horizon: 1, blunderRate: 0 };
 
   it("supply lines: does not value taking the opponent's protected home", () => {
-    // Corridor 0..5. Amber's home is square 0 and Amber's piece has left for square 5. Cyan stops at 2.
+    // Corridor 0..5. Amber's home is square 0 and Amber's piece has left for square 5. Blue stops at 2.
     // West passes Amber's square 1 and Amber's home 0, which cannot be taken; east claims neutral 3 and 4.
     const s = createMatch({ ...RULESETS["micro-supply@0.1.0"]!, dominanceCells: 6 }, corridor(6, [2, 0]));
     pieceOf(s, 1).cell = 5;
@@ -358,7 +358,7 @@ describe("AI planning under territory rules (Codex review of PR 11)", () => {
   });
 
   it("open trails: passing a banked square earns no banking value for claims made after it", () => {
-    // Corridor 0..4, Amber at 0, Cyan at 1. East passes Cyan's banked square 2, then claims neutral 3 and 4,
+    // Corridor 0..4, Amber at 0, Blue at 1. East passes Blue's banked square 2, then claims neutral 3 and 4,
     // which stay provisional: the plan is worth exactly what it is worth without a territory rule.
     const value = (rules: ArcadeRules) => {
       const s = createMatch({ ...rules, dominanceCells: 5 }, corridor(5, [1, 0]));
@@ -388,8 +388,8 @@ describe("territory forecasts follow the engine (review 3, H2)", () => {
     (ai as unknown as { evaluate: (...a: unknown[]) => number }).evaluate(...args);
 
   it("supply lines: taking enemy squares that end up cut off keeps their denial value", () => {
-    // Corridor 0..5: Cyan's home 0, neutral 1, Cyan's piece on its square 2, Amber owns 3..5 (home 5).
-    // Going east claims Amber's 3 and 4, which are then cut off from Cyan's home and turn neutral: Cyan gains
+    // Corridor 0..5: Blue's home 0, neutral 1, Blue's piece on its square 2, Amber owns 3..5 (home 5).
+    // Going east claims Amber's 3 and 4, which are then cut off from Blue's home and turn neutral: Blue gains
     // nothing from them, but Amber still loses two squares. Only the ownership value (1 each) is cancelled.
     const s = createMatch({ ...RULESETS["micro-supply@0.1.0"]!, dominanceCells: 6 }, corridor(6, [0, 5]));
     pieceOf(s, 0).cell = 2;
@@ -409,7 +409,7 @@ describe("territory forecasts follow the engine (review 3, H2)", () => {
   });
 
   it("supply lines: claims made while cut off from home are worth nothing unless the piece anchors them", () => {
-    // Corridor 0..5: Cyan's home 0, neutral square 1 between it and Cyan's piece at 2, Amber at home 5.
+    // Corridor 0..5: Blue's home 0, neutral square 1 between it and Blue's piece at 2, Amber at home 5.
     const value = (key: string) => {
       const s = createMatch({ ...RULESETS[key]!, dominanceCells: 6 }, corridor(6, [0, 5]));
       pieceOf(s, 0).cell = 2;
@@ -435,7 +435,7 @@ describe("territory forecasts follow the engine (review 3, H2)", () => {
   });
 
   it("open trails: cutting a trail under revert values the squares that come back", () => {
-    // Corridor 0..5, Cyan at 1, Amber's provisional trail on 3 and 4 (3 was Cyan's before), Amber at 5.
+    // Corridor 0..5, Blue at 1, Amber's provisional trail on 3 and 4 (3 was Blue's before), Amber at 5.
     const value = (key: string) => {
       const s = createMatch({ ...RULESETS[key]!, dominanceCells: 6 }, corridor(6, [1, 5]));
       for (const c of [3, 4]) {

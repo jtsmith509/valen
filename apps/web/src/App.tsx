@@ -575,7 +575,7 @@ export function App() {
       <div
         className="territory"
         role="img"
-        aria-label={`Territory: Cyan ${cyan.toFixed(0)}%, Amber ${amber.toFixed(0)}%`}
+        aria-label={`Territory: Blue ${cyan.toFixed(0)}%, Amber ${amber.toFixed(0)}%`}
       >
         <div className="seg cyan" style={{ width: `${cyan}%` }} />
         <div className="seg neutral" style={{ width: `${neutral}%` }} />
