@@ -1,4 +1,12 @@
-import { type ArcadeState, type Command, createMatch, type PlayerId, stateHash, stepMatch } from "./arcade.js";
+import {
+  type ArcadeState,
+  type Command,
+  createMatch,
+  isValidDuration,
+  type PlayerId,
+  stateHash,
+  stepMatch,
+} from "./arcade.js";
 import type { Board } from "./board.js";
 import { isUint32 } from "./generator.js";
 import { type ArcadeRules, getRuleset, rulesKey, WITHDRAWN_RULESETS } from "./rules.js";
@@ -28,6 +36,11 @@ export interface Replay {
   readonly digest: typeof STATE_DIGEST;
   readonly rulesKey: string;
   readonly board: Board;
+  /**
+   * The match time limit in ticks, or null for untimed. Absent in recordings made before per-match time limits
+   * (they used the ruleset's default, which is what absence means).
+   */
+  readonly durationTicks?: number | null;
   readonly inputs: readonly InputRecord[];
   readonly finalTick: number;
   readonly finalHash: string;
@@ -39,6 +52,7 @@ export class MatchRecorder {
   constructor(
     readonly rules: ArcadeRules,
     readonly board: Board,
+    readonly durationTicks: number | null = rules.durationTicks,
   ) {}
 
   record(tick: number, inputs: readonly [readonly Command[], readonly Command[]]): void {
@@ -51,6 +65,7 @@ export class MatchRecorder {
       digest: STATE_DIGEST,
       rulesKey: rulesKey(this.rules),
       board: this.board,
+      durationTicks: this.durationTicks,
       inputs: [...this.inputs],
       finalTick: final.tick,
       finalHash: stateHash(final),
@@ -71,13 +86,15 @@ export function runReplay(replay: Replay, untilTick = replay.finalTick): ArcadeS
   const rules = getRuleset(replay.rulesKey);
   if (!rules) throw new Error(`unknown ruleset ${replay.rulesKey}; old replays need their original rules`);
   if (!isUint32(replay.board.seed)) throw new Error(`replay board seed ${replay.board.seed} is not a uint32`);
+  if (replay.durationTicks !== undefined && !isValidDuration(replay.durationTicks))
+    throw new Error(`replay time limit ${String(replay.durationTicks)} is not a positive integer or null`);
   for (const rec of replay.inputs)
     if (!Number.isInteger(rec.tick) || rec.tick < 0 || (rec.player !== 0 && rec.player !== 1))
       throw new Error("replay contains a malformed input record");
   for (let i = 1; i < replay.inputs.length; i++)
     if ((replay.inputs[i] as InputRecord).tick < (replay.inputs[i - 1] as InputRecord).tick)
       throw new Error("replay inputs are not in tick order");
-  const state = createMatch(rules, replay.board);
+  const state = createMatch(rules, replay.board, { durationTicks: replay.durationTicks });
   let idx = 0;
   while (state.tick < untilTick && !state.result) {
     const tickInputs: [Command[], Command[]] = [[], []];

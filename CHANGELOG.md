@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Time limits and easier defaults
+
+- Engine: the time limit is a per-match option (`createMatch(rules, board, { durationTicks })`, null = none),
+  kept in the match state and the canonical state and recorded in replays. Default-length matches and existing
+  replays are unchanged (decision 0010).
+- Web: a Time menu (1, 2, 3, 5 minutes or no limit; `?time=`). Slower pieces are the default rules against
+  Beginner and Novice opponents (Josh's hands-on call); changing the opponent follows its default unless the
+  player picked other rules. Browser checks find menus by name.
+
 ### Full review 2 (`docs/reviews/2026-12-full-review-2-response.md`)
 
 - Engine: the grace hold can no longer be cut short by stop, and makes no progress on its last tick

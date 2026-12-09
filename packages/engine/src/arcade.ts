@@ -54,6 +54,11 @@ export interface MatchResult {
 export interface ArcadeState {
   readonly rules: ArcadeRules;
   readonly board: Board;
+  /**
+   * The match time limit in ticks, or null for untimed. Defaults to the ruleset's `durationTicks`; a match can
+   * choose another limit at creation (a match option, recorded in replays) without changing the ruleset.
+   */
+  readonly durationTicks: number | null;
   tick: number;
   /** Territorial owner per cell: NEUTRAL, 0 or 1. Ownership is separate from occupancy (spec 7.5). */
   owner: number[];
@@ -101,10 +106,24 @@ export function compatibilityProblems(rules: ArcadeRules, board: Board): string[
   return problems;
 }
 
-export function createMatch(rules: ArcadeRules, board: Board): ArcadeState {
+/** Per-match options that do not change the ruleset. */
+export interface MatchOptions {
+  /** Time limit in ticks (a positive integer), or null for untimed. Omitted: the ruleset's default. */
+  readonly durationTicks?: number | null;
+}
+
+/** Whether a time limit is valid: null (untimed) or a positive integer number of ticks. */
+export function isValidDuration(d: unknown): d is number | null {
+  return d === null || (typeof d === "number" && Number.isSafeInteger(d) && d > 0);
+}
+
+export function createMatch(rules: ArcadeRules, board: Board, options: MatchOptions = {}): ArcadeState {
   const problems = compatibilityProblems(rules, board);
   if (problems.length > 0)
     throw new Error(`ruleset ${rules.id}@${rules.version} incompatible with board: ${problems.join("; ")}`);
+  const durationTicks = options.durationTicks === undefined ? rules.durationTicks : options.durationTicks;
+  if (!isValidDuration(durationTicks))
+    throw new RangeError(`match time limit must be a positive integer number of ticks or null, got ${durationTicks}`);
   const owner = new Array<number>(cellCount(board)).fill(NEUTRAL);
   const [s0, s1] = board.starts;
   owner[s0] = 0;
@@ -112,6 +131,7 @@ export function createMatch(rules: ArcadeRules, board: Board): ArcadeState {
   return {
     rules,
     board,
+    durationTicks,
     tick: 0,
     owner,
     counts: [1, 1],
@@ -156,7 +176,7 @@ export function plateau(s: ArcadeState): number {
 }
 
 export function remainingTicks(s: ArcadeState): number | null {
-  return s.rules.durationTicks === null ? null : Math.max(0, s.rules.durationTicks - s.tick);
+  return s.durationTicks === null ? null : Math.max(0, s.durationTicks - s.tick);
 }
 
 /** The single active piece a player controls (Milestone 1 has one piece per player). */
@@ -447,7 +467,7 @@ function evaluateTerminal(s: ArcadeState): void {
     s.result = { winner: s.dominance.player, reason: "dominance", tick: s.tick, counts: [...s.counts] };
     return;
   }
-  if (rules.durationTicks !== null && s.tick >= rules.durationTicks) {
+  if (s.durationTicks !== null && s.tick >= s.durationTicks) {
     const [a, b] = s.counts;
     s.result = { winner: a === b ? null : a > b ? 0 : 1, reason: "time", tick: s.tick, counts: [a, b] };
   }
@@ -467,7 +487,7 @@ export function canonicalState(s: ArcadeState): string {
     r.junctionDefault,
     r.tickMs,
     r.traversalTicks,
-    r.durationTicks ?? "untimed",
+    s.durationTicks ?? "untimed", // the match's limit (the ruleset default unless the match chose another)
     r.dominanceCells,
     r.dominanceTicks,
     r.plateauThresholds.join(","),

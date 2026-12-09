@@ -40,6 +40,9 @@ async function startPreview(): Promise<ChildProcess> {
 const commands = async (page: Page) =>
   (await page.waitForTimeout(250)) ??
   Number((await page.locator(".stat", { hasText: "Your commands" }).locator(".v").textContent())?.replace(/\D/g, ""));
+/** A settings menu by its visible name (the select sits inside a label that starts with that name). */
+const menu = (page: Page, name: string) =>
+  page.locator(".controls label", { hasText: new RegExp(`^${name}`) }).locator("select");
 /** Wait for the pre-match countdown (it starts on every new match) to show and then finish. */
 async function afterCountdown(page: Page) {
   await page
@@ -73,7 +76,7 @@ async function run(browser: Browser) {
     check((await commands(page)) === 1, "a long straight swipe sends one command");
 
     // M4: right-clicking the button pad does nothing.
-    await page.locator("select").nth(3).selectOption("buttons");
+    await menu(page, "Touch").selectOption("buttons");
     const before = await commands(page);
     for (const label of ["Move north", "Move east", "Move south", "Move west", "Stop"]) {
       const b = page.getByRole("button", { name: label, exact: true });
@@ -131,12 +134,48 @@ async function run(browser: Browser) {
     // L1: after choosing Rules with the pointer, movement keys work straight away.
     const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
     await page.goto(url("micro@0.1.0"));
-    const select = page.locator("select").nth(2);
+    const select = menu(page, "Rules");
     await select.click();
     await select.selectOption("micro-slow@0.1.0");
     await afterCountdown(page);
     for (const k of ["w", "d", "s", "a"]) await page.keyboard.press(k);
     check((await commands(page)) > 0, "movement keys work after choosing Rules with the pointer");
+    await page.close();
+  }
+
+  {
+    // Time limit: the menu sets the clock, "No limit" shows an open clock, and the URL keeps the choice.
+    const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
+    await page.goto(url("micro@0.1.0"));
+    check((await page.locator(".time").textContent())?.trim() === "2:00", "default time limit is 2 minutes");
+    await menu(page, "Time").selectOption("300");
+    await page.waitForTimeout(250);
+    check((await page.locator(".time").textContent())?.trim() === "5:00", "choosing 5 min sets the clock to 5:00");
+    check(page.url().includes("time=300"), "the chosen time limit is kept in the URL");
+    await menu(page, "Time").selectOption("none");
+    await page.waitForTimeout(250);
+    check((await page.locator(".time").textContent())?.trim() === "∞", "No limit shows an open clock");
+    await page.reload();
+    check((await menu(page, "Time").inputValue()) === "none", "No limit survives a reload (not reset to the default)");
+    await page.close();
+  }
+
+  {
+    // Slower pieces are the default against Beginner and Novice; other opponents default to standard rules.
+    const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
+    const rules = menu(page, "Rules");
+    await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice`);
+    check((await rules.inputValue()) === "micro-slow@0.1.0", "Novice opponent defaults to slower pieces");
+    await menu(page, "Opponent").selectOption("expert");
+    await page.waitForTimeout(250);
+    check((await rules.inputValue()) === "micro@0.1.0", "switching to Expert switches to the standard rules");
+    await rules.selectOption("micro-queue2@0.1.0");
+    await menu(page, "Opponent").selectOption("beginner");
+    await page.waitForTimeout(250);
+    check(
+      (await rules.inputValue()) === "micro-queue2@0.1.0",
+      "rules the player chose are kept when the opponent changes",
+    );
     await page.close();
   }
 

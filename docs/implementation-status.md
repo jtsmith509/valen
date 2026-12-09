@@ -9,14 +9,14 @@ Last updated: 2026-12-08 (Milestone 1).
 | Seeded RNG, direction masks, board model, BFS/bridge analysis, validation | `packages/engine/src/{rng,directions,board}.ts` | `generator.test.ts` |
 | Procedural board generator: symmetric, connected, braided, 3 complexity levels, retries deterministic | `packages/engine/src/generator.ts` | property test over 300 random seeds; sweep of 600 seeds plus uint32 edges per complexity (60,000-board offline sweep passed) |
 | Ruleset registry: `micro@0.1.0` stable plus experiments; own-key lookup, deep-frozen versions, withdrawn versions | `packages/engine/src/rules.ts` | `rules.test.ts` (pinned values fixture, freezing, lookup, validation) |
-| Arcade one-panel simulation: commands, assisted sliding, input buffer, reversal, collisions, territory, scoring model A, dominance, timer, resignation (terminal phase), ruleset/board validation, canonical state | `packages/engine/src/arcade.ts`, `mirror.ts` | `arcade.test.ts`: swapped-and-rotated mirror property tests (independent schedules, full length, collision-heavy, every registered ruleset), invariants, grace-hold timing |
+| Arcade one-panel simulation: commands, assisted sliding, input buffer, reversal, collisions, territory, scoring model A, dominance, timer (per-match time limit), resignation (terminal phase), ruleset/board validation, canonical state | `packages/engine/src/arcade.ts`, `mirror.ts` | `arcade.test.ts`: swapped-and-rotated mirror property tests (independent schedules, full length, collision-heavy, every registered ruleset), invariants, grace-hold timing |
 | Deterministic replay recording, re-simulation, verification, seek to tick; format 2 with a named digest scheme, older formats rejected | `packages/engine/src/replay.ts` | `replay.test.ts`; `rules.test.ts` (a pinned replay per ruleset, legacy and malformed replays) |
 | AI opponent, 5 difficulty levels (beginner → expert), segment look-ahead planning, collision memory, one decision-latency model (optional jitter), decisions keyed by junction visit, timed square states forecast at arrival | `packages/ai/src/index.ts` | `ai.test.ts` (slot-specific legality check, no state mutation, mirrored decisions under every ruleset, latency, forced-corner and loop regressions, fortify forecast, strength ordering, determinism) |
 | Web client: canvas renderer with interpolation, claim ripples, keyboard, swipe and always-on touch pad, HUD, dominance meter, countdown, pause, rematch, new board, difficulty and board selectors, reduced effects, shareable seed URLs | `apps/web` | `pnpm e2e` in CI (swipe, touch pad, settings focus, small screens) |
 | Simulation harness: paired seeds, swapped sides, parallel workers with failure handling, tick budget with unfinished games reported apart, seed-clustered bootstrap intervals (one-sided bounds for sweeps), win/draw/loss, paired effects between rulesets, missed-decision and queue-use counts, latency jitter | `packages/sim` | `harness.test.ts` |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 129 passing (`pnpm test`), plus 9 browser checks (`pnpm e2e`).
+Test count: 135 passing (`pnpm test`), plus 20 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density).
 

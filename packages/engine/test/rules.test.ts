@@ -2,14 +2,19 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   type ArcadeRules,
+  type Command,
   compatibilityProblems,
+  createMatch,
+  Dir,
   generateBoard,
   getRuleset,
+  MatchRecorder,
   MICRO_RULES_V0_1,
   type Replay,
   RULESETS,
   runReplay,
   stateHash,
+  stepMatch,
   verifyReplay,
   WITHDRAWN_RULESETS,
 } from "../src/index.js";
@@ -96,6 +101,30 @@ describe("replay compatibility", () => {
     expect(() => runReplay({ ...current, board: { ...current.board, seed: -1 } })).toThrow(/uint32/);
     const unordered = [...current.inputs].reverse();
     expect(() => runReplay({ ...current, inputs: unordered })).toThrow(/tick order/);
+  });
+
+  it("records and replays a match's own time limit", () => {
+    const board = generateBoard(4);
+    const s = createMatch(MICRO_RULES_V0_1, board, { durationTicks: 300 });
+    const rec = new MatchRecorder(MICRO_RULES_V0_1, board, 300);
+    const east: [Command[], Command[]] = [[{ type: "move", dir: Dir.E }], [{ type: "move", dir: Dir.W }]];
+    while (!s.result) {
+      const inputs: [Command[], Command[]] = s.tick % 40 === 0 ? east : [[], []];
+      rec.record(s.tick, inputs);
+      stepMatch(s, inputs);
+    }
+    const replay = rec.finish(s);
+    expect(replay.durationTicks).toBe(300);
+    expect(s.result).toMatchObject({ reason: "time", tick: 300 });
+    expect(verifyReplay(replay)).toBe(true);
+    // The recorded limit is what reproduces the match: dropping it falls back to the 6000-tick default.
+    const { durationTicks: _dropped, ...withoutLimit } = replay;
+    expect(verifyReplay(withoutLimit)).toBe(false);
+    expect(() => runReplay({ ...replay, durationTicks: 0 })).toThrow(/time limit/);
+  });
+
+  it("pinned replays without a time limit use the ruleset default", () => {
+    for (const { replay } of replays) expect(replay.durationTicks).toBeUndefined();
   });
 
   it("a replay records the format and digest it was made with", () => {

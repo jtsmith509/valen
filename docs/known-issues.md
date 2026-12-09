@@ -9,6 +9,9 @@
   squares while other squares stay neutral (for example beginner board 16: 14–14 after two minutes, both
   pieces cycling). Enemy squares are worth more than neutral ones to the planner, so trading can look better
   than expanding. The AI under-values safe neutral territory.
+- **Untimed matches can run on.** With "No limit" a match ends only by dominance or resignation. Against a
+  human this is the point; two bots that trade squares forever (above) would never finish, so the harness and
+  experiments keep the ruleset's timed default.
 - **Reverse vs queued turn ambiguity.** Pressing the direction opposite to the current heading always reverses
   immediately; it cannot be used to queue a turn at a later junction that happens to point that way.
 - **Reaction speed snowballs (measured).** In `docs/experiments/2026-12-skill-vs-speed.md`, any consistent

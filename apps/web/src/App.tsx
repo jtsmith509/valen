@@ -15,7 +15,17 @@ import {
 } from "@valen/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BRAND } from "./brand.js";
-import { GameController, type MatchSetup, parseSeed, randomSeed } from "./game/controller.js";
+import {
+  DEFAULT_TIME_LIMIT,
+  defaultRulesFor,
+  GameController,
+  type MatchSetup,
+  parseSeed,
+  parseTimeLimit,
+  randomSeed,
+  TIME_LIMITS,
+  timeLimitParam,
+} from "./game/controller.js";
 import { renderBoard } from "./game/render.js";
 
 const KEY_DIRS: Record<string, Direction> = {
@@ -36,11 +46,13 @@ const KEY_DIRS: Record<string, Direction> = {
 function readInitialSetup(): MatchSetup {
   const q = new URLSearchParams(window.location.search);
   const complexity = q.get("board") as BoardComplexity | null;
+  const difficulty = q.has("ai") ? resolveAiProfileId(q.get("ai")) : "novice";
   return {
     seed: parseSeed(q.get("seed")) ?? randomSeed(),
     complexity: complexity && ["beginner", "advanced", "expert"].includes(complexity) ? complexity : "beginner",
-    difficulty: q.has("ai") ? resolveAiProfileId(q.get("ai")) : "novice",
-    rules: q.get("rules") ?? (q.get("junctions") === "straight" ? "micro-straight@0.1.0" : "micro@0.1.0"),
+    difficulty,
+    rules: q.get("rules") ?? (q.get("junctions") === "straight" ? "micro-straight@0.1.0" : defaultRulesFor(difficulty)),
+    timeLimit: (parseTimeLimit(q.get("time")) ?? { value: DEFAULT_TIME_LIMIT }).value,
   };
 }
 
@@ -186,6 +198,7 @@ export function App() {
         board: used.complexity,
         ai: used.difficulty,
         rules: used.rules,
+        time: timeLimitParam(used.timeLimit),
       });
       try {
         window.history.replaceState(null, "", `?${q}`);
@@ -490,7 +503,10 @@ export function App() {
             {...settingProps}
             value={setup.difficulty}
             onChange={(e) => {
-              startMatch({ ...setup, difficulty: e.target.value });
+              // Follow the opponent's default rules unless the player picked other rules themselves.
+              const followDefault = setup.rules === defaultRulesFor(setup.difficulty);
+              const rules = followDefault ? defaultRulesFor(e.target.value) : setup.rules;
+              startMatch({ ...setup, difficulty: e.target.value, rules });
               afterSetting();
             }}
           >
@@ -530,6 +546,26 @@ export function App() {
               <option key={key} value={key}>
                 {RULE_LABELS[key] ?? RULESETS[key]?.name}
                 {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Time
+          <select
+            {...settingProps}
+            value={timeLimitParam(setup.timeLimit)}
+            onChange={(e) => {
+              startMatch({
+                ...setup,
+                timeLimit: (parseTimeLimit(e.target.value) ?? { value: DEFAULT_TIME_LIMIT }).value,
+              });
+              afterSetting();
+            }}
+          >
+            {TIME_LIMITS.map((t) => (
+              <option key={timeLimitParam(t)} value={timeLimitParam(t)}>
+                {t === null ? "No limit" : `${t / 60} min`}
               </option>
             ))}
           </select>
