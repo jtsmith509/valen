@@ -40,9 +40,15 @@ better, but no tested setting of it helped.
 | slower pieces, hubs | 90% | 53% / 51% | 93% / 70% | 4% |
 | enclosure (neutral), advanced | 100% | – | 94% / 66% | 13% |
 | enclosure (neutral), hubs | 95% | – | 93% / 80% | 5% |
-| fortify, advanced / hubs | 90% / 98% | 56% / 65% | 99% / 99% | 18% / 23% |
-| slower raids, advanced / hubs | 100% / 95% | 66% / 70% | 89% / 98% | 0% / 5% |
-| shield, advanced / hubs | 100% / 91% | 59% / 44% | 89% / 90% | 0% / 3% |
+| fortify, advanced | 90% | 56% / 58% | 99% / 73% | 18% |
+| fortify, hubs | 98% | 65% / 64% | 99% / 89% | 23% |
+| slower raids, advanced | 100% | 66% / 73% | 89% / 73% | 0% |
+| slower raids, hubs | 95% | 70% / 76% | 98% / 78% | 5% |
+| shield, advanced | 100% | 59% / 75% | 89% / 50% | 0% |
+| shield, hubs | 91% | **44%** / 70% | 90% / 69% | 3% |
+
+The one exception in bold: with fresh-claim shields on hub boards, the raider with the lightest guard beat the pure
+raider 56% to 44%, an edge within the interval's noise at 40 seeds.
 
 Raw tables: [advanced](attack-defense-styles-advanced.md), [hubs](attack-defense-styles-hubs.md),
 [anti-snowball rules, advanced](attack-defense-styles-antisnowball-advanced.md),
