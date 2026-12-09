@@ -146,7 +146,8 @@ fixed sweep, and a 200,000-board offline sweep (seeds 0–49,999, all four style
 board. Each style has 4,294,967,296 seeds.
 
 Standard 1 (`braid-sym180@1`, `hubs-sym180@1`) had rules 1–5 with a 6-step start distance and no style ranges.
-It stays available as `generateBoard(seed, { standard: 1 })` and is used for the hand-picked lesson positions. A
+It stays available as `generateBoard(seed, { standard: 1 })` and is used for the hand-picked lesson positions and for agent game files written before
+standard 2 (`boardStandard` absent). A
 seed whose standard-1 board already met standard 2 gives the same board under both; about 4% (beginner) to 15%
 (expert) of seeds moved to their next candidate, so an old shared link with one of those seeds now shows a
 different board. Replays store the full board, so they are unaffected.

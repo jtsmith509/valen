@@ -218,6 +218,19 @@ export function App() {
   const game = useMemo(() => new GameController(readInitialSetup()), []);
   const [notice, setNotice] = useState<string | null>(linkNotice);
   const [setup, setSetup] = useState<MatchSetup>(game.setup);
+  // A board link plays its board once: drop the seed from the address so a reload deals a new board (decision 0019).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (!q.has("seed")) return;
+    const next = setupParams(game.setup, false);
+    const view = q.get("view");
+    if (view) next.set("view", view);
+    try {
+      window.history.replaceState(null, "", `?${next}`);
+    } catch {
+      // Sandboxed frames may refuse URL changes; the address is a convenience only.
+    }
+  }, [game]);
   const [, setFrame] = useState(0);
   const systemReduced = usePrefersReducedMotion();
   // Follows the system setting, including live changes, until the player sets it here.

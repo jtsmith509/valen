@@ -321,6 +321,9 @@ async function run(browser: Browser) {
     check((await boardNo()).n === third.n, "Same board again (R) keeps the board");
     await page.goto(`${BASE}${first.href}`);
     check((await boardNo()).n === first.n, "the board link replays that exact board");
+    check(!new URL(page.url()).searchParams.has("seed"), "a board link leaves no seed in the address once opened");
+    await page.reload();
+    check((await boardNo()).n !== first.n, "reloading after a board link deals a new random board");
     await page.close();
   }
 

@@ -2,7 +2,9 @@ import { ArcadeAi, aiProfile, resolveAiProfileId } from "@valen/ai";
 import { isDecisionPoint, nextSite } from "@valen/coach";
 import {
   type ArcadeState,
+  BOARD_STANDARD_VERSION,
   type BoardComplexity,
+  type BoardStandardVersion,
   type Command,
   createMatch,
   Dir,
@@ -51,6 +53,11 @@ export interface AgentGame {
   readonly rules: string;
   readonly seed: number;
   readonly complexity: BoardComplexity;
+  /**
+   * Which board standard the seed is read under (decision 0019). Files written before standard 2 have none and are
+   * read as standard 1, so they keep the board they were played on.
+   */
+  readonly boardStandard?: BoardStandardVersion;
   readonly opponent: string;
   readonly durationTicks: number | null;
   /**
@@ -79,6 +86,7 @@ export function newAgentGame(opts: {
     rules: `${rules.id}@${rules.version}`,
     seed: opts.seed ?? 1,
     complexity: opts.complexity ?? "advanced",
+    boardStandard: BOARD_STANDARD_VERSION,
     opponent: resolveAiProfileId(opts.opponent ?? "novice"),
     durationTicks: opts.durationTicks === undefined ? rules.durationTicks : opts.durationTicks,
     ...(opts.live ? { live: opts.live } : {}),
@@ -110,7 +118,7 @@ const toCommand = (a: AgentAction): Command | null =>
 export function replayAgentGame(g: AgentGame, untilTick?: number, recorder?: MatchRecorder): ArcadeState {
   const rules = getRuleset(g.rules);
   if (!rules) throw new Error(`unknown ruleset ${g.rules}`);
-  const s = createMatch(rules, generateBoard(g.seed, { complexity: g.complexity }), { durationTicks: g.durationTicks });
+  const s = createMatch(rules, agentBoard(g), { durationTicks: g.durationTicks });
   const ai = new ArcadeAi(1, aiProfile(g.opponent), deriveSeed(g.seed, 0xa6e7));
   const byTick = new Map<number, AgentAction[]>();
   for (const a of g.actions) byTick.set(a.tick, [...(byTick.get(a.tick) ?? []), a]);
@@ -136,10 +144,15 @@ export function replayAgentGame(g: AgentGame, untilTick?: number, recorder?: Mat
 export function agentReplay(g: AgentGame, untilTick?: number): Replay {
   const rules = getRuleset(g.rules);
   if (!rules) throw new Error(`unknown ruleset ${g.rules}`);
-  const board = generateBoard(g.seed, { complexity: g.complexity });
+  const board = agentBoard(g);
   const recorder = new MatchRecorder(rules, board, g.durationTicks);
   const s = replayAgentGame(g, untilTick, recorder);
   return recorder.finish(s);
+}
+
+/** The game's board, under the standard it was created with (standard 1 for files from before standard 2). */
+export function agentBoard(g: AgentGame) {
+  return generateBoard(g.seed, { complexity: g.complexity, standard: g.boardStandard ?? 1 });
 }
 
 const COMPLEXITIES: ReadonlySet<unknown> = new Set(["beginner", "advanced", "expert", "hubs"]);
@@ -156,6 +169,8 @@ export function parseAgentGame(data: unknown): AgentGame {
   if (typeof g.rules !== "string" || !getRuleset(g.rules)) fail(`unknown ruleset ${String(g.rules)}`);
   if (!isUint32(g.seed as number)) fail("seed is not a uint32");
   if (!COMPLEXITIES.has(g.complexity)) fail(`unknown board complexity ${String(g.complexity)}`);
+  if (g.boardStandard !== undefined && g.boardStandard !== 1 && g.boardStandard !== 2)
+    fail(`unknown board standard ${String(g.boardStandard)}`);
   if (typeof g.opponent !== "string" || resolveAiProfileId(g.opponent) !== g.opponent)
     fail(`unknown opponent ${String(g.opponent)}`);
   if (g.durationTicks === undefined || !isValidDuration(g.durationTicks))
