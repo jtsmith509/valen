@@ -1,6 +1,7 @@
 import { autoContinue, type Board, cellCount, exits, step as pathStep } from "./board.js";
 import { type Direction, opposite } from "./directions.js";
 import { type ArcadeRules, type JunctionDefault, plateauIndex } from "./rules.js";
+import { enclosedCells, unsuppliedCells } from "./territory.js";
 
 /** 0 = Cyan, 1 = Amber. */
 export type PlayerId = 0 | 1;
@@ -42,7 +43,11 @@ export type GameEvent =
   | { readonly type: "stopped"; readonly piece: number; readonly cell: number }
   | { readonly type: "breach"; readonly cell: number; readonly player: PlayerId }
   | { readonly type: "repair"; readonly cell: number; readonly player: PlayerId }
-  | { readonly type: "shielded"; readonly cell: number; readonly player: PlayerId };
+  | { readonly type: "shielded"; readonly cell: number; readonly player: PlayerId }
+  /** Territory rules: `player` lost `cell` (cut off from supply, or a cut trail). */
+  | { readonly type: "cut"; readonly cell: number; readonly player: PlayerId; readonly to: number }
+  /** Territory rules: `player` gained `cell` by enclosing it. */
+  | { readonly type: "enclosed"; readonly cell: number; readonly player: PlayerId; readonly previous: number };
 
 export interface MatchResult {
   readonly winner: PlayerId | null;
@@ -67,6 +72,12 @@ export interface ArcadeState {
   claimedAt: number[];
   /** Fortified squares: the player who has breached it once, or NEUTRAL. */
   breach: number[];
+  /** Open-trail rules: the player whose provisional trail includes each cell, or NEUTRAL. */
+  provisional: number[];
+  /** Open-trail rules: each provisional cell's owner before it was claimed. */
+  prevOwner: number[];
+  /** Supply rules with a delay: tick a cell was first found cut off, or -1. */
+  cutAt: number[];
   pieces: Piece[];
   stats: [PlayerStats, PlayerStats];
   dominance: { player: PlayerId | null; ticks: number };
@@ -143,6 +154,9 @@ export function createMatch(rules: ArcadeRules, board: Board, options: MatchOpti
     counts: [1, 1],
     claimedAt: new Array<number>(owner.length).fill(0),
     breach: new Array<number>(owner.length).fill(NEUTRAL),
+    provisional: new Array<number>(owner.length).fill(NEUTRAL),
+    prevOwner: new Array<number>(owner.length).fill(NEUTRAL),
+    cutAt: new Array<number>(owner.length).fill(-1),
     pieces: [
       { id: 0, owner: 0, cell: s0, heading: null, progress: 0, buffered: null, queued: null, grace: 0 },
       { id: 1, owner: 1, cell: s1, heading: null, progress: 0, buffered: null, queued: null, grace: 0 },
@@ -161,6 +175,9 @@ export function cloneState(s: ArcadeState): ArcadeState {
     counts: [s.counts[0], s.counts[1]],
     claimedAt: [...s.claimedAt],
     breach: [...s.breach],
+    provisional: [...s.provisional],
+    prevOwner: [...s.prevOwner],
+    cutAt: [...s.cutAt],
     pieces: s.pieces.map((p) => ({ ...p })),
     stats: [{ ...s.stats[0] }, { ...s.stats[1] }],
     dominance: { ...s.dominance },
@@ -336,7 +353,16 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
     }
   }
 
-  // 3. Apply results.
+  // 3. Apply results. Under open trails, a piece entering the opponent's provisional trail cuts it; both
+  // cuts are judged from the positions before this tick's claims, so simultaneous cuts are symmetric.
+  if (s.rules.territory?.kind === "trail") {
+    const cut = new Set<PlayerId>();
+    for (const [i, target] of intents) {
+      const owner = (s.pieces[i] as Piece).owner;
+      if (!failed.has(i) && s.provisional[target] === 1 - owner) cut.add((1 - owner) as PlayerId);
+    }
+    for (const p of [0, 1] as const) if (cut.has(p)) loseTrail(s, p, s.rules.territory.lost);
+  }
   for (const [i, target] of intents) {
     const pc = s.pieces[i] as Piece;
     const stats = s.stats[pc.owner];
@@ -352,7 +378,7 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
     stats.traversals++;
     stats.currentChain++;
     stats.longestChain = Math.max(stats.longestChain, stats.currentChain);
-    claimSquare(s, pc.owner, target);
+    enterSquare(s, pc.owner, target);
     // Assisted sliding (spec 7.4).
     const next = nextHeading(s.board, pc, heading, s.rules.junctionDefault);
     if (next === null) {
@@ -362,9 +388,90 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
     } else pc.heading = next;
   }
 
+  applyTerritory(s);
   s.tick++;
   evaluateTerminal(s);
   return s;
+}
+
+/** A piece of `player` enters `cell`: claim it, and under open trails mark or bank the trail. */
+function enterSquare(s: ArcadeState, player: PlayerId, cell: number): void {
+  if (s.rules.territory?.kind !== "trail") {
+    claimSquare(s, player, cell);
+    return;
+  }
+  if (s.owner[cell] === player) {
+    // Back on a banked square of your own: the whole trail is safe.
+    if (s.provisional[cell] !== player)
+      for (let c = 0; c < s.provisional.length; c++) if (s.provisional[c] === player) s.provisional[c] = NEUTRAL;
+    return;
+  }
+  const previous = s.owner[cell] as number;
+  claimSquare(s, player, cell);
+  if (s.owner[cell] === player) {
+    s.provisional[cell] = player;
+    s.prevOwner[cell] = previous;
+  }
+}
+
+/** Set a cell's owner after a territory rule, keeping counts and per-cell state consistent. */
+function setOwner(s: ArcadeState, cell: number, to: number): void {
+  const from = s.owner[cell] as number;
+  if (from === to) return;
+  if (from !== NEUTRAL) s.counts[from as PlayerId]--;
+  if (to !== NEUTRAL) s.counts[to as PlayerId]++;
+  s.owner[cell] = to;
+  s.claimedAt[cell] = s.tick;
+  s.breach[cell] = NEUTRAL;
+  s.provisional[cell] = NEUTRAL;
+  s.cutAt[cell] = -1;
+}
+
+function loseTrail(s: ArcadeState, player: PlayerId, lost: "neutral" | "revert" | "cutter"): void {
+  for (let c = 0; c < s.provisional.length; c++) {
+    if (s.provisional[c] !== player) continue;
+    const to = lost === "neutral" ? NEUTRAL : lost === "cutter" ? 1 - player : (s.prevOwner[c] as number);
+    setOwner(s, c, to);
+    s.events.push({ type: "cut", cell: c, player, to });
+  }
+}
+
+/** Supply and enclosure, judged for both players from the same snapshot and then applied together. */
+function applyTerritory(s: ArcadeState): void {
+  const rule = s.rules.territory;
+  if (rule === undefined || rule.kind === "trail") return;
+  if (rule.kind === "supply") {
+    const lose: [number, PlayerId][] = [];
+    for (const p of [0, 1] as const) {
+      const anchors = rule.anchor === "home" ? [s.board.starts[p]] : [s.board.starts[p], pieceOf(s, p).cell];
+      const cut = new Set(unsuppliedCells(s.board, s.owner, p, anchors));
+      for (let c = 0; c < s.owner.length; c++) {
+        if (s.owner[c] !== p) continue;
+        if (!cut.has(c)) s.cutAt[c] = -1;
+        else {
+          if (s.cutAt[c] === -1) s.cutAt[c] = s.tick;
+          if (s.tick - (s.cutAt[c] as number) >= rule.delayTicks) lose.push([c, p]);
+        }
+      }
+    }
+    for (const [c, p] of lose) {
+      setOwner(s, c, NEUTRAL);
+      s.events.push({ type: "cut", cell: c, player: p, to: NEUTRAL });
+    }
+    return;
+  }
+  const gains = [0, 1].map((p) => enclosedCells(s.board, s.owner, p, rule, [pieceOf(s, (1 - p) as PlayerId).cell])) as [
+    number[],
+    number[],
+  ];
+  const contested = new Set(gains[0].filter((c) => gains[1].includes(c)));
+  for (const p of [0, 1] as const)
+    for (const c of gains[p]) {
+      if (contested.has(c)) continue;
+      const previous = s.owner[c] as number;
+      setOwner(s, c, p);
+      s.events.push({ type: "enclosed", cell: c, player: p, previous });
+    }
 }
 
 /** Ticks a piece of `player` needs to enter `target` (slower on enemy ground when enabled). */
@@ -420,6 +527,10 @@ function claimSquare(s: ArcadeState, player: PlayerId, cell: number): void {
     }
     return;
   }
+  if (previous !== NEUTRAL && s.rules.territory?.kind === "supply" && cell === s.board.starts[previous]) {
+    s.events.push({ type: "shielded", cell, player }); // supply lines: a home square cannot be taken
+    return;
+  }
   if (previous !== NEUTRAL) {
     const status = squareStatus(s, player, cell);
     if (status === "shielded") {
@@ -436,6 +547,7 @@ function claimSquare(s: ArcadeState, player: PlayerId, cell: number): void {
   s.owner[cell] = player;
   s.claimedAt[cell] = s.tick;
   s.breach[cell] = NEUTRAL;
+  s.cutAt[cell] = -1;
   s.counts[player]++;
   s.events.push({ type: "claim", cell, player, previous });
 }
@@ -510,6 +622,7 @@ export function canonicalState(s: ArcadeState): string {
     r.turnQueue ?? 1,
     // Appended only when present, so canonical states (and pinned replays) of rulesets without a ramp are unchanged.
     ...(r.plateauTraversalTicks ? [`ramp${r.plateauTraversalTicks.join(",")}`] : []),
+    ...(r.territory ? [`terr${JSON.stringify(r.territory)}`] : []),
   ].join("/");
   const board = `${s.board.width}x${s.board.height}:${s.board.masks.map((m) => m.toString(16)).join("")}:${s.board.starts.join(",")}`;
   const pcs = s.pieces.map(
@@ -532,6 +645,10 @@ export function canonicalState(s: ArcadeState): string {
     st.join("|"),
     `${s.dominance.player ?? "-"}${s.dominance.ticks}`,
     res,
+    // Territory-rule state, only for rulesets that use it (keeps other canonical states unchanged).
+    ...(s.rules.territory
+      ? [`${s.provisional.map((p) => p + 1).join("")}.${s.prevOwner.map((p) => p + 1).join("")}.${s.cutAt.join(",")}`]
+      : []),
   ].join(";");
 }
 
