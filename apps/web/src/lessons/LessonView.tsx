@@ -198,8 +198,12 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
         {ctl.status === "failed" && <p className="result failed">Not this time. Try another route (R).</p>}
         {demo && s.result && (
           <p className="result">
-            {s.result.winner === 0 ? "Cyan (defender) wins" : s.result.winner === 1 ? "Amber wins" : "Draw"} ·{" "}
-            {s.counts[0]} – {s.counts[1]} squares
+            {s.result.winner === 0
+              ? `Cyan (${role(demo.cyan.profile)}) wins`
+              : s.result.winner === 1
+                ? `Amber (${role(demo.amber.profile)}) wins`
+                : "Draw"}{" "}
+            · {s.counts[0]} – {s.counts[1]} squares
           </p>
         )}
         {ctl.waiting && ctl.coach && (
@@ -255,4 +259,9 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
       </main>
     </div>
   );
+}
+
+/** The style a demo player stands for, in the words the lessons use. */
+function role(profile: string): string {
+  return profile === "raider-chase" ? "marker" : profile;
 }

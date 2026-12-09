@@ -29,6 +29,7 @@ import {
   timeLimitParam,
 } from "./game/controller.js";
 import { renderBoard } from "./game/render.js";
+import { resultScoreText } from "./game/score";
 import { LessonView } from "./lessons/LessonView.js";
 
 const KEY_DIRS: Record<string, Direction> = {
@@ -188,7 +189,7 @@ export function App() {
     const loop = (now: number) => {
       const dt = now - last;
       last = now;
-      game.advance(dt);
+      if (viewRef.current === "play") game.advance(dt); // the lessons screen runs its own clock
       const canvas = canvasRef.current;
       const wrap = wrapRef.current;
       if (canvas && wrap) {
@@ -507,8 +508,7 @@ export function App() {
                 : result.reason === "time"
                   ? "Time expired"
                   : "Resignation"}{" "}
-              · {((100 * result.counts[0]) / s.owner.length).toFixed(1)} –{" "}
-              {((100 * result.counts[1]) / s.owner.length).toFixed(1)}
+              · {resultScoreText(s, result, result.reason)}
             </div>
             <div className="buttons">
               <button type="button" onClick={rematch}>
