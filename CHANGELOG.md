@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Dev site (decision 0015)
+
+- The web app is hosted at https://valen.jtsmith509.workers.dev (Cloudflare Workers static assets), deployed by
+  Cloudflare Workers Builds on every push to `main`. `wrangler.jsonc`, `pnpm run deploy`, docs/deployment.md.
+
 ### Attack and defence lessons (decision 0014)
 
 - Lessons screen (Lessons button, or `?view=lessons`): six turn-based lessons (Swing, Reach, Walls, Raid or

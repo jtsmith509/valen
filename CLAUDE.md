@@ -30,5 +30,5 @@ Workflow rules: `docs/development-workflow.md`. Current progress: `docs/implemen
 - Branding lives in `apps/web/src/brand.ts`; visual tokens in `apps/web/src/theme.ts`.
 - Every PR: green CI, then comment `@codex review`, address findings, then ask Josh to approve the merge;
   merge it yourself only after his yes.
-- Feature branches and PRs for milestones; never force-push `main`; no license file; no public deploys;
+- Feature branches and PRs for milestones; never force-push `main`; no license file; no public deploys other than the approved dev site (`docs/deployment.md`);
   no references to the project's original creative inspiration.

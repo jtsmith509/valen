@@ -41,6 +41,11 @@ Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-str
 Win share of the row profile: novice beats beginner 100%; intermediate beats novice 100%;
 advanced beats intermediate 84%; expert beats advanced 78%. (Measured before the review fixes changed the AI latency model; not yet re-measured.)
 
+## Hosting
+
+The web app deploys from `main` to https://valen.jtsmith509.workers.dev via Cloudflare Workers Builds
+(`docs/deployment.md`, decision 0015).
+
 ## Not implemented yet
 
 Everything from Milestone 2 onward (see `docs/roadmap.md`), including: three panels, gateways, multiple pieces,

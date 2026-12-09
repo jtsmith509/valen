@@ -8,6 +8,10 @@ piece travels through becomes yours. This repository contains the game engine, A
 **Status:** Milestone 1 prototype: a one-panel real-time match against an AI on an 8×8 path network.
 See [docs/implementation-status.md](docs/implementation-status.md).
 
+## Play online
+
+The latest `main` is live at https://valen.jtsmith509.workers.dev (see [docs/deployment.md](docs/deployment.md)).
+
 ## Play locally
 
 Requires Node 22+ and pnpm 10.
