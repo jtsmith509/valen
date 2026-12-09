@@ -95,7 +95,7 @@ The time limit is a **match option**, not part of the ruleset: `createMatch(rule
 takes a positive whole number of ticks or `null` (no limit), and defaults to the ruleset's `durationTicks`.
 The match keeps it as `state.durationTicks`; the timer, the time result and the canonical state use it. A
 match on the default limit has exactly the canonical state it had before this option existed, so existing
-replays keep verifying. The web client offers 1, 2 (default), 3 and 5 minutes and no limit.
+replays keep verifying. The web client offers 1 (default since decision 0016), 2, 3 and 5 minutes and no limit.
 
 ### Replays
 
