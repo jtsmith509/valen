@@ -73,7 +73,7 @@ function readInitialSetup(): MatchSetup {
   }
   return {
     seed: parseSeed(q.get("seed")) ?? randomSeed(),
-    complexity: complexity && ["beginner", "advanced", "expert"].includes(complexity) ? complexity : "beginner",
+    complexity: complexity && ["beginner", "advanced", "expert", "hubs"].includes(complexity) ? complexity : "beginner",
     difficulty,
     rules: rules ?? defaultRulesFor(difficulty),
     rulesChosen: rules !== null,
@@ -575,6 +575,7 @@ export function App() {
             <option value="beginner">Beginner paths</option>
             <option value="advanced">Advanced paths</option>
             <option value="expert">Expert paths</option>
+            <option value="hubs">Hub paths (experimental)</option>
           </select>
         </label>
         <label>

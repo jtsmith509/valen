@@ -142,7 +142,7 @@ export function agentReplay(g: AgentGame, untilTick?: number): Replay {
   return recorder.finish(s);
 }
 
-const COMPLEXITIES: ReadonlySet<unknown> = new Set(["beginner", "advanced", "expert"]);
+const COMPLEXITIES: ReadonlySet<unknown> = new Set(["beginner", "advanced", "expert", "hubs"]);
 const DIRECTION_VALUES: ReadonlySet<unknown> = new Set([Dir.N, Dir.E, Dir.S, Dir.W]);
 
 /** Validates a parsed game file and returns it as an AgentGame. Throws with the first problem found. */

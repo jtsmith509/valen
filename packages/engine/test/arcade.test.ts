@@ -302,6 +302,15 @@ const schedule = (maxTick: number, maxLength: number) =>
   fc.array(fc.record({ at: fc.integer({ min: 0, max: maxTick }), cmd: anyCommand }), { maxLength });
 
 describe("mirrored fairness (property)", () => {
+  it("holds on experimental hub boards", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 100000 }), schedule(600, 60), schedule(600, 60), (seed, s0, s1) => {
+        playMirroredPair(MICRO_RULES_V0_1, generateBoard(seed, { complexity: "hubs" }), s0, s1, 700);
+      }),
+      { numRuns: 60 },
+    );
+  });
+
   it("swapping players and rotating the panel gives the mirrored match, for independent inputs", () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 100000 }), schedule(600, 60), schedule(600, 60), (seed, s0, s1) => {
