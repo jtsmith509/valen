@@ -56,12 +56,12 @@ greedy against random, both 240 ms.
 | Ruleset | Reflex edge | Judgement | Route sense | Draws | Comebacks (of games led at half time) | Ended by dominance | Ended before half time | Cut first, then lost | Swing per game |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | standard | 759 | 70 | 920 | 3.2% | 10.3% (416 of 4022) | 43% | 32% | n/a | – |
-| supply | 117 | 179 | 108 | 20.8% | 24.5% (968 of 3952) | 5% | 3% | 58.7% | 1,025 lost |
-| supply-delay | 108 | -26 | 127 | 3.8% | 24.3% (1364 of 5612) | 6% | 3% | 58.7% | 736 lost |
+| supply | 117 | 179 | 108 | 20.8% | 24.5% (968 of 3952) | 5% | 3% | 60.4% | 1,025 lost |
+| supply-delay | 108 | -26 | 127 | 3.8% | 24.3% (1364 of 5612) | 6% | 3% | 60.3% | 736 lost |
 | supply-piece | 147 | 179 | 191 | 2.5% | 27.6% (1552 of 5618) | 10% | 6% | 57.5% | 480 lost |
-| trail | 269 | 35 | 228 | 2.5% | 24.9% (1360 of 5452) | 12% | 8% | 64.6% | 907 lost |
-| trail-revert | 301 | 215 | 407 | 0.3% | 8.1% (216 of 2666) | 76% | 56% | 69.0% | 324 lost |
-| trail-steal | 382 | 301 | 301 | 0.3% | 7.3% (162 of 2222) | 78% | 64% | 77.9% | 265 lost |
+| trail | 203 | 98 | 255 | 2.9% | 23.7% (1292 of 5462) | 12% | 8% | 65.6% | 914 lost |
+| trail-revert | 382 | 191 | 407 | 0.4% | 8.4% (226 of 2706) | 76% | 56% | 69.2% | 325 lost |
+| trail-steal | 382 | 301 | 301 | 0.3% | 7.3% (162 of 2222) | 78% | 64% | 78.4% | 265 lost |
 | enclose | 920 | 137 | 920 | 1.6% | 11.2% (436 of 3878) | 44% | 35% | n/a | 24 enclosed |
 | enclose-all | 636 | 179 | 920 | 1.1% | 14.1% (378 of 2690) | 62% | 55% | n/a | 283 enclosed |
 
@@ -73,15 +73,15 @@ greedy against random, both 240 ms.
 | supply | 12 / 260 | 47 / 207 | 70 / 134 | 26.3% / 15.3% | 28.7% / 22.8% |
 | supply-delay | 191 / 458 | -120 / -12 | 134 / 35 | 4.2% / 3.7% | 29.1% / 20.8% |
 | supply-piece | 12 / 241 | 95 / 382 | 325 / 207 | 2.7% / 1.8% | 30.8% / 24.7% |
-| trail | 35 / 108 | 134 / 120 | 108 / 382 | 3.6% / 2.1% | 33.4% / 18.0% |
-| trail-revert | 207 / 920 | 161 / 241 | 325 / 920 | 0.3% / 0.5% | 5.6% / 9.0% |
+| trail | -47 / 223 | 134 / 176 | 147 / 382 | 3.8% / 2.2% | 32.9% / 20.0% |
+| trail-revert | 176 / 920 | 83 / 207 | 325 / 920 | 0.4% / 0.6% | 5.9% / 8.8% |
 | trail-steal | 301 / 585 | 134 / 458 | 280 / 585 | 0.3% / 0.3% | 5.4% / 10.9% |
 | enclose | 585 / 920 | 58 / 120 | 585 / 920 | 2.1% / 1.4% | 8.5% / 14.5% |
 | enclose-all | 301 / 920 | 58 / 301 | 920 / 920 | 3.1% / 0.6% | 11.4% / 16.1% |
 
 Paired per-seed changes against the standard rules (advanced), in the 100 ms planner's score against the 240 ms
 planner: supply −32.5 pts [−46.3, −20.0], supply-delay −33.8 [−48.8, −20.0], supply-piece −28.7 [−42.5, −15.0],
-open trails −16.3 [−28.7, −5.0], revert −13.8 [−25.0, −3.8], steal −8.8 [−18.8, +0.0]. Steal raises the planner's
+open trails −22.5 [−35.0, −11.3], revert −8.8 [−20.0, +0.0], steal −8.8 [−18.8, +0.0]. Steal raises the planner's
 score against the greedy player by 25.0 points [+10.0, +40.0]. Full paired tables are in the raw files.
 
 ## Interpretation
@@ -92,14 +92,14 @@ score against the greedy player by 25.0 points [+10.0, +40.0]. Full paired table
    half time). The weakness it creates is a long branch: once its link back to your home or your piece is cut, it
    is gone.
 2. **Open trails still help, but less than the first run showed.** With the corrected AI the reflex edge on
-   advanced boards is 269 (paired change −16 points), comebacks 25%, and judgement drops to 35. On beginner and
-   expert boards it does better (35 and 108). The earlier 108 on advanced boards came partly from the AI
+   advanced boards is 203 (paired change −22.5 points), comebacks 24%, judgement 98. On beginner boards it does
+   best of all (−47, no edge), on expert boards 223. The earlier 108 on advanced boards came partly from the AI
    misvaluing trail cuts.
 3. **Instant and delayed supply cut the edge too, at a cost.** Instant supply leaves 21% draws (down from about
    half before the AI stopped making claims it would lose at once) and weak route sense (108); with the 1 s delay
    the planner is no better than the greedy player (judgement −26). Piece-anchored supply keeps more of both.
 4. **Revert and steal make cuts too decisive.** Most games end by dominance (76–78%), over half before half time,
-   and the side cut first loses 69–78% of games with a cut (against 57–65% under the other cut rules). Steal
+   and the side cut first loses 69–78% of games with a cut (against 58–66% under the other cut rules; games where both sides were first cut on the same tick are left out). Steal
    rewards judgement most, but comebacks fall below the standard rules.
 5. **Enclosure adds a goal, not a weakness.** It barely moves the reflex edge.
 6. These are bots with simple, attack-minded heuristics and no deliberate defence, at 30–40 seeds. They show which
