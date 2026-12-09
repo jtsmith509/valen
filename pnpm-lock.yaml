@@ -35,6 +35,9 @@ importers:
       '@valen/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@valen/coach':
+        specifier: workspace:*
+        version: link:../../packages/coach
       '@valen/engine':
         specifier: workspace:*
         version: link:../../packages/engine

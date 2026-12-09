@@ -87,3 +87,39 @@ export const LESSONS: readonly Lesson[] = [
     "1424:ede739124ad1bf28",
   ),
 ];
+
+/** A watched match between two AI players (Cyan and Amber both AI). */
+export interface Demo {
+  readonly id: string;
+  readonly title: string;
+  readonly caption: string;
+  readonly rules: string;
+  readonly board: { readonly seed: number; readonly complexity: "advanced" };
+  readonly cyan: { readonly profile: string; readonly seed: number };
+  readonly amber: { readonly profile: string; readonly seed: number };
+  readonly ticks: number;
+}
+
+/** The same defender on the same board, first against a weak player, then against a raider (seed from a search). */
+export const DEMOS: readonly Demo[] = [
+  {
+    id: "defender-vs-beginner",
+    title: "Defender vs Beginner",
+    caption: "Cyan guards its own ground and passes up raids. Against a weak player that is enough.",
+    rules: "micro-slow@0.1.0",
+    board: { seed: 207, complexity: "advanced" },
+    cyan: { profile: "defender", seed: 208 },
+    amber: { profile: "beginner", seed: 209 },
+    ticks: 3000,
+  },
+  {
+    id: "defender-vs-raider",
+    title: "Defender vs Raider",
+    caption: "The same defender against a raider. Guarding scores nothing; the raider keeps taking squares back.",
+    rules: "micro-slow@0.1.0",
+    board: { seed: 207, complexity: "advanced" },
+    cyan: { profile: "defender", seed: 208 },
+    amber: { profile: "raider", seed: 209 },
+    ticks: 3000,
+  },
+];

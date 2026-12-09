@@ -10,6 +10,7 @@ import {
   stepMatch,
 } from "@valen/engine";
 import { type Choice, playChoiceOn } from "./forecast.js";
+import type { Demo } from "./lessons-data.js";
 
 /**
  * What the player must achieve from the lesson position:
@@ -109,4 +110,18 @@ export const marginGained = (run: LessonRun) => margin(run.state, 0) - run.start
 export function playLessonChoice(run: LessonRun, choice: Choice, ticks: number, seed = 1) {
   const mine = new ArcadeAi(0, aiProfile("advanced"), seed);
   return playChoiceOn(run.state, 0, choice, ticks, mine, run.opponent);
+}
+
+/** Starts a demo: both sides AI. */
+export function startDemo(d: Demo): { state: ArcadeState; cyan: ArcadeAi; amber: ArcadeAi } {
+  const rules = getRuleset(d.rules);
+  if (!rules) throw new Error(`unknown ruleset ${d.rules}`);
+  const state = createMatch(rules, generateBoard(d.board.seed, { complexity: d.board.complexity }), {
+    durationTicks: d.ticks,
+  });
+  return {
+    state,
+    cyan: new ArcadeAi(0, lessonProfile(d.cyan.profile), d.cyan.seed),
+    amber: new ArcadeAi(1, lessonProfile(d.amber.profile), d.amber.seed),
+  };
 }

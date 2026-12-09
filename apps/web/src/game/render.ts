@@ -17,14 +17,33 @@ import type { GameController } from "./controller.js";
 
 export interface RenderOptions {
   reducedMotion: boolean;
+  /** Coach overlay (lessons): who reaches each square first, threatened and target squares, marked squares. */
+  overlay?: BoardOverlay;
 }
+
+export interface BoardOverlay {
+  /** Per cell: 0 or 1 = that player's piece gets there first, "contested" = within one square's time. */
+  readonly reach?: readonly (0 | 1 | "contested")[];
+  /** Your squares Amber can reach first. */
+  readonly exposed?: readonly number[];
+  /** Amber's squares you can reach first. */
+  readonly targets?: readonly number[];
+  /** Squares a lesson asks about. */
+  readonly marked?: readonly number[];
+}
+
+/** What the renderer reads: a match controller or a lesson controller. */
+export type BoardSource = Pick<
+  GameController,
+  "state" | "alpha" | "claims" | "bumps" | "clock" | "countdownMs" | "paused"
+>;
 
 /**
  * Conventional 2D renderer. It only reads authoritative state; it never decides rules.
  */
 export function renderBoard(
   ctx: CanvasRenderingContext2D,
-  game: GameController,
+  game: BoardSource,
   sizePx: number,
   opts: RenderOptions,
 ): void {
@@ -77,6 +96,8 @@ export function renderBoard(
       ctx.restore();
     }
   }
+
+  if (opts.overlay) drawOverlay(ctx, opts.overlay, s.board.width, ox, oy, cell);
 
   // Claim ripples.
   if (!opts.reducedMotion) {
@@ -284,4 +305,40 @@ function drawSquareState(
     ctx.stroke();
     ctx.restore();
   }
+}
+
+/** Coach overlay: a reach dot in each square's corner, rings on threatened and target squares, marked outlines. */
+function drawOverlay(
+  ctx: CanvasRenderingContext2D,
+  o: BoardOverlay,
+  width: number,
+  ox: number,
+  oy: number,
+  cell: number,
+): void {
+  const at = (c: number) => ({ x: ox + (c % width) * cell, y: oy + Math.floor(c / width) * cell });
+  ctx.save();
+  o.reach?.forEach((r, c) => {
+    const p = at(c);
+    ctx.beginPath();
+    ctx.arc(p.x + cell * 0.2, p.y + cell * 0.2, cell * 0.07, 0, Math.PI * 2);
+    ctx.fillStyle = r === "contested" ? THEME.text : THEME.player[r];
+    ctx.globalAlpha = r === "contested" ? 0.5 : 0.8;
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = Math.max(2, cell * 0.07);
+  const ring = (cells: readonly number[] | undefined, color: string, dash: number[]) => {
+    ctx.setLineDash(dash);
+    ctx.strokeStyle = color;
+    for (const c of cells ?? []) {
+      const p = at(c);
+      roundRect(ctx, p.x + cell * 0.14, p.y + cell * 0.14, cell * 0.72, cell * 0.72, cell * 0.14);
+      ctx.stroke();
+    }
+  };
+  ring(o.exposed, THEME.player[1], [cell * 0.1, cell * 0.08]);
+  ring(o.targets, THEME.player[0], [cell * 0.1, cell * 0.08]);
+  ring(o.marked, THEME.text, []);
+  ctx.restore();
 }

@@ -1,6 +1,6 @@
-import { stateHash } from "@valen/engine";
+import { stateHash, stepMatch } from "@valen/engine";
 import { describe, expect, it } from "vitest";
-import { checkObjective, LESSONS, playLessonChoice, startLesson } from "../src/index.js";
+import { checkObjective, DEMOS, type Demo, LESSONS, playLessonChoice, startDemo, startLesson } from "../src/index.js";
 
 /** Per lesson: a choice that meets the objective and one that does not (from the curator's real play-outs). */
 const ANSWERS: Record<string, { good: number | "stop"; bad: number | "stop" }> = {
@@ -30,5 +30,17 @@ describe("lessons", () => {
     const run = startLesson(l);
     playLessonChoice(run, ANSWERS[id]?.bad as never, l.objective.ticks);
     expect(checkObjective(run)).toBe("failed");
+  });
+});
+
+describe("demos", () => {
+  it("the defender beats the beginner and loses to the raider on the demo board", () => {
+    const outcome = (i: number) => {
+      const d = startDemo(DEMOS[i] as Demo);
+      while (!d.state.result) stepMatch(d.state, [d.cyan.think(d.state), d.amber.think(d.state)]);
+      return d.state.result.winner;
+    };
+    expect(outcome(0)).toBe(0);
+    expect(outcome(1)).toBe(1);
   });
 });
