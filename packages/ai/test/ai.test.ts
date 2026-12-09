@@ -387,6 +387,27 @@ describe("territory forecasts follow the engine (review 3, H2)", () => {
   const evaluate = (ai: ArcadeAi, ...args: unknown[]) =>
     (ai as unknown as { evaluate: (...a: unknown[]) => number }).evaluate(...args);
 
+  it("supply lines: taking enemy squares that end up cut off keeps their denial value", () => {
+    // Corridor 0..5: Cyan's home 0, neutral 1, Cyan's piece on its square 2, Amber owns 3..5 (home 5).
+    // Going east claims Amber's 3 and 4, which are then cut off from Cyan's home and turn neutral: Cyan gains
+    // nothing from them, but Amber still loses two squares. Only the ownership value (1 each) is cancelled.
+    const s = createMatch({ ...RULESETS["micro-supply@0.1.0"]!, dominanceCells: 6 }, corridor(6, [0, 5]));
+    pieceOf(s, 0).cell = 2;
+    s.owner.fill(-1); // NEUTRAL
+    s.owner[0] = 0;
+    s.owner[2] = 0;
+    for (const c of [3, 4, 5]) s.owner[c] = 1;
+    s.counts = [2, 3];
+    const ai = new ArcadeAi(0, profile, 1) as unknown as {
+      territoryGain: (...a: unknown[]) => number;
+    };
+    // Cut off after the plan: 2, 3, 4 (−3); square 2 is already cut off now (+1); Amber keeps 5 supplied.
+    const gain = ai.territoryGain(s, new Set([3, 4]), 5, 0, 4);
+    expect(gain).toBeCloseTo(-2, 9);
+    // The plan's claim value for the two enemy squares is 2w, so the net stays at the denial value 2(w − 1) > 0.
+    expect(2 * profile.enemyWeight + gain).toBeGreaterThan(0.5);
+  });
+
   it("supply lines: claims made while cut off from home are worth nothing unless the piece anchors them", () => {
     // Corridor 0..5: Cyan's home 0, neutral square 1 between it and Cyan's piece at 2, Amber at home 5.
     const value = (key: string) => {

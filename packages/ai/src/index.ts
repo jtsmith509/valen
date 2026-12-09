@@ -448,10 +448,9 @@ export class ArcadeAi {
       const anchorsOf = (p: PlayerId, piece: number) =>
         rule.anchor === "home" ? [s.board.starts[p]] : [s.board.starts[p], piece];
       const cut = unsuppliedCells(s.board, owner, opp, anchorsOf(opp, opponentCell)).length;
-      // Our own squares cut off where the plan ends: claims made there are erased, so they earn nothing.
-      let ownLoss = 0;
-      for (const c of unsuppliedCells(s.board, owner, me, anchorsOf(me, endCell)))
-        ownLoss += claimed.has(c) ? (s.owner[c] === opp ? w : 1) : 1;
+      // Our own squares cut off where the plan ends turn neutral: each loses its ownership value (1). A claimed
+      // enemy square keeps its denial value (w - 1), because the opponent has still lost it.
+      const ownLoss = unsuppliedCells(s.board, owner, me, anchorsOf(me, endCell)).length;
       const cutNow = unsuppliedCells(s.board, s.owner, me, anchorsOf(me, pieceOf(s, me).cell)).length;
       return (cut + cutNow - ownLoss) * factor;
     }

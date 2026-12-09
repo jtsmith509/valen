@@ -69,7 +69,9 @@ Games get longer as pieces slow: 90 s on average under the standard rules, 106 s
 Full review 3 pointed out that the jitter model (an extra 0–60 ms per decision) also raises both bots' mean latency
 toward the 240 ms square time, and that only advanced boards had been tested with jitter. This follow-up compares
 `micro-slowqueue` directly against `micro-slow` (paired, same seeds), adds **centered** jitter (±40 ms around each
-bot's nominal latency, so means are unchanged; `--centered`), and covers beginner and expert boards. 100 seeds on
+bot's nominal latency, so means are unchanged; `--centered`; the exception is the 0 ms bots, whose base cannot drop
+below 0, so their latency is 0–80 ms with a 40 ms mean and their rows in the ±40 ms raw tables are not matched-mean;
+the 100 ms and 240 ms bots compared below are unaffected), and covers beginner and expert boards. 100 seeds on
 advanced boards, 40 on beginner and expert. Raw tables: [advanced, 0–60 ms](slow-vs-slowqueue-advanced-j60.md),
 [advanced, ±40 ms](slow-vs-slowqueue-advanced-c80.md), [beginner, 0–60 ms](slow-vs-slowqueue-beginner-j60.md),
 [beginner, ±40 ms](slow-vs-slowqueue-beginner-c80.md), [expert, ±40 ms](slow-vs-slowqueue-expert-c80.md).

@@ -2,7 +2,7 @@
 
 31,200 games (100 board seeds per pairing per ruleset, sides swapped). Intervals: 95% bootstrap resampling whole seeds. Rulesets: micro-slow@0.1.0 vs micro-slowqueue@0.1.0. Runtime 99 s.
 
-All competitors start deciding the next junction as soon as it is the next one ahead; each decision lands after the competitor's decision latency, moving or stopped. Under a two-turn queue the second turn is decided after the first has been sent (one decision at a time). Each decision's latency varies uniformly within ±40 ms of the competitor's nominal latency, so the mean is unchanged (the 0 ms competitor cannot go below 0, so its mean rises by about a quarter of the range). Scores are score shares (win 1, draw ½); win/draw/loss counts are given beside them.
+All competitors start deciding the next junction as soon as it is the next one ahead; each decision lands after the competitor's decision latency, moving or stopped. Under a two-turn queue the second turn is decided after the first has been sent (one decision at a time). Each decision's latency varies uniformly within ±40 ms of the competitor's nominal latency, so the mean is unchanged. The base is not lowered below 0, so the 0 ms competitors' latency is 0–80 ms (mean 40 ms) instead. Scores are score shares (win 1, draw ½); win/draw/loss counts are given beside them.
 
 ## Score vs the field: Slower pieces (experimental)
 

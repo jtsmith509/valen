@@ -9,7 +9,7 @@
  * Run: pnpm sim:compare [seedsPerPairing] [complexity] [--rules=id@ver,id@ver] [--jitter=ms] [--slow]
  *   --jitter=ms gives every competitor an extra 0..ms of latency per decision (uniform, seeded), so reaction
  *   times vary from decision to decision as a person's do; --centered lowers each base latency by half the range so
- *   the mean latency is unchanged;
+ *   the mean latency is unchanged (except 0 ms competitors, whose base cannot drop below 0);
  *   default rules: micro@0.1.0,micro-straight@0.1.0; --slow adds a sim-only 240 ms-per-square variant;
  *   --strong adds a sim-only variant with all anti-snowball rules at much stronger settings.
  */
@@ -41,7 +41,8 @@ const BRAINS = [
 ] as const;
 
 function competitors(jitterTicks: number, centered = false): Competitor[] {
-  // Centered jitter keeps each competitor's mean latency: the base drops by half the jitter range (not below 0).
+  // Centered jitter keeps each competitor's mean latency: the base drops by half the jitter range. The base is not
+  // lowered below 0, so a 0 ms competitor's latency is 0..jitter (its mean rises by half the range).
   const base = (ticks: number) => (centered ? Math.max(0, ticks - Math.floor(jitterTicks / 2)) : ticks);
   const list: Competitor[] = [];
   for (const b of BRAINS)
@@ -140,7 +141,8 @@ async function main() {
       (jitterMs > 0
         ? centered
           ? `Each decision's latency varies uniformly within ±${jitterMs / 2} ms of the competitor's nominal latency, so ` +
-            "the mean is unchanged (the 0 ms competitor cannot go below 0, so its mean rises by about a quarter of the range). "
+            "the mean is unchanged. The base is not lowered below 0, so the 0 ms competitors' latency is 0–" +
+            `${jitterMs} ms (mean ${jitterMs / 2} ms) instead. `
           : `Each decision's latency varies: an extra 0–${jitterMs} ms, uniformly at random. `
         : "Latencies are fixed. ") +
       "Scores are score shares (win 1, draw ½); win/draw/loss counts are given beside them.",
