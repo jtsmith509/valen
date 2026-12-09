@@ -153,6 +153,12 @@ async function run(browser: Browser) {
     await page.keyboard.press("ArrowLeft");
     await page.waitForTimeout(300);
     check((await page.locator(".coach .ask").count()) === 0, "a key makes the lesson choice");
+    await page.getByRole("button", { name: "Play live (L)" }).click();
+    await page.waitForTimeout(300);
+    check(
+      (await page.getByRole("button", { name: "■ Stop (Space)" }).count()) === 1,
+      "live lessons keep a Stop button for touch players",
+    );
     await page.getByRole("button", { name: "Back to play" }).click();
     await page.waitForTimeout(500);
     const clock = (await page.locator(".time").textContent())?.trim();

@@ -241,6 +241,11 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
               {ctl.live ? "Turn by turn (L)" : "Play live (L)"}
             </button>
           )}
+          {lesson && ctl.live && ctl.status === "pending" && (
+            <button type="button" onClick={() => ctl.input({ type: "stop" })}>
+              ■ Stop (Space)
+            </button>
+          )}
           {index < items.length - 1 && (
             <button type="button" onClick={() => setIndex(index + 1)}>
               Next
