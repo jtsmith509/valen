@@ -841,3 +841,76 @@ select {
     display: none;
   }
 }
+
+/* Lessons fit on one screen without scrolling (decision 0017): the board takes whatever height is left. */
+.app.lessons {
+  height: 100svh;
+  min-height: 0;
+  max-width: 1180px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.lesson-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* Long lesson text (the coach's numbers) scrolls inside this column; the board keeps its share. */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.lesson-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.lessons .board-wrap {
+  flex: 1 1 0;
+  min-height: 140px;
+  max-height: none;
+  aspect-ratio: auto;
+  width: 100%;
+}
+.lessons .board-wrap .board {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.lessons .coach p {
+  margin: 2px 0;
+}
+/* Wide screens: the lesson text on the left, the board on the right. */
+@media (min-width: 900px) and (min-aspect-ratio: 1 / 1) {
+  .app.lessons {
+    display: grid;
+    grid-template-columns: minmax(320px, 440px) 1fr;
+    gap: 24px;
+  }
+  .lesson-side {
+    overflow-y: auto;
+  }
+  .lessons .board-wrap {
+    height: 100%;
+  }
+}
+/* Phones and short screens: smaller text so the board keeps most of the height. */
+@media (max-width: 560px), (max-height: 760px) {
+  .coach.basics h2 {
+    font-size: 19px;
+  }
+  .coach .say,
+  .coach.basics .task {
+    font-size: 15px;
+  }
+  .coach .result {
+    font-size: 15px;
+  }
+  .lessons .coach .step-count {
+    display: none;
+  }
+  .steps button {
+    min-width: 28px;
+    padding: 4px 6px;
+  }
+}
