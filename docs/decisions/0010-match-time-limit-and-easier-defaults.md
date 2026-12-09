@@ -1,6 +1,6 @@
 # 0010: Per-match time limits and slower pieces against easier opponents
 
-Date: 2026-12-09. Status: accepted.
+Date: 2026-12-09. Status: accepted; the slower-pieces default is superseded by decision 0018 (one default ramp for every opponent).
 
 ## Context
 

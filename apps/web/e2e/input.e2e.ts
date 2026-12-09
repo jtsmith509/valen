@@ -72,6 +72,14 @@ const menu = (page: Page, name: string) => {
       await closeSettings(page);
       return v;
     },
+    optionValues: async () => {
+      await openSettings(page);
+      const v = await select()
+        .locator("option")
+        .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+      await closeSettings(page);
+      return v;
+    },
   };
 };
 /** Wait for the pre-match countdown (it starts on every new match) to show and then finish. */
@@ -288,27 +296,69 @@ async function run(browser: Browser) {
     await menu(page, "Time").selectOption("none");
     await page.waitForTimeout(250);
     check((await page.locator(".time").textContent())?.trim() === "∞", "No limit shows an open clock");
+    check(!new URL(page.url()).searchParams.has("seed"), "the address keeps settings but not the board");
     await page.reload();
     check((await menu(page, "Time").inputValue()) === "none", "No limit survives a reload (not reset to the default)");
     await page.close();
   }
 
   {
-    // Slower pieces are the default against Beginner and Novice; other opponents default to standard rules.
+    // A random board every time (decision 0019): reload, New board and Play deal new seeds; Same board again keeps it.
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const boardNo = async () => {
+      await openSettings(page);
+      const text = (await page.locator(".settings-panel .seed").textContent()) ?? "";
+      const href = (await page.locator(".settings-panel .seed a").getAttribute("href")) ?? "";
+      await closeSettings(page);
+      await page.waitForTimeout(150);
+      return { n: Number(/#(\d+)/.exec(text)?.[1]), href };
+    };
+    await page.goto(`${BASE}?board=advanced`);
+    const first = await boardNo();
+    check(Number.isInteger(first.n), "Settings shows the random board's number");
+    check(first.href.includes(`seed=${first.n}`), "Settings links to this exact board");
+    await page.reload();
+    const second = await boardNo();
+    check(second.n !== first.n, "reloading the page deals a new random board");
+    await page.keyboard.press("n");
+    await page.waitForTimeout(150);
+    const third = await boardNo();
+    check(third.n !== second.n, "New board (N) deals a new random board");
+    await page.keyboard.press("r");
+    await page.waitForTimeout(150);
+    check((await boardNo()).n === third.n, "Same board again (R) keeps the board");
+    await page.goto(`${BASE}${first.href}`);
+    check((await boardNo()).n === first.n, "the board link replays that exact board");
+    check(!new URL(page.url()).searchParams.has("seed"), "a board link leaves no seed in the address once opened");
+    await page.reload();
+    check((await boardNo()).n !== first.n, "reloading after a board link deals a new random board");
+    await page.close();
+  }
+
+  {
+    // Decision 0014: every opponent defaults to the slow-start ramp; the menu offers three rulesets.
     const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
     const rules = menu(page, "Rules");
     await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice`);
-    check((await rules.inputValue()) === "micro-slow@0.1.0", "Novice opponent defaults to slower pieces");
+    check((await rules.inputValue()) === "micro-ramp@0.2.0", "Novice opponent defaults to the slow-start ramp");
+    check(
+      JSON.stringify(await rules.optionValues()) ===
+        JSON.stringify(["micro-ramp@0.2.0", "micro@0.1.0", "micro-slow@0.1.0"]),
+      "the Rules menu offers only the ramp, standard and slower pieces",
+    );
     await menu(page, "Opponent").selectOption("expert");
     await page.waitForTimeout(250);
-    check((await rules.inputValue()) === "micro@0.1.0", "switching to Expert switches to the standard rules");
-    await rules.selectOption("micro-queue2@0.1.0");
+    check((await rules.inputValue()) === "micro-ramp@0.2.0", "Expert opponent uses the same ramp");
+    await rules.selectOption("micro-slow@0.1.0");
     await menu(page, "Opponent").selectOption("beginner");
     await page.waitForTimeout(250);
     check(
-      (await rules.inputValue()) === "micro-queue2@0.1.0",
+      (await rules.inputValue()) === "micro-slow@0.1.0",
       "rules the player chose are kept when the opponent changes",
     );
+    // A link to a ruleset the menu no longer offers still opens it.
+    await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice&rules=micro-trail@0.1.0`);
+    check((await rules.inputValue()) === "micro-trail@0.1.0", "a link to a hidden ruleset still opens it");
     // An explicit choice that equals some opponent's default is still a choice (Codex review, PR 9).
     await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice`);
     await rules.selectOption("micro@0.1.0");
@@ -356,10 +406,10 @@ async function run(browser: Browser) {
     await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice&rules=micro-grace@0.1.0`);
     const rules = menu(page, "Rules");
     check((await page.locator(".lag", { hasText: "withdrawn" }).count()) === 1, "a withdrawn link says why");
-    check((await rules.inputValue()) === "micro-slow@0.1.0", "a withdrawn link falls back to the opponent default");
+    check((await rules.inputValue()) === "micro-ramp@0.2.0", "a withdrawn link falls back to the default rules");
     await menu(page, "Opponent").selectOption("expert");
     await page.waitForTimeout(250);
-    check((await rules.inputValue()) === "micro@0.1.0", "after a withdrawn link, the rules still follow the opponent");
+    check((await rules.inputValue()) === "micro-ramp@0.2.0", "after a withdrawn link, the rules stay on the default");
     // The footer describes the actual time limit.
     await menu(page, "Time").selectOption("none");
     await page.waitForTimeout(250);

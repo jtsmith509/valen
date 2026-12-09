@@ -41,13 +41,20 @@ export function parseTimeLimit(text: string | null): { value: number | null } | 
 export const timeLimitParam = (t: number | null): string => (t === null ? "none" : String(t));
 
 /**
- * Default rules for an opponent: slower pieces against the two easiest opponents (Josh's hands-on call,
- * 2026-12-09), the standard rules otherwise. The Rules menu can still pick any ruleset.
+ * Default rules: a slow start speeding up to the standard speed, the same against every opponent (Josh,
+ * 2026-12-09: "the experience of speed should be the same in every game, but the skill and accuracy of your
+ * opponent varies"; decision 0014). Difficulty comes only from the opponent.
  */
-const SLOW_DEFAULT_OPPONENTS: readonly string[] = ["beginner", "novice"];
-export function defaultRulesFor(difficulty: string): string {
-  return SLOW_DEFAULT_OPPONENTS.includes(resolveAiProfileId(difficulty)) ? "micro-slow@0.1.0" : "micro@0.1.0";
+export const DEFAULT_RULES = "micro-ramp@0.2.0";
+export function defaultRulesFor(_difficulty: string): string {
+  return DEFAULT_RULES;
 }
+
+/**
+ * Rulesets offered in the Rules menu (decision 0014). Every other ruleset stays registered for links, replays and
+ * simulations, and a link to one still opens it, but the menu does not offer it.
+ */
+export const MENU_RULES: readonly string[] = [DEFAULT_RULES, "micro@0.1.0", "micro-slow@0.1.0"];
 
 export interface CellFx {
   cell: number;
@@ -76,7 +83,7 @@ export function randomSeed(): number {
 
 /**
  * Generate the board and match for a setup. If the generator cannot produce a valid board for the seed
- * (possible by contract, never observed in a 60,000-board sweep), fall back to derived seeds so the
+ * (possible by contract, never observed in a 200,000-board sweep), fall back to derived seeds so the
  * player always gets a playable board; the returned setup names the board actually used.
  */
 function buildMatch(requested: MatchSetup): { setup: MatchSetup; rules: ArcadeRules; state: ArcadeState } {

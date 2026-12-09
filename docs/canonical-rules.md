@@ -19,10 +19,10 @@ This file describes the rules the code actually enforces. The machine-readable s
 ### Board
 
 - Each square has a path mask: N = 1, E = 2, S = 4, W = 8. Connections are reciprocal.
-- Boards are generated from a numeric seed (generator `braid-sym180@1`), and every competitive board is:
-  fully connected, free of dead ends, 180° rotationally symmetric (including the two start squares), and
-  limited in bottleneck bridges. Start squares are at least 6 path steps apart and are not dead ends.
-- Complexity levels change topology only: *beginner* (long winding corridors, ~15 junctions),
+- Boards are generated from a numeric seed (generator `braid-sym180@2`; hub boards `hubs-sym180@2`). Every
+  board is a **random board every time**: each new game deals a fresh seed, and every seed of every style gives a
+  board that meets the legal-board standard below. See "Legal boards".
+- Complexity levels change topology only: *beginner* (long winding corridors, ~16 junctions),
   *advanced* (~24 junctions), *expert* (~32 junctions).
 - Each start square begins owned by its player. All other squares start neutral.
 
@@ -115,6 +115,47 @@ to an earlier tick does not.
 
 Board seeds are unsigned 32-bit integers (0 to 4,294,967,295) everywhere: generator, URLs and replays.
 
+## Legal boards (board standard 2, decision 0019)
+
+Like a shuffled chess start position, a Valen board is random, but only within fixed rules. Every board the
+generator deals, for every seed and every style, is an 8×8 panel that meets all of these:
+
+1. **Every square is on the paths.** No empty squares.
+2. **No dead ends.** Every square has at least two paths.
+3. **One network.** Every square can be reached from every other.
+4. **Mirrored.** Turned 180° about the centre, the board is the same board, and Blue's start lands on Amber's.
+   So each side has exactly the same paths, distances and choices as the other.
+5. **Fair starts.** Blue starts in the southern half and Amber in the northern half. Neither start is a dead
+   end, and they are at least 8 path steps apart.
+6. **Style ranges.** The number of junctions (squares with three or more paths) and of independent loops
+   (paths minus squares plus one) falls inside the style's range:
+
+   | Style | Junctions | Loops | Bottleneck paths at most |
+   | --- | --- | --- | --- |
+   | Beginner | 8–24 | 5–13 | 20% |
+   | Advanced | 16–34 | 9–19 | 15% |
+   | Expert | 24–44 | 15–27 | 10% |
+   | Hub paths | 14–34 | 9–19 | 15% (plus exactly two gates per quadrant) |
+
+7. **Few bottlenecks.** A bottleneck path is one whose loss would split the board. At most the share above.
+
+How it is enforced: the generator draws candidates from the seed (each attempt from `deriveSeed(seed, attempt)`)
+and keeps the first that passes `validateBoard` with `complexityLimits(style)`. The result is still a pure
+function of the seed. Tests check every rule independently of the validator on 400 random seeds per run plus a
+fixed sweep, and a 200,000-board offline sweep (seeds 0–49,999, all four styles) found no failures and no repeated
+board. Each style has 4,294,967,296 seeds.
+
+Standard 1 (`braid-sym180@1`, `hubs-sym180@1`) had rules 1–5 with a 6-step start distance and no style ranges.
+It stays available as `generateBoard(seed, { standard: 1 })` and is used for the hand-picked lesson positions and for agent game files written before
+standard 2 (`boardStandard` absent). A
+seed whose standard-1 board already met standard 2 gives the same board under both; about 4% (beginner) to 15%
+(expert) of seeds moved to their next candidate, so an old shared link with one of those seeds now shows a
+different board. Replays store the full board, so they are unaffected.
+
+In the web app a new game always deals a new random seed: on opening the app, New board, and Play from How to
+play. Same board again (R) replays the board you just played. The address bar keeps your settings but not the
+board, so reloading deals a new one. The Settings panel shows the board number and a link to that exact board.
+
 ## Experimental ruleset `micro-straight@0.1.0`
 
 Identical to `micro@0.1.0` except at junctions: a piece with no usable queued turn **carries straight on** if
@@ -167,6 +208,11 @@ The mirrored-fairness property test covers each of these rulesets.
 (`plateauTraversalTicks` [12, 12, 11, 10, 9, 8, 8, 8]: ticks per square in plateaus I to VIII, shared by both
 pieces because plateaus come from combined traversals).
 
+## Default ruleset (decision 0018)
+
+`micro-ramp@0.2.0` is `micro@0.1.0` with `traversalTicks` 12 and `plateauTraversalTicks` [12, 11, 9, 7, 6, 6, 6, 6]:
+240, 220, 180 and 140 ms per square in plateaus I to IV, then the standard 120 ms from plateau V on.
+
 ## Experimental territory-weakness rulesets (decision 0012)
 
 Each is `micro@0.1.0` plus a `territory` rule. After each tick's movement and claims:
@@ -198,7 +244,7 @@ each of them.
 - **Time-held scoring (`micro-held`, `micro-held-guard2` with a 2-step guard):** every tick adds each player's square
   count to `held`; at the time limit the player with more held square-ticks wins (equal is a draw). Dominance is
   unchanged. `held` is part of the canonical state for these rulesets only.
-- **Hub boards (`complexity: "hubs"`, generator `hubs-sym180@1`):** four quadrants, each carved and braided on its
+- **Hub boards (`complexity: "hubs"`, generator `hubs-sym180@2`, standard 1: `hubs-sym180@1`):** four quadrants, each carved and braided on its
   own, joined by exactly one gate edge between north-west and north-east, one between north-west and south-west,
   and their 180-degree images, so every quadrant has two gates. Players start in opposite quadrants. Other
   complexities generate exactly the boards they did before.

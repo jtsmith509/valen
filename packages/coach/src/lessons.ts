@@ -63,12 +63,22 @@ export function lessonProfile(id: string): AiProfile {
 }
 
 /** Plays the prelude and returns the lesson position with Amber's AI ready to continue. */
+/**
+ * Lesson and demo positions are hand-picked fixed boards, not random ones, so they stay on the board standard they
+ * were curated on (standard 1) and never move when the random-board standard changes (decision 0019).
+ */
+export const LESSON_BOARD_STANDARD = 1 as const;
+
 export function startLesson(l: Lesson): LessonRun {
   const rules = getRuleset(l.rules);
   if (!rules) throw new Error(`unknown ruleset ${l.rules}`);
-  const s = createMatch(rules, generateBoard(l.board.seed, { complexity: l.board.complexity }), {
-    durationTicks: null,
-  });
+  const s = createMatch(
+    rules,
+    generateBoard(l.board.seed, { complexity: l.board.complexity, standard: LESSON_BOARD_STANDARD }),
+    {
+      durationTicks: null,
+    },
+  );
   const cyan = new ArcadeAi(0, lessonProfile(l.prelude.cyan.profile), l.prelude.cyan.seed);
   const amber = new ArcadeAi(1, lessonProfile(l.prelude.amber.profile), l.prelude.amber.seed);
   while (s.tick < l.prelude.startTick && !s.result) stepMatchWith(s, cyan.think(s), amber.think(s));
@@ -118,9 +128,13 @@ export function playLessonChoice(run: LessonRun, choice: Choice, ticks: number, 
 export function startDemo(d: Demo): { state: ArcadeState; cyan: ArcadeAi; amber: ArcadeAi } {
   const rules = getRuleset(d.rules);
   if (!rules) throw new Error(`unknown ruleset ${d.rules}`);
-  const state = createMatch(rules, generateBoard(d.board.seed, { complexity: d.board.complexity }), {
-    durationTicks: d.ticks,
-  });
+  const state = createMatch(
+    rules,
+    generateBoard(d.board.seed, { complexity: d.board.complexity, standard: LESSON_BOARD_STANDARD }),
+    {
+      durationTicks: d.ticks,
+    },
+  );
   return {
     state,
     cyan: new ArcadeAi(0, lessonProfile(d.cyan.profile), d.cyan.seed),

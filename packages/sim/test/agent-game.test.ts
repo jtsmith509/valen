@@ -1,4 +1,16 @@
-import { canonicalState, createRng, Dir, exits, opposite, pieceOf, slidePath, verifyReplay } from "@valen/engine";
+import {
+  canonicalState,
+  complexityLimits,
+  createRng,
+  Dir,
+  exits,
+  generateBoard,
+  opposite,
+  pieceOf,
+  slidePath,
+  validateBoard,
+  verifyReplay,
+} from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import {
   type AgentGame,
@@ -84,6 +96,24 @@ describe("agent game files (review 3, M2)", () => {
         ],
       }),
     ).toThrow(/non-decreasing/);
+  });
+});
+
+describe("agent games and board standards (decision 0019)", () => {
+  it("new games record the current board standard; files without one keep their standard-1 board", () => {
+    // A seed whose standard-1 board fails standard 2, so the two standards give different boards.
+    let seed = 0;
+    while (validateBoard(generateBoard(seed, { complexity: "advanced", standard: 1 }), complexityLimits("advanced")).ok)
+      seed++;
+    const g = newAgentGame({ seed, complexity: "advanced" });
+    expect(g.boardStandard).toBe(2);
+    expect(replayAgentGame(g).board.masks).toEqual(generateBoard(seed, { complexity: "advanced" }).masks);
+    const { boardStandard: _, ...legacy } = g;
+    const old = parseAgentGame(JSON.parse(JSON.stringify(legacy)));
+    const oldBoard = generateBoard(seed, { complexity: "advanced", standard: 1 });
+    expect(replayAgentGame(old).board.masks).toEqual(oldBoard.masks);
+    expect(replayAgentGame(old).board.masks).not.toEqual(replayAgentGame(g).board.masks);
+    expect(() => parseAgentGame({ ...g, boardStandard: 7 })).toThrow(/board standard/);
   });
 });
 
