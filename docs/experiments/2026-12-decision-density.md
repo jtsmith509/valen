@@ -110,11 +110,17 @@ Cyan (southern start) scored 50.0% in every run.
 7. These are bots with one simple planner and a uniform latency model. They cannot say how people will feel the
    difference; hands-on play can.
 
+## Hands-on feedback
+
+- 2026-12-09, Josh, after playing the prototype: every ruleset is fun, but play still feels a little
+  "button mash-y". He asked for anchored swipe controls (added in PR 8).
+- 2026-12-09, Josh: slower pieces (`micro-slow`) feel good, especially at the easier difficulties.
+  Proposed next step, pending his decision: make slower pieces the default against the easier AI opponents,
+  with the Rules menu still offering the standard speed. Defaults are unchanged until he approves.
+
 ## What to test next (not decided)
 
-- Human play of `micro-slow`, `micro-queue2` and a combination, judged on feel as well as fairness.
-
+- Human play of `micro-queue2` and of slower pieces combined with it, judged on feel as well as fairness.
 - A speed sweep (8, 9, 10 and 12 ticks per square) to find the fastest speed that keeps the human-range edge
   small, since faster pieces are likely more fun.
 - Slower pieces combined with the two-turn queue.
-- Hands-on play of `micro-slow` in the prototype to judge feel.
