@@ -9,7 +9,8 @@ Josh approved this dev site as open to anyone with the link (2026-12-09). It is 
   as static assets. Unknown paths fall back to `index.html` (`not_found_handling: single-page-application`).
 - Cloudflare **Workers Builds** is connected to this GitHub repository and deploys on every push to `main`.
   Pushes to other branches create preview builds (`wrangler preview`) with their own public preview link,
-  posted on the PR by the Cloudflare bot. Josh chose to keep these (2026-12-09).
+  posted on the PR by the Cloudflare bot. Josh chose to keep these (2026-12-09). `wrangler preview` needs the
+  (empty) `previews` block in `wrangler.jsonc`.
 - `wrangler` is a root dev dependency, so Workers Builds uses the pinned version from `pnpm-lock.yaml`.
 
 ## Workers Builds settings (Cloudflare dashboard → Workers → valen → Settings → Build)
