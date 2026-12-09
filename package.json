@@ -15,6 +15,7 @@
     "agent": "tsx packages/sim/src/agent-play.ts",
     "sim:skill": "tsx packages/sim/src/skill-vs-speed.ts",
     "sim:compare": "tsx packages/sim/src/compare-rules.ts",
+    "sim:styles": "tsx packages/sim/src/styles.ts",
     "sim:junction": "tsx packages/sim/src/compare-rules.ts --rules=micro@0.1.0,micro-straight@0.1.0",
     "sim:antisnowball": "tsx packages/sim/src/compare-rules.ts --rules=micro@0.1.0,micro-fortify@0.1.0,micro-shield@0.1.0,micro-slowraid@0.1.0,micro-antisnowball@0.1.0",
     "sim:pace": "tsx packages/sim/src/compare-rules.ts --rules=micro@0.1.0,micro-pace160@0.1.0,micro-pace180@0.1.0,micro-pace200@0.1.0,micro-slow@0.1.0,micro-slowqueue@0.1.0,micro-ramp@0.1.0",

@@ -1,0 +1,64 @@
+# Attack and defence styles (2026-12-09)
+
+## Answer first
+
+Under every ruleset and board style tested, **pure attack wins**. The raider style (high value on retaking enemy
+squares, no defence term) beats every other style, including attack-first players with a small defence term. Pure
+defence behaves as Josh intends against weak players (it beats Beginner 85–100% and Novice 55–89%), but "doing
+both" is not rewarded: adding any defence to a strong attacker makes it weaker. Hub boards and slower pieces
+narrow the gap (raider vs raider-with-a-little-guard is about even on hub boards with slower pieces) but never
+reverse it. So the current rules do not yet support the intent that skilled players attack and defend at once.
+
+## Question
+
+Josh (2026-12-09): a defensive strategy that passes up obvious expansion should work only against weaker players;
+a skilled player should be offensive and defensive at the same time. Does that hold under the current rules, and
+do hub boards (decision 0013) help?
+
+## Method
+
+`pnpm sim:styles 40 <advanced|hubs> --tune --rules=…` (`packages/sim/src/styles.ts`): full round robin, 40 board
+seeds per pairing, sides swapped, 95% bootstrap intervals over seeds. Competitors:
+
+- **Defender** (`enemyWeight` 1.0, `defendWeight` 1.5), **Raider** (2.5, 0), **Balanced** (1.4, 0.6), all at the
+  intermediate skill level (160 ms decision latency, three-segment planning, 3% blunders).
+- **Raider + guard** 0.15 / 0.3 / 0.6: the raider with a small defence term (the one round of tuning the design
+  allows).
+- Reference players: the Intermediate, Novice and Beginner menu AIs and a greedy one-segment player at 240 ms.
+
+The defence term charges a plan `defendWeight / 8` per own square the opponent's piece would be strictly closer to
+(in path steps) than this piece at the plan's end. It is a proximity heuristic: a smarter defender could do
+better, but no tested setting of it helped.
+
+## Results (score of the row player, 40 seeds × 2 sides)
+
+| Rules, boards | Raider vs Balanced | Raider vs Raider+guard 0.15 / 0.3 | Defender vs Beginner / Novice | Defender vs Greedy |
+| --- | ---: | ---: | ---: | ---: |
+| standard, advanced | 96% | 63% / 71% | 93% / 64% | 14% |
+| standard, hubs | 88% | 68% / 59% | 100% / 75% | 18% |
+| slower pieces, advanced | 99% | 64% / 68% | 85% / 55% | 0% |
+| slower pieces, hubs | 90% | 53% / 51% | 93% / 70% | 4% |
+| enclosure (neutral), advanced | 100% | – | 94% / 66% | 13% |
+| enclosure (neutral), hubs | 95% | – | 93% / 80% | 5% |
+| fortify, advanced / hubs | 90% / 98% | 56% / 65% | 99% / 99% | 18% / 23% |
+| slower raids, advanced / hubs | 100% / 95% | 66% / 70% | 89% / 98% | 0% / 5% |
+| shield, advanced / hubs | 100% / 91% | 59% / 44% | 89% / 90% | 0% / 3% |
+
+Raw tables: [advanced](attack-defense-styles-advanced.md), [hubs](attack-defense-styles-hubs.md),
+[anti-snowball rules, advanced](attack-defense-styles-antisnowball-advanced.md),
+[anti-snowball rules, hubs](attack-defense-styles-antisnowball-hubs.md). The enclosure rows come from the first
+run without `--tune` (same seeds and competitors otherwise).
+
+## Why
+
+Every square is worth the same and can be retaken any number of times, and retaking an enemy square is worth
+double. A piece that guards claims nothing while it guards, and whatever it saves the attacker can come back for
+later, so time spent guarding is simply time not spent scoring. Nothing in the rules makes a square safer because
+your piece is near it, so defence has no value of its own beyond being in the right place to retake.
+
+## What would make defence pay
+
+A rule where your piece's position protects squares, so that a good route both raids and shields. One candidate:
+a **guard zone**, in which the opponent cannot claim squares within one step of your piece. Every route then
+defends something, and the skill is choosing routes that raid while keeping the guard where it matters. This is a
+proposal, not tested.
