@@ -15,7 +15,7 @@ pnpm -s agent move game.json e        # n, e, s, w, stop, wait [ticks], resign
 ```
 
 Every command prints the position: time, square counts, both pieces, the board, and the active rules in plain
-words. You are always Cyan (`@`, squares `c`); the AI is Amber (`%`, squares `a`).
+words. You are always Blue (`@`, squares `c`); the AI is Amber (`%`, squares `a`).
 
 ## When you are asked to move
 

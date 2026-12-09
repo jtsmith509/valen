@@ -33,7 +33,7 @@ function createMatch(rules: ArcadeRules, board: Board): ArcadeState {
 
 /**
  * 7x2 test board: a corridor along row 1 (cells 7..13) with a one-square spur up from cell 10 to cell 3.
- * Cyan starts at 7 (west end). Amber starts at `amber`.
+ * Blue starts at 7 (west end). Amber starts at `amber`.
  */
 function tBoard(amber: number): Board {
   const edges: Array<[number, number, Direction]> = [[3, 0, Dir.S]];
@@ -50,7 +50,7 @@ function hold(s: ArcadeState, player: 0 | 1, dir: Direction, ticks: number) {
   }
 }
 
-/** Cyan runs east from home to the far end (cells 8..13), then Amber steps down from the spur into cell 10. */
+/** Blue runs east from home to the far end (cells 8..13), then Amber steps down from the spur into cell 10. */
 function cutScenario(rules: ArcadeRules, setup?: (s: ArcadeState) => void): ArcadeState {
   const s = createMatch(rules, tBoard(3));
   setup?.(s);
@@ -93,7 +93,7 @@ describe("supply lines", () => {
 
   it("home squares cannot be taken", () => {
     const s = cutScenario(MICRO_SUPPLY_RULES_V0_1);
-    hold(s, 1, Dir.W, 6 * 3 + 2); // Amber runs on to Cyan's empty home square
+    hold(s, 1, Dir.W, 6 * 3 + 2); // Amber runs on to Blue's empty home square
     expect(s.pieces[1]!.cell).toBe(7);
     expect(owners(s, [7, 8, 9])).toEqual([0, 1, 1]);
     consistent(s);
@@ -124,7 +124,7 @@ describe("open trails", () => {
 
   it("a reverted trail gives squares back to their previous owner", () => {
     const s = cutScenario(MICRO_TRAIL_REVERT_RULES_V0_1, (st) => {
-      st.owner[12] = 1; // an Amber square on Cyan's route
+      st.owner[12] = 1; // an Amber square on Blue's route
       st.counts[1]++;
     });
     expect(owners(s, [8, 9, 11, 12, 13])).toEqual([N, N, N, 1, N]);

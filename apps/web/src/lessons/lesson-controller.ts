@@ -37,7 +37,7 @@ const HOLD_TICKS = 50;
 export const FORECAST_TICKS = 150;
 
 /**
- * Drives a lesson (Cyan is the player, paused at each of Cyan's decision points) or a demo (both sides AI).
+ * Drives a lesson (Blue is the player, paused at each of Blue's decision points) or a demo (both sides AI).
  * Exposes the same fields the board renderer reads from a match controller.
  */
 export class LessonController {

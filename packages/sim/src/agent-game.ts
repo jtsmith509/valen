@@ -59,7 +59,7 @@ export interface AgentGame {
    * pauses at every decision point instead.
    */
   readonly live?: { readonly slowdown: number; readonly startedAtMs: number };
-  /** The agent always plays Cyan (player 0); the built-in AI plays Amber. */
+  /** The agent always plays Blue (player 0); the built-in AI plays Amber. */
   readonly actions: readonly AgentAction[];
 }
 
@@ -257,7 +257,7 @@ export function describe(g: AgentGame, s: ArcadeState): string {
       `, plateau ${PLATEAU_NAMES[plateau(s)]}.`,
   );
   out.push(
-    `Squares: you (Cyan) ${s.counts[0]}, opponent (Amber) ${s.counts[1]}, neutral ${s.owner.length - s.counts[0] - s.counts[1]}; ` +
+    `Squares: you (Blue) ${s.counts[0]}, opponent (Amber) ${s.counts[1]}, neutral ${s.owner.length - s.counts[0] - s.counts[1]}; ` +
       `dominance needs ${s.rules.dominanceCells}.`,
   );
   if (s.result) {

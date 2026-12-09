@@ -40,10 +40,10 @@ describe("stronger defence rules (search after decision 0014)", () => {
     const b = corridor(8, [0, 7]);
     const s = createMatch(fit("micro-held@0.1.0", cellCount(b)), b, { durationTicks: 50 });
     s.owner[1] = 0;
-    s.counts[0] = 2; // Cyan holds 2 squares for most of the match
+    s.counts[0] = 2; // Blue holds 2 squares for most of the match
     for (let i = 0; i < 30; i++) stepMatch(s, NONE);
     expect(s.held).toEqual([60, 30]);
-    // Amber now runs west and ends with more squares than Cyan, but too late to catch up on held time.
+    // Amber now runs west and ends with more squares than Blue, but too late to catch up on held time.
     stepMatch(s, [[], [{ type: "move", dir: Dir.W }]]);
     while (!s.result) stepMatch(s, NONE);
     expect(s.counts[1]).toBeGreaterThan(s.counts[0]);
