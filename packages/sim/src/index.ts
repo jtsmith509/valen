@@ -1,12 +1,14 @@
 import { type AiProfile, ArcadeAi } from "@valen/ai";
 import {
   type ArcadeRules,
+  type Board,
   type BoardComplexity,
   type Command,
   createMatch,
   createRng,
   deriveSeed,
   exits,
+  type GameEvent,
   generateBoard,
   MICRO_RULES_V0_1,
   stepMatch,
@@ -15,6 +17,17 @@ import {
 /**
  * Designer simulation harness (spec 37.1): batch AI-vs-AI matches with paired seeds and swapped sides.
  */
+
+/**
+ * Pieces that made a missed decision in one step's events: stopping at a junction for want of a usable turn.
+ * Stops caused by a collision (a "blocked" event for the same piece in the same step) are not missed decisions.
+ */
+export function missedDecisions(board: Board, events: readonly GameEvent[]): number[] {
+  const blocked = new Set(events.filter((e) => e.type === "blocked").map((e) => e.piece));
+  return events
+    .filter((e) => e.type === "stopped" && !blocked.has(e.piece) && exits(board, e.cell).length >= 3)
+    .map((e) => (e as { piece: number }).piece);
+}
 
 export interface Competitor {
   readonly id: string;
@@ -72,8 +85,7 @@ export function playGame(
   while (!s.result && s.tick < maxTicks) {
     const queuedBefore = s.pieces.map((p) => p.queued);
     stepMatch(s, [ai0.think(s), ai1.think(s)] as [Command[], Command[]]);
-    for (const e of s.events)
-      if (e.type === "stopped" && exits(s.board, e.cell).length >= 3) stops[e.piece] = (stops[e.piece] as number) + 1;
+    for (const piece of missedDecisions(s.board, s.events)) stops[piece] = (stops[piece] as number) + 1;
     s.pieces.forEach((p, i) => {
       if (p.queued !== null && p.queued !== queuedBefore[i]) second[i] = (second[i] as number) + 1;
     });

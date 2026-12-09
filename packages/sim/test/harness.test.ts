@@ -1,9 +1,10 @@
 import { AI_PROFILES } from "@valen/ai";
-import { MICRO_RULES_V0_1 } from "@valen/engine";
+import { exits, generateBoard, MICRO_RULES_V0_1 } from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import {
   clusterBootstrap,
   type GameRecord,
+  missedDecisions,
   pairedEffect,
   playGame,
   playPairing,
@@ -47,6 +48,18 @@ describe("simulation harness", () => {
     // Unfinished games are reported apart: not a draw, not half a point.
     expect(sum).toMatchObject({ games: 2, decided: 1, censored: 1, draws: decided.scoreA === 0.5 ? 1 : 0 });
     expect(sum.scoreRate).toBe(decided.scoreA);
+  });
+
+  it("does not count collision stops as missed decisions", () => {
+    const board = generateBoard(1, { complexity: "advanced" });
+    const junction = board.masks.findIndex((_, c) => exits(board, c).length >= 3);
+    const plain = board.masks.findIndex((_, c) => exits(board, c).length < 3);
+    const stop = { type: "stopped", piece: 0, cell: junction } as const;
+    expect(missedDecisions(board, [stop])).toEqual([0]);
+    expect(missedDecisions(board, [{ type: "blocked", piece: 0, cell: junction, target: 0 }, stop])).toEqual([]);
+    // A collision of the other piece does not excuse this one, and non-junction stops never count.
+    expect(missedDecisions(board, [{ type: "blocked", piece: 1, cell: junction, target: 0 }, stop])).toEqual([0]);
+    expect(missedDecisions(board, [{ type: "stopped", piece: 1, cell: plain }])).toEqual([]);
   });
 
   it("summarizes by seed clusters and reports seeds alongside games", () => {
