@@ -8,7 +8,9 @@ Josh approved this dev site as open to anyone with the link (2026-12-09). It is 
 - `wrangler.jsonc` (repo root) defines the Worker `valen`. It has no Worker code: it serves `apps/web/dist`
   as static assets. Unknown paths fall back to `index.html` (`not_found_handling: single-page-application`).
 - Cloudflare **Workers Builds** is connected to this GitHub repository and deploys on every push to `main`.
-  Pushes to other branches create preview builds.
+  Pushes to other branches create preview builds (`wrangler preview`) with their own public preview link,
+  posted on the PR by the Cloudflare bot. Josh chose to keep these (2026-12-09). `wrangler preview` needs the
+  (empty) `previews` block in `wrangler.jsonc`.
 - `wrangler` is a root dev dependency, so Workers Builds uses the pinned version from `pnpm-lock.yaml`.
 
 ## Workers Builds settings (Cloudflare dashboard → Workers → valen → Settings → Build)
@@ -19,9 +21,10 @@ Josh approved this dev site as open to anyone with the link (2026-12-09). It is 
 | Build command | `pnpm build` |
 | Deploy command | `npx wrangler deploy` |
 | Root directory | `/` (empty) |
+| Preview builds | enabled; preview Build command `pnpm build`, preview command `npx wrangler preview` |
 
 Workers Builds installs dependencies with pnpm automatically because `pnpm-lock.yaml` is present. It does not
-run the `build` block of a Wrangler config, which is why the build command must be set in the dashboard.
+run the `build` block of a Wrangler config, which is why the build command must be set in the dashboard, separately for production and for preview builds.
 Alternatively, leave the build command empty and set the deploy command to `pnpm run deploy`
 (`pnpm build && wrangler deploy`).
 
