@@ -29,6 +29,8 @@ import {
   timeLimitParam,
 } from "./game/controller.js";
 import { renderBoard } from "./game/render.js";
+import { resultScoreText } from "./game/score";
+import { LessonView } from "./lessons/LessonView.js";
 
 const KEY_DIRS: Record<string, Direction> = {
   ArrowUp: Dir.N,
@@ -73,7 +75,7 @@ function readInitialSetup(): MatchSetup {
   }
   return {
     seed: parseSeed(q.get("seed")) ?? randomSeed(),
-    complexity: complexity && ["beginner", "advanced", "expert"].includes(complexity) ? complexity : "beginner",
+    complexity: complexity && ["beginner", "advanced", "expert", "hubs"].includes(complexity) ? complexity : "beginner",
     difficulty,
     rules: rules ?? defaultRulesFor(difficulty),
     rulesChosen: rules !== null,
@@ -178,6 +180,11 @@ export function App() {
   reducedRef.current = reducedMotion;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<"play" | "lessons">(() =>
+    new URLSearchParams(window.location.search).get("view") === "lessons" ? "lessons" : "play",
+  );
+  const viewRef = useRef(view);
+  viewRef.current = view;
 
   // Main loop: fixed-step simulation, render every frame, refresh HUD ~15x per second.
   useEffect(() => {
@@ -187,7 +194,7 @@ export function App() {
     const loop = (now: number) => {
       const dt = now - last;
       last = now;
-      game.advance(dt);
+      if (viewRef.current === "play") game.advance(dt); // the lessons screen runs its own clock
       const canvas = canvasRef.current;
       const wrap = wrapRef.current;
       if (canvas && wrap) {
@@ -276,6 +283,7 @@ export function App() {
   // Keyboard.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (viewRef.current !== "play") return; // the lessons screen has its own keys
       if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Space and Enter on a focused button activate that button, as usual, but only on the first press:
@@ -399,6 +407,8 @@ export function App() {
         ? "Get ready."
         : "";
 
+  if (view === "lessons") return <LessonView onExit={() => setView("play")} reducedMotion={reducedMotion} />;
+
   return (
     <div className="app">
       <header className="topbar">
@@ -406,6 +416,16 @@ export function App() {
           <span className="wordmark">{BRAND.name.toUpperCase()}</span>
           <span className="tagline">{BRAND.tagline}</span>
         </div>
+        <button
+          type="button"
+          className="lessons-button"
+          onClick={() => {
+            game.pauseForBackground();
+            setView("lessons");
+          }}
+        >
+          Lessons
+        </button>
         <div className="mode">
           Micro · one panel ·{" "}
           {s.rules.maturity === "experimental"
@@ -493,8 +513,7 @@ export function App() {
                 : result.reason === "time"
                   ? "Time expired"
                   : "Resignation"}{" "}
-              · {((100 * result.counts[0]) / s.owner.length).toFixed(1)} –{" "}
-              {((100 * result.counts[1]) / s.owner.length).toFixed(1)}
+              · {resultScoreText(s, result, result.reason)}
             </div>
             <div className="buttons">
               <button type="button" onClick={rematch}>
@@ -580,6 +599,7 @@ export function App() {
             <option value="beginner">Beginner paths</option>
             <option value="advanced">Advanced paths</option>
             <option value="expert">Expert paths</option>
+            <option value="hubs">Hub paths (experimental)</option>
           </select>
         </label>
         <label>

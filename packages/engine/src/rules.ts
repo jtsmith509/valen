@@ -47,6 +47,19 @@ export interface ArcadeRules {
   readonly shieldTicks?: number;
   readonly enemyExtraTicks?: number;
   /**
+   * Guard zone (decision 0014, experimental): an opponent entering one of your squares within this many path
+   * steps of your piece does not take it. Judged from where the pieces stood before the tick's moves.
+   */
+  readonly guardRadius?: number;
+  /** Guard zone only while the piece is stopped (guarding is a choice that costs movement). */
+  readonly guardWhileStopped?: boolean;
+  /**
+   * Scoring (default "count": squares held at the end). "held": the time result goes to the player with more
+   * square-ticks over the whole match (every tick adds each player's square count), so holding squares longer
+   * counts, and a raid that is soon taken back is worth little. Dominance is unchanged.
+   */
+  readonly scoring?: "count" | "held";
+  /**
    * Decision-density experiments (docs/experiments/2026-12-decision-density.md). Omitted = off.
    * junctionGraceTicks: a piece that stops at a junction because it has no usable queued turn holds there
    *   for this many ticks without moving. A move given during the hold is taken when it ends; stop withdraws
@@ -269,6 +282,32 @@ export const MICRO_ENCLOSE_ALL_RULES_V0_1 = experimental(
   { territory: { kind: "enclosure", maxCells: 12, takesEnemy: true } },
 );
 
+/** Guard zones (decision 0014): your piece protects your squares around it. */
+export const MICRO_GUARD_RULES_V0_1 = experimental("micro-guard", "Guard zone, 1 step (experimental)", {
+  guardRadius: 1,
+});
+export const MICRO_GUARD2_RULES_V0_1 = experimental("micro-guard2", "Guard zone, 2 steps (experimental)", {
+  guardRadius: 2,
+});
+
+/** Stronger defence rules, searched after the guard zones (decision 0014). */
+export const MICRO_GUARD3_RULES_V0_1 = experimental("micro-guard3", "Guard zone, 3 steps (experimental)", {
+  guardRadius: 3,
+});
+export const MICRO_GUARD_STILL_RULES_V0_1 = experimental(
+  "micro-guard-still",
+  "Guard zone while standing still (experimental)",
+  { guardRadius: 2, guardWhileStopped: true },
+);
+export const MICRO_HELD_RULES_V0_1 = experimental("micro-held", "Score by time held (experimental)", {
+  scoring: "held",
+});
+export const MICRO_HELD_GUARD2_RULES_V0_1 = experimental(
+  "micro-held-guard2",
+  "Score by time held, guard zone 2 steps (experimental)",
+  { scoring: "held", guardRadius: 2 },
+);
+
 /**
  * The two rules that played best by hand (decision 0013): slower pieces (240 ms per square) with enclosure of
  * neutral squares, alone and with the two-turn queue.
@@ -316,6 +355,12 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_TRAIL_STEAL_RULES_V0_1,
       MICRO_ENCLOSE_RULES_V0_1,
       MICRO_ENCLOSE_ALL_RULES_V0_1,
+      MICRO_GUARD_RULES_V0_1,
+      MICRO_GUARD2_RULES_V0_1,
+      MICRO_GUARD3_RULES_V0_1,
+      MICRO_GUARD_STILL_RULES_V0_1,
+      MICRO_HELD_RULES_V0_1,
+      MICRO_HELD_GUARD2_RULES_V0_1,
     ].map((r) => [`${r.id}@${r.version}`, r]),
   ),
 );

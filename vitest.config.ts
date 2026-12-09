@@ -6,10 +6,11 @@ export default defineConfig({
     alias: {
       "@valen/engine": fileURLToPath(new URL("./packages/engine/src/index.ts", import.meta.url)),
       "@valen/ai": fileURLToPath(new URL("./packages/ai/src/index.ts", import.meta.url)),
+      "@valen/coach": fileURLToPath(new URL("./packages/coach/src/index.ts", import.meta.url)),
     },
   },
   test: {
-    include: ["packages/*/test/**/*.test.ts"],
+    include: ["packages/*/test/**/*.test.ts", "apps/web/test/**/*.test.ts"],
     testTimeout: 30000,
   },
 });

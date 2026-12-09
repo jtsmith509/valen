@@ -144,6 +144,29 @@ async function run(browser: Browser) {
   }
 
   {
+    // Lessons (decision 0014): opening them from a link must not let the match play itself in the background;
+    // a lesson pauses for a choice, and a key or a flick on the board makes it.
+    const page = await browser.newPage({ viewport: { width: 800, height: 1300 } });
+    await page.goto(`${url("micro@0.1.0")}&view=lessons`);
+    await page.waitForTimeout(6000);
+    check((await page.locator(".coach .ask").count()) === 1, "a lesson pauses for your choice");
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(300);
+    check((await page.locator(".coach .ask").count()) === 0, "a key makes the lesson choice");
+    await page.getByRole("button", { name: "Play live (L)" }).click();
+    await page.waitForTimeout(300);
+    check(
+      (await page.getByRole("button", { name: "■ Stop (Space)" }).count()) === 1,
+      "live lessons keep a Stop button for touch players",
+    );
+    await page.getByRole("button", { name: "Back to play" }).click();
+    await page.waitForTimeout(500);
+    const clock = (await page.locator(".time").textContent())?.trim();
+    check(clock === "2:00", `the match did not play itself while the lessons were open (clock ${clock})`);
+    await page.close();
+  }
+
+  {
     // Time limit: the menu sets the clock, "No limit" shows an open clock, and the URL keeps the choice.
     const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
     await page.goto(url("micro@0.1.0"));

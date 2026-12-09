@@ -16,7 +16,8 @@ export interface Board {
   readonly complexity: BoardComplexity;
 }
 
-export type BoardComplexity = "beginner" | "advanced" | "expert";
+/** Board styles. "hubs" is experimental: four quadrants joined only through a few gate paths (decision 0014). */
+export type BoardComplexity = "beginner" | "advanced" | "expert" | "hubs";
 
 export function cellCount(b: Pick<Board, "width" | "height">): number {
   return b.width * b.height;

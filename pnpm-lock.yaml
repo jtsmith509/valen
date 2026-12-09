@@ -35,6 +35,9 @@ importers:
       '@valen/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@valen/coach':
+        specifier: workspace:*
+        version: link:../../packages/coach
       '@valen/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -64,6 +67,15 @@ importers:
         specifier: workspace:*
         version: link:../engine
 
+  packages/coach:
+    dependencies:
+      '@valen/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@valen/engine':
+        specifier: workspace:*
+        version: link:../engine
+
   packages/engine: {}
 
   packages/sim:
@@ -71,6 +83,9 @@ importers:
       '@valen/ai':
         specifier: workspace:*
         version: link:../ai
+      '@valen/coach':
+        specifier: workspace:*
+        version: link:../coach
       '@valen/engine':
         specifier: workspace:*
         version: link:../engine

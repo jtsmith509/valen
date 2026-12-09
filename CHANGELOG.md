@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Attack and defence lessons (decision 0014)
+
+- Lessons screen (Lessons button, or `?view=lessons`): six turn-based lessons (Swing, Reach, Walls, Raid or
+  guard, Mark the raider, Doing both) and three demos. The game pauses at each of your decisions; the coach plays
+  every option out on the real engine and shows the reach map, exposed and target squares.
+- `@valen/coach` package; AI styles (defender, raider, balanced, interceptor) and `ArcadeAi.clone`;
+  `pnpm sim:styles` with `--tune` and `--chase`; lesson curator.
+- Experimental: hub boards (board menu "Hub paths"), guard zones, time-held scoring (Rules menu).
+- Finding: guarding your own squares never pays against a strong attacker under any tested rule; marking the
+  opposing piece does, under the standard rules.
+
 ### Speeding up all game
 
 - Engine: experimental `micro-blitz` (180 → 60 ms per square, a level every 10–15 s, two-turn queue).

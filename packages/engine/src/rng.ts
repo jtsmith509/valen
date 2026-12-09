@@ -9,6 +9,8 @@ export interface Rng {
   int(maxExclusive: number): number;
   /** In-place Fisher-Yates shuffle. */
   shuffle<T>(items: T[]): T[];
+  /** The generator's internal state: `createRng(rng.state())` continues the same sequence. */
+  state(): number;
 }
 
 export function createRng(seed: number): Rng {
@@ -24,6 +26,7 @@ export function createRng(seed: number): Rng {
   return {
     next,
     int,
+    state: () => a,
     shuffle<T>(items: T[]): T[] {
       for (let i = items.length - 1; i > 0; i--) {
         const j = int(i + 1);

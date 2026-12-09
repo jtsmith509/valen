@@ -444,3 +444,59 @@ select {
     transition: none;
   }
 }
+
+/* Lessons (attack and defence, decision 0013) */
+.lessons-button {
+  margin-left: auto;
+}
+.lesson-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lesson-list button.current {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+.coach h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.coach p {
+  margin: 4px 0;
+  line-height: 1.4;
+}
+.coach .task {
+  font-weight: 600;
+}
+.coach .progress,
+.coach .legend {
+  color: var(--dim);
+  font-size: 13px;
+}
+.coach .result.met {
+  color: var(--cyan);
+  font-weight: 600;
+}
+.coach .result.failed {
+  color: var(--amber);
+  font-weight: 600;
+}
+.coach .options {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.coach .options button {
+  width: 100%;
+  text-align: left;
+}
+.coach .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}

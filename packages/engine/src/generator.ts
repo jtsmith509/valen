@@ -14,6 +14,8 @@ import { Dir, type Direction, opposite } from "./directions.js";
 import { createRng, deriveSeed, type Rng } from "./rng.js";
 
 export const GENERATOR_VERSION = "braid-sym180@1";
+/** Experimental hub boards (decision 0014). */
+export const HUB_GENERATOR_VERSION = "hubs-sym180@1";
 
 export interface GeneratorOptions {
   width?: number;
@@ -45,7 +47,19 @@ const PROFILES: Record<BoardComplexity, ComplexityProfile> = {
     extraEdgeChance: 0.25,
     limits: { maxBridgeFraction: 0.1, minStartDistance: 6, maxDeadEnds: 0 },
   },
+  hubs: {
+    tree: "dfs",
+    extraEdgeChance: 0.15,
+    limits: { maxBridgeFraction: 0.15, minStartDistance: 6, maxDeadEnds: 0 },
+  },
 };
+
+/** Quadrant of a cell on a hub board: 0 = north-west, 1 = north-east, 2 = south-west, 3 = south-east. */
+export function hubQuadrant(b: { width: number; height: number }, cell: number): number {
+  const x = cell % b.width;
+  const y = Math.floor(cell / b.width);
+  return (y >= b.height / 2 ? 2 : 0) + (x >= b.width / 2 ? 1 : 0);
+}
 
 export function complexityLimits(c: BoardComplexity): ValidationLimits {
   return PROFILES[c].limits;
@@ -69,10 +83,15 @@ export function generateBoard(seed: number, opts: GeneratorOptions = {}): Board 
   if (!Object.hasOwn(PROFILES, complexity)) throw new RangeError(`unknown board complexity ${String(complexity)}`);
   if (width < 4 || height < 4) throw new Error("panels must be at least 4x4");
   if ((width * height) % 2 !== 0) throw new Error("panel must have an even number of cells for 180-degree symmetry");
+  if (complexity === "hubs" && (width % 2 !== 0 || height % 2 !== 0))
+    throw new Error("hub boards need an even width and height");
   const profile = PROFILES[complexity];
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const rng = createRng(deriveSeed(seed, attempt));
-    const board = buildCandidate(rng, seed, width, height, complexity, profile);
+    const board =
+      complexity === "hubs"
+        ? buildHubCandidate(rng, seed, width, height, profile)
+        : buildCandidate(rng, seed, width, height, complexity, profile);
     if (board && validateBoard(board, profile.limits).ok) return board;
   }
   throw new Error(`could not generate a valid ${complexity} board for seed ${seed}`);
@@ -227,4 +246,105 @@ function carveSymmetricDfs(
     visited[nb] = visited[rotateCell180(dims, nb)] = true;
     stack.push(nb);
   }
+}
+
+/**
+ * Hub board (experimental): each quadrant is carved on its own (symmetric DFS, extra loops, braided), then the
+ * quadrants are joined by exactly one gate edge between north-west and north-east, one between north-west and
+ * south-west, and their 180-degree images. Every quadrant therefore has two gates, and holding a gate guards a
+ * whole side of a quadrant. Cyan starts in a southern quadrant, Amber in the opposite one.
+ */
+function buildHubCandidate(rng: Rng, seed: number, width: number, height: number, profile: ComplexityProfile) {
+  const dims = { width, height };
+  const n = width * height;
+  const masks = new Array<number>(n).fill(0);
+  const q = (c: number) => hubQuadrant(dims, c);
+  const inner: Edge[][] = [];
+  const gatesNorth: Edge[][] = []; // north-west to north-east (image: south-east to south-west)
+  const gatesWest: Edge[][] = []; // north-west to south-west (image: south-east to north-east)
+  const seen = new Set<string>();
+  const key = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+  for (let c = 0; c < n; c++) {
+    for (const d of [Dir.E, Dir.S] as const) {
+      const nb = gridNeighbor(dims, c, d);
+      if (nb < 0 || seen.has(key(c, nb))) continue;
+      const rc = rotateCell180(dims, c);
+      const rnb = rotateCell180(dims, nb);
+      const group: Edge[] = [[c, nb, d]];
+      seen.add(key(c, nb));
+      if (!seen.has(key(rc, rnb))) {
+        group.push([rc, rnb, opposite(d)]);
+        seen.add(key(rc, rnb));
+      }
+      if (q(c) === q(nb)) inner.push(group);
+      else if (q(c) === 0 && q(nb) === 1) gatesNorth.push(group);
+      else if (q(c) === 0 && q(nb) === 2) gatesWest.push(group);
+    }
+  }
+  rng.shuffle(inner);
+  const open = (e: Edge) => {
+    const [a, b, d] = e;
+    masks[a] = (masks[a] as number) | d;
+    masks[b] = (masks[b] as number) | opposite(d);
+  };
+  // Symmetric DFS inside the north-west and north-east quadrants; their images carve the southern two.
+  const groupOf = new Map<string, Edge[]>();
+  for (const g of inner) for (const [a, b] of g) groupOf.set(key(a, b), g);
+  const visited = new Array<boolean>(n).fill(false);
+  const used = new Set<Edge[]>();
+  for (const quadrant of [0, 1]) {
+    const cells = [...Array(n).keys()].filter((c) => q(c) === quadrant);
+    const start = cells[rng.int(cells.length)] as number;
+    visited[start] = visited[rotateCell180(dims, start)] = true;
+    const stack = [start];
+    while (stack.length > 0) {
+      const c = stack[stack.length - 1] as number;
+      const options = [Dir.N, Dir.E, Dir.S, Dir.W]
+        .map((d) => gridNeighbor(dims, c, d))
+        .filter((nb) => nb >= 0 && q(nb) === quadrant && !visited[nb]);
+      if (options.length === 0) {
+        stack.pop();
+        continue;
+      }
+      const nb = options[rng.int(options.length)] as number;
+      const g = groupOf.get(key(c, nb)) as Edge[];
+      g.forEach(open);
+      used.add(g);
+      visited[nb] = visited[rotateCell180(dims, nb)] = true;
+      stack.push(nb);
+    }
+  }
+  const remaining: Edge[][] = [];
+  for (const g of inner) {
+    if (used.has(g)) continue;
+    if (rng.next() < profile.extraEdgeChance) g.forEach(open);
+    else remaining.push(g);
+  }
+  (gatesNorth[rng.int(gatesNorth.length)] as Edge[]).forEach(open);
+  (gatesWest[rng.int(gatesWest.length)] as Edge[]).forEach(open);
+  const board = (): Board => ({
+    width,
+    height,
+    masks: [...masks],
+    starts: [0, n - 1],
+    seed,
+    generatorVersion: HUB_GENERATOR_VERSION,
+    complexity: "hubs",
+  });
+  // Braid dead ends with edges inside their own quadrant, so the gates stay the only way between quadrants.
+  for (let c = 0; c < n; c++) {
+    if (degree(board(), c) !== 1) continue;
+    const options = remaining.filter((g) => g.some(([a, b]) => a === c || b === c));
+    if (options.length === 0) return null;
+    options.sort((g1, g2) => otherDegree(masks, g1, c) - otherDegree(masks, g2, c));
+    const best = otherDegree(masks, options[0] as Edge[], c);
+    const ties = options.filter((g) => otherDegree(masks, g, c) === best);
+    const pick = ties[rng.int(ties.length)] as Edge[];
+    pick.forEach(open);
+    remaining.splice(remaining.indexOf(pick), 1);
+  }
+  const candidate = board();
+  const starts = chooseStarts(rng, candidate, profile.limits.minStartDistance);
+  if (!starts) return null;
+  return { ...candidate, starts };
 }

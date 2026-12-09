@@ -1,4 +1,5 @@
 import { ArcadeAi, aiProfile, resolveAiProfileId } from "@valen/ai";
+import { isDecisionPoint, nextSite } from "@valen/coach";
 import {
   type ArcadeState,
   type BoardComplexity,
@@ -93,29 +94,6 @@ export function liveTick(g: AgentGame, nowMs: number): number {
   return Math.max(0, Math.floor((nowMs - g.live.startedAtMs) / (tickMs * g.live.slowdown)));
 }
 
-/**
- * Where the agent's piece will next have to decide: the junction or stop ahead while sliding (-1 when stopped).
- * A change in it while sliding is a fresh input moment: the agent can give the turn for that junction in advance.
- */
-function nextSite(s: ArcadeState): number {
-  const me = pieceOf(s, 0);
-  if (me.heading === null) return -1;
-  return slidePath(s.board, me.cell, me.heading).at(-1) ?? me.cell;
-}
-
-/**
- * Whether the agent should be asked for a decision now, given where its piece was heading on the tick before:
- * - it is stopped (no grace hold), or a grace hold has just begun (a turn given now is taken when it ends);
- * - it is sliding toward a junction or stop it was not heading for a tick ago: just after starting from a stop,
- *   passing a junction, or taking a turn. This is the earliest tick a turn for that junction can be given.
- */
-export function isDecisionPoint(s: ArcadeState, previousSite?: number): boolean {
-  if (s.result) return true;
-  const me = pieceOf(s, 0);
-  if (me.heading === null) return me.grace === 0 || me.grace === (s.rules.junctionGraceTicks ?? 0);
-  return previousSite !== undefined && nextSite(s) !== previousSite;
-}
-
 const toCommand = (a: AgentAction): Command | null =>
   a.kind === "move"
     ? { type: "move", dir: a.dir }
@@ -164,7 +142,7 @@ export function agentReplay(g: AgentGame, untilTick?: number): Replay {
   return recorder.finish(s);
 }
 
-const COMPLEXITIES: ReadonlySet<unknown> = new Set(["beginner", "advanced", "expert"]);
+const COMPLEXITIES: ReadonlySet<unknown> = new Set(["beginner", "advanced", "expert", "hubs"]);
 const DIRECTION_VALUES: ReadonlySet<unknown> = new Set([Dir.N, Dir.E, Dir.S, Dir.W]);
 
 /** Validates a parsed game file and returns it as an AgentGame. Throws with the first problem found. */
@@ -340,3 +318,4 @@ export function describe(g: AgentGame, s: ArcadeState): string {
     );
   return out.join("\n");
 }
+export { isDecisionPoint, nextSite } from "@valen/coach";
