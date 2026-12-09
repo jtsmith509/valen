@@ -82,6 +82,28 @@ export const AI_PROFILES: readonly AiProfile[] = [
     buffersTurns: false,
     enemyWeight: 1.2,
   },
+  // Decision 0020: two steps between Novice and Intermediate. Planning the next junction while still sliding is
+  // what makes Intermediate so much stronger (docs/experiments/2026-12-opponent-ladder.md), so these two plan ahead
+  // half the time and always, at Novice speed and accuracy.
+  {
+    id: "improver",
+    label: "Improver",
+    reactionTicks: 14,
+    horizon: 2,
+    blunderRate: 0.2,
+    buffersTurns: true,
+    bufferChance: 0.5,
+    enemyWeight: 1.2,
+  },
+  {
+    id: "club",
+    label: "Club",
+    reactionTicks: 14,
+    horizon: 2,
+    blunderRate: 0.2,
+    buffersTurns: true,
+    enemyWeight: 1.2,
+  },
   {
     id: "intermediate",
     label: "Intermediate",

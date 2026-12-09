@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Two opponent levels between Novice and Intermediate (decision 0020)
+
+- AI: optional `bufferChance` (plan only some junctions ahead). New menu levels **Improver** and **Club** at Novice
+  speed, planning half and all of their turns ahead. `pnpm sim:ladder` measures the steps
+  (docs/experiments/2026-12-opponent-ladder.md).
+
 ### Play-test 1 fixes (Codex, docs/reviews/2026-12-codex-playtest-1.md)
 
 - How to play no longer throws away a match under way: its button reads Back to the match and returns to it, paused.

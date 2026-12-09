@@ -38,3 +38,9 @@ ahead. The new optional `bufferChance` lets a profile plan only some junctions a
 Head to head, Intermediate beats "plans 50%" by +42.5 and "always plans" by +29.8; Advanced beats Intermediate by
 +19.6 and Expert beats Advanced by +10.3. Softening Intermediate itself (planning 50 or 75% ahead at 160 ms) barely
 moves it against the Novice probe (+46.9 and +49.7), so the gap needs new levels, not a retune.
+
+## Result
+
+Josh chose two new levels (decision 0020): **Improver** (Novice, plans 50% of junctions ahead) and **Club** (Novice,
+always plans ahead). Head to head, each menu step now: Novice→Improver +18.6 (86%), Improver→Club +20.4 (89%),
+Club→Intermediate +29.8 (95%), Intermediate→Advanced +19.6 (90%), Advanced→Expert +10.3 (83%).
