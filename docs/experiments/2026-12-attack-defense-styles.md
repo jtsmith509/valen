@@ -86,3 +86,29 @@ Guard zones do not change the picture: pure attack still wins, and pure defence 
 Novice. Part of the reason is that the raider's piece guards whatever it passes for free, so it already attacks
 and defends at once without trying; a deliberate defence term adds nothing on top. Raw tables:
 [advanced](attack-defense-styles-guard-advanced.md), [hubs](attack-defense-styles-guard-hubs.md).
+
+## Follow-up: stronger defence rules (Josh chose to keep searching, 2026-12-09)
+
+| Ruleset | Rule |
+| --- | --- |
+| `micro-guard3@0.1.0` | Guard zone of 3 path steps. |
+| `micro-guard-still@0.1.0` | Guard zone of 2 steps, only while your piece is stopped (guarding is a choice that costs movement). |
+| `micro-held@0.1.0` | Score by time held: the time result goes to more square-ticks over the match, so a raid that is soon taken back is worth little and keeping squares longer counts. |
+| `micro-held-guard2@0.1.0` | Time held plus a 2-step guard zone. |
+
+| Rules, boards | Raider vs Balanced | Raider vs Raider+guard 0.15 / 0.3 | Defender vs Beginner / Novice | Defender vs Greedy |
+| --- | ---: | ---: | ---: | ---: |
+| guard 3, advanced | 95% | 58% / 70% | 83% / 46% | 3% |
+| guard 3, hubs | 91% | 53% / 75% | 90% / 50% | 3% |
+| guard while still, advanced | 98% | 65% / 73% | 85% / 58% | 6% |
+| guard while still, hubs | 88% | 53% / 59% | 91% / 60% | 8% |
+| time held, advanced | 100% | 63% / 73% | 98% / 78% | 10% |
+| time held, hubs | 90% | 70% / 60% | 100% / 83% | 8% |
+| time held + guard 2, advanced | 100% | 63% / 88% | 93% / 75% | 0% |
+| time held + guard 2, hubs | 100% | 63% / 75% | 95% / 83% | 0% |
+
+Still no rule where adding defence helps a strong attacker. Across thirteen rulesets and two board styles the
+answer is the same. Two explanations remain: one piece cannot block a board full of loops, so where the attacker
+goes decides what the defender loses (the lesson curator found that holding still rarely saves anything); or the
+bots' defence (stay close to your own squares) is the wrong kind of defence. Raw tables:
+[advanced](attack-defense-styles-search-advanced.md), [hubs](attack-defense-styles-search-hubs.md).
