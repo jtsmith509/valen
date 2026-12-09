@@ -10,6 +10,7 @@
 import { ArcadeAi } from "@valen/ai";
 import {
   isDecisionPoint,
+  LESSON_BOARD_STANDARD,
   type Lesson,
   legalChoices,
   lessonProfile,
@@ -47,7 +48,11 @@ const complexity = (process.argv[4] ?? "advanced") as BoardComplexity;
 for (let seed = first; seed < first + count; seed++) {
   // Find Blue's decision points in the prelude game itself.
   const l0 = lessonAt(seed, complexity, 0);
-  const s = createMatch(getRuleset(RULES) as never, generateBoard(seed, { complexity }), { durationTicks: null });
+  const s = createMatch(
+    getRuleset(RULES) as never,
+    generateBoard(seed, { complexity, standard: LESSON_BOARD_STANDARD }),
+    { durationTicks: null },
+  );
   const cyan = new ArcadeAi(0, lessonProfile(l0.prelude.cyan.profile), l0.prelude.cyan.seed);
   const amber = new ArcadeAi(1, lessonProfile(l0.prelude.amber.profile), l0.prelude.amber.seed);
   let site = -1;

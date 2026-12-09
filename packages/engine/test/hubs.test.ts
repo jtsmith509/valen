@@ -13,7 +13,10 @@ import {
   validateBoard,
 } from "../src/index.js";
 
-/** Boards from before hub boards existed: the other complexities must generate exactly the same boards. */
+/**
+ * Boards from before hub boards existed: under board standard 1 the other complexities must generate exactly the
+ * same boards. Under standard 2 (decision 0019) a seed keeps its board whenever that board meets standard 2.
+ */
 const GOLDEN: readonly (readonly [BoardComplexity, number, string])[] = [
   [
     "beginner",
@@ -93,11 +96,24 @@ const GOLDEN: readonly (readonly [BoardComplexity, number, string])[] = [
 ];
 
 describe("hub boards", () => {
-  it("leave the other board styles unchanged", () => {
+  it("leave the other board styles unchanged (board standard 1)", () => {
     for (const [c, seed, want] of GOLDEN) {
-      const b = generateBoard(seed, { complexity: c });
+      const b = generateBoard(seed, { complexity: c, standard: 1 });
       expect(`${b.masks.join(",")}|${b.starts.join(",")}`).toBe(want);
     }
+  });
+
+  it("keep a seed's standard-1 board under standard 2 whenever it meets standard 2", () => {
+    let kept = 0;
+    for (const [c, seed, want] of GOLDEN) {
+      const old = generateBoard(seed, { complexity: c, standard: 1 });
+      const b = generateBoard(seed, { complexity: c });
+      if (validateBoard(old, complexityLimits(c)).ok) {
+        expect(`${b.masks.join(",")}|${b.starts.join(",")}`).toBe(want);
+        kept++;
+      }
+    }
+    expect(kept).toBeGreaterThan(GOLDEN.length / 2);
   });
 
   it("are valid, symmetric, connected and dead-end free (property)", () => {

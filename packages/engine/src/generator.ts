@@ -13,14 +13,27 @@ import {
 import { Dir, type Direction, opposite } from "./directions.js";
 import { createRng, deriveSeed, type Rng } from "./rng.js";
 
-export const GENERATOR_VERSION = "braid-sym180@1";
+/**
+ * Board standard versions (decision 0019). Version 2, the default, adds per-style junction and loop ranges, a longer
+ * minimum start distance and starts in each player's own half to version 1's rules. For any seed whose first
+ * candidate already met version 2, both versions give the same board; other seeds move to their next candidate.
+ */
+export type BoardStandardVersion = 1 | 2;
+export const BOARD_STANDARD_VERSION: BoardStandardVersion = 2;
+export const GENERATOR_VERSION = "braid-sym180@2";
 /** Experimental hub boards (decision 0014). */
-export const HUB_GENERATOR_VERSION = "hubs-sym180@1";
+export const HUB_GENERATOR_VERSION = "hubs-sym180@2";
+const GENERATOR_VERSIONS: Record<BoardStandardVersion, { braid: string; hubs: string }> = {
+  1: { braid: "braid-sym180@1", hubs: "hubs-sym180@1" },
+  2: { braid: GENERATOR_VERSION, hubs: HUB_GENERATOR_VERSION },
+};
 
 export interface GeneratorOptions {
   width?: number;
   height?: number;
   complexity?: BoardComplexity;
+  /** Which board standard to meet. Default: the current one ({@link BOARD_STANDARD_VERSION}). */
+  standard?: BoardStandardVersion;
 }
 
 interface ComplexityProfile {
@@ -61,8 +74,35 @@ export function hubQuadrant(b: { width: number; height: number }, cell: number):
   return (y >= b.height / 2 ? 2 : 0) + (x >= b.width / 2 ? 1 : 0);
 }
 
-export function complexityLimits(c: BoardComplexity): ValidationLimits {
-  return PROFILES[c].limits;
+/**
+ * Board standard 2 (decision 0019, docs/canonical-rules.md "Legal boards"): what every board of a style must have,
+ * stated for the 8x8 panel and scaled by area for other sizes. Ranges are inclusive.
+ */
+const STANDARD_2: Record<BoardComplexity, { junctions: [number, number]; loops: [number, number] }> = {
+  beginner: { junctions: [8, 24], loops: [5, 13] },
+  advanced: { junctions: [16, 34], loops: [9, 19] },
+  expert: { junctions: [24, 44], loops: [15, 27] },
+  hubs: { junctions: [14, 34], loops: [9, 19] },
+};
+const STANDARD_2_MIN_START_DISTANCE = 8;
+
+/** The legal-board limits for a style under a board standard (default: the current one) and panel size. */
+export function complexityLimits(
+  c: BoardComplexity,
+  standard: BoardStandardVersion = BOARD_STANDARD_VERSION,
+  dims: { width: number; height: number } = { width: 8, height: 8 },
+): ValidationLimits {
+  const base = PROFILES[c].limits;
+  if (standard === 1) return base;
+  const scale = (dims.width * dims.height) / 64;
+  const band = ([lo, hi]: [number, number]): [number, number] => [Math.round(lo * scale), Math.round(hi * scale)];
+  return {
+    ...base,
+    minStartDistance: Math.max(base.minStartDistance, Math.round(STANDARD_2_MIN_START_DISTANCE * Math.sqrt(scale))),
+    junctions: band(STANDARD_2[c].junctions),
+    loops: band(STANDARD_2[c].loops),
+    startsInOwnHalf: true,
+  };
 }
 
 const MAX_ATTEMPTS = 200;
@@ -81,18 +121,23 @@ export function generateBoard(seed: number, opts: GeneratorOptions = {}): Board 
   const complexity = opts.complexity ?? "advanced";
   if (!isUint32(seed)) throw new RangeError(`board seed must be an integer from 0 to ${MAX_UINT32}, got ${seed}`);
   if (!Object.hasOwn(PROFILES, complexity)) throw new RangeError(`unknown board complexity ${String(complexity)}`);
+  const standard = opts.standard ?? BOARD_STANDARD_VERSION;
+  if (standard !== 1 && standard !== 2) throw new RangeError(`unknown board standard ${String(standard)}`);
   if (width < 4 || height < 4) throw new Error("panels must be at least 4x4");
   if ((width * height) % 2 !== 0) throw new Error("panel must have an even number of cells for 180-degree symmetry");
   if (complexity === "hubs" && (width % 2 !== 0 || height % 2 !== 0))
     throw new Error("hub boards need an even width and height");
   const profile = PROFILES[complexity];
+  const limits = complexityLimits(complexity, standard, { width, height });
+  const versions = GENERATOR_VERSIONS[standard];
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const rng = createRng(deriveSeed(seed, attempt));
     const board =
       complexity === "hubs"
         ? buildHubCandidate(rng, seed, width, height, profile)
         : buildCandidate(rng, seed, width, height, complexity, profile);
-    if (board && validateBoard(board, profile.limits).ok) return board;
+    if (board && validateBoard(board, limits).ok)
+      return { ...board, generatorVersion: complexity === "hubs" ? versions.hubs : versions.braid };
   }
   throw new Error(`could not generate a valid ${complexity} board for seed ${seed}`);
 }

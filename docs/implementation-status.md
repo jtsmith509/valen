@@ -7,12 +7,12 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | Area | Where | Tests |
 | --- | --- | --- |
 | Seeded RNG, direction masks, board model, BFS/bridge analysis, validation | `packages/engine/src/{rng,directions,board}.ts` | `generator.test.ts` |
-| Procedural board generator: symmetric, connected, braided, 3 complexity levels, retries deterministic | `packages/engine/src/generator.ts` | property test over 300 random seeds; sweep of 600 seeds plus uint32 edges per complexity (60,000-board offline sweep passed) |
+| Procedural board generator: symmetric, connected, braided, 3 complexity levels, retries deterministic; legal-board standard 2 with per-style junction/loop ranges (decision 0019) | `packages/engine/src/generator.ts` | `legal-boards.test.ts`: independent checks of every rule on 400 random seeds and a sweep per style, no repeats in 1,000 seeds per style (200,000-board offline sweep passed) |
 | Ruleset registry: `micro@0.1.0` stable plus experiments; own-key lookup, deep-frozen versions, withdrawn versions | `packages/engine/src/rules.ts` | `rules.test.ts` (pinned values fixture, freezing, lookup, validation) |
 | Arcade one-panel simulation: commands, assisted sliding, input buffer, reversal, collisions, territory, scoring model A, dominance, timer (per-match time limit), resignation (terminal phase), ruleset/board validation, canonical state | `packages/engine/src/arcade.ts`, `mirror.ts` | `arcade.test.ts`: swapped-and-rotated mirror property tests (independent schedules, full length, collision-heavy, every registered ruleset), invariants, grace-hold timing |
 | Deterministic replay recording, re-simulation, verification, seek to tick; format 2 with a named digest scheme, older formats rejected | `packages/engine/src/replay.ts` | `replay.test.ts`; `rules.test.ts` (a pinned replay per ruleset, legacy and malformed replays) |
 | AI opponent, 5 difficulty levels (beginner → expert), segment look-ahead planning, collision memory, one decision-latency model (optional jitter), decisions keyed by junction visit, timed square states forecast at arrival | `packages/ai/src/index.ts` | `ai.test.ts` (slot-specific legality check, no state mutation, mirrored decisions under every ruleset, latency, forced-corner and loop regressions, fortify forecast, strength ordering, determinism) |
-| Web client: canvas renderer with interpolation, claim ripples, keyboard, swipe and always-on touch pad, HUD, dominance meter, countdown, pause, rematch, new board, difficulty and board selectors, reduced effects, shareable seed URLs | `apps/web` | `pnpm e2e` in CI (swipe, touch pad, settings focus, small screens) |
+| Web client: canvas renderer with interpolation, claim ripples, keyboard, swipe and always-on touch pad, HUD, dominance meter, countdown, pause, rematch, new board (a fresh random board each game, decision 0019), difficulty and board selectors, reduced effects, shareable board links | `apps/web` | `pnpm e2e` in CI (swipe, touch pad, settings focus, small screens) |
 | Simulation harness: paired seeds, swapped sides, parallel workers with failure handling, tick budget with unfinished games reported apart, seed-clustered bootstrap intervals (one-sided bounds for sweeps), win/draw/loss, paired effects between rulesets, missed-decision and queue-use counts, latency jitter | `packages/sim` | `harness.test.ts` |
 | Territory-weakness rules (supply lines, open trails, enclosure), experimental | `packages/engine/src/territory.ts`, `arcade.ts` | `territory.test.ts`; mirror properties per ruleset |
 | Agent play: turn-by-turn and live (slowed clock) CLI for outside agents, deterministic game files | `packages/sim/src/agent-game.ts`, `agent-play.ts` | `agent-game.test.ts` |
@@ -20,10 +20,10 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | How to play page: five scripted, animated rule illustrations, splash on every visit until "Don't show this again", fits the screen (`?view=intro` or How to play); Settings panel; 1-minute default time limit (decision 0016) | `apps/web/src/intro`, `App.tsx` | `intro-scenes.test.ts` (each scene obeys sliding, junction and claiming rules), `pnpm e2e` |
 | Lessons screen: Basics chapter (six one-idea steps on hand-drawn boards, decision 0017), then turn-based coach panel, reach overlay, live toggle, demos (`?view=lessons` or the Lessons button) | `apps/web/src/lessons` | browser-checked |
 | AI styles: defender, raider, balanced, interceptor (`defendWeight`, `chaseWeight`); `ArcadeAi.clone` | `packages/ai` | `styles.test.ts` (golden digests for existing profiles, mirror per style) |
-| Hub boards (`hubs-sym180@1`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
+| Hub boards (`hubs-sym180@2`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 381 passing (`pnpm test`), plus 70 browser checks (`pnpm e2e`).
+Test count: 390 passing (`pnpm test`), plus 79 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
