@@ -209,7 +209,7 @@ async function main() {
   // Rates use finished games only (games stopped by the harness budget are counted separately).
   const done = (rr: RoundRobin): GameRecord[] => rr.all().filter((g) => !g.censored);
   const share = (k: number, n: number) => (n ? `${pct(k / n)} (${k} of ${n})` : "n/a");
-  metric("Cyan (southern start) score", (rr) =>
+  metric("Blue (southern start) score", (rr) =>
     pct(done(rr).reduce((t, g) => t + (g.cyan === "a" ? g.scoreA : 1 - g.scoreA), 0) / done(rr).length),
   );
   metric("Draws", (rr) => pct(done(rr).filter((g) => g.scoreA === 0.5).length / done(rr).length));

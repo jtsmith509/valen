@@ -39,7 +39,7 @@ export interface Lesson {
   readonly board: { readonly seed: number; readonly complexity: BoardComplexity };
   /**
    * The position is the real game these two AIs play on this board up to `startTick` (deterministic from the
-   * seeds), so every lesson position is legal and reproducible. The player then takes over Cyan; Amber's AI plays on.
+   * seeds), so every lesson position is legal and reproducible. The player then takes over Blue; Amber's AI plays on.
    */
   readonly prelude: { readonly cyan: LessonPlayer; readonly amber: LessonPlayer; readonly startTick: number };
   readonly objective: Objective;
@@ -89,7 +89,7 @@ function stepMatchWith(s: ArcadeState, a: Command[], b: Command[]) {
   stepMatch(s, [a, b]);
 }
 
-/** One tick of the lesson: the player's commands for Cyan, Amber by its AI. */
+/** One tick of the lesson: the player's commands for Blue, Amber by its AI. */
 export function stepLesson(run: LessonRun, commands: readonly Command[]): void {
   stepMatchWith(run.state, [...commands], run.opponent.think(run.state));
 }

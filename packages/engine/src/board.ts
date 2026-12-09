@@ -8,7 +8,7 @@ export interface Board {
   readonly width: number;
   readonly height: number;
   readonly masks: readonly number[];
-  /** Symmetric starting cells: index 0 = Cyan, 1 = Amber. */
+  /** Symmetric starting cells: index 0 = Blue, 1 = Amber. */
   readonly starts: readonly [number, number];
   /** Provenance for replay compatibility (spec 10.3). */
   readonly seed: number;
@@ -175,7 +175,7 @@ export interface ValidationLimits {
   junctions?: readonly [number, number];
   /** Inclusive range of independent loops (edges - squares + 1). Omitted: no limit. */
   loops?: readonly [number, number];
-  /** Cyan's start square must lie in the southern half (Amber's, by symmetry, in the northern half). */
+  /** Blue's start square must lie in the southern half (Amber's, by symmetry, in the northern half). */
   startsInOwnHalf?: boolean;
 }
 
@@ -226,7 +226,7 @@ export function validateBoard(b: Board, limits: ValidationLimits): BoardValidati
     problems.push(`junction count ${junctions} outside ${limits.junctions[0]}-${limits.junctions[1]}`);
   if (limits.loops && (loops < limits.loops[0] || loops > limits.loops[1]))
     problems.push(`loop count ${loops} outside ${limits.loops[0]}-${limits.loops[1]}`);
-  if (limits.startsInOwnHalf && xy(b, s0).y < b.height / 2) problems.push("Cyan does not start in the southern half");
+  if (limits.startsInOwnHalf && xy(b, s0).y < b.height / 2) problems.push("Blue does not start in the southern half");
 
   const bridges = countBridges(b);
   if (edges > 0 && bridges / edges > limits.maxBridgeFraction) {

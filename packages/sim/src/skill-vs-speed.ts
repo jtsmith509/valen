@@ -162,7 +162,7 @@ async function main() {
   out.push("## Other measurements");
   out.push("");
   out.push(
-    `- Cyan (southern start) score across all games: ${pct(sAll.cyanScore)} (50% = no side advantage in this sample).`,
+    `- Blue (southern start) score across all games: ${pct(sAll.cyanScore)} (50% = no side advantage in this sample).`,
   );
   out.push(`- Draws: ${pct(sAll.draws / sAll.games)} of games. Stopped by the harness budget: ${sAll.censored}.`);
   out.push(`- Decided by 58/64 dominance: ${pct(sAll.dominanceWins / sAll.games)} of games.`);

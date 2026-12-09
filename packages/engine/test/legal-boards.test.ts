@@ -89,7 +89,7 @@ function checkLegal(seed: number, style: BoardComplexity) {
   ).toBe(true);
   // 5. Starts mirror each other, sit in their own halves, are not dead ends and are at least 8 steps apart.
   expect(b.starts[1], `${where}: starts not mirrored`).toBe(rotateCell180(b, b.starts[0]));
-  expect(xy(b, b.starts[0]).y, `${where}: Cyan not in the southern half`).toBeGreaterThanOrEqual(4);
+  expect(xy(b, b.starts[0]).y, `${where}: Blue not in the southern half`).toBeGreaterThanOrEqual(4);
   expect(distancesFrom(b, b.starts[0])[b.starts[1]], `${where}: starts too close`).toBeGreaterThanOrEqual(8);
   // 6. Junction and loop counts inside the style's range.
   const band = BANDS[style];

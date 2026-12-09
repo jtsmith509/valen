@@ -11,6 +11,12 @@
 - Web: every new game deals a new random board, including Play from How to play and reloading the page. The end
   screen offers New board first and Same board again second. Settings shows the board number and a link to it.
 
+### Player name: Blue
+
+- The player's side is called **Blue** everywhere it is named: game, How to play, lessons, agent CLI, sim output
+  and the living docs (Josh, 2026-12-09). The colour is unchanged. Historical experiment reports and reviews keep
+  the old name.
+
 ### Lessons fit on one screen
 
 - Every lesson step fits the display without scrolling, on computers and phones; on wide screens the text sits

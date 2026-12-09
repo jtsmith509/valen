@@ -64,9 +64,9 @@ export const BASICS: readonly BasicStep[] = [
   {
     id: "claim",
     title: "Claim squares",
-    say: "Every square your piece enters turns cyan. That square is yours, even after you leave it.",
-    task: "Make 8 squares cyan.",
-    done: "The more squares are cyan, the better you are doing.",
+    say: "Every square your piece enters turns blue. That square is yours, even after you leave it.",
+    task: "Make 8 squares blue.",
+    done: "The more squares are blue, the better you are doing.",
     sketch: ["C-o-o-o x", "|     |  ", "o-o-o-o ."],
     amber: "still",
     goal: { kind: "claim", count: 8 },
@@ -164,7 +164,7 @@ export function startStep(step: BasicStep, seed = 1): StepRun {
   return { step, sketch, state, amber, retaken: 0, reached: false };
 }
 
-/** One tick: Cyan's commands, Amber by its AI (or still). */
+/** One tick: Blue's commands, Amber by its AI (or still). */
 export function tick(run: StepRun, commands: readonly Command[]): void {
   const s = run.state;
   if (s.result) return;

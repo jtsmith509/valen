@@ -8,7 +8,7 @@ This file describes the rules the code actually enforces. The machine-readable s
 | Setting | Value |
 | --- | --- |
 | Panel | 8×8, one panel |
-| Pieces | 1 per player (Cyan = player 0, Amber = player 1) |
+| Pieces | 1 per player (Blue = player 0, Amber = player 1) |
 | Simulation tick | 20 ms |
 | Square traversal | 6 ticks (120 ms) |
 | Match length | 6,000 ticks (120 s) by default; each match can choose its own limit or none (see "Time limit") |
@@ -123,9 +123,9 @@ generator deals, for every seed and every style, is an 8×8 panel that meets all
 1. **Every square is on the paths.** No empty squares.
 2. **No dead ends.** Every square has at least two paths.
 3. **One network.** Every square can be reached from every other.
-4. **Mirrored.** Turned 180° about the centre, the board is the same board, and Cyan's start lands on Amber's.
+4. **Mirrored.** Turned 180° about the centre, the board is the same board, and Blue's start lands on Amber's.
    So each side has exactly the same paths, distances and choices as the other.
-5. **Fair starts.** Cyan starts in the southern half and Amber in the northern half. Neither start is a dead
+5. **Fair starts.** Blue starts in the southern half and Amber in the northern half. Neither start is a dead
    end, and they are at least 8 path steps apart.
 6. **Style ranges.** The number of junctions (squares with three or more paths) and of independent loops
    (paths minus squares plus one) falls inside the style's range:
