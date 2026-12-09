@@ -28,10 +28,11 @@ Open http://localhost:5173.
 | Move / queue a turn | Arrow keys or WASD | Swipe on the board or the on-screen pad |
 | Stop | Space | ■ button |
 | Pause | P or Esc | Pause button |
-| Rematch on the same board | R | Restart |
-| New board | N | New board |
+| New random board | N | New board |
+| Same board again | R | Restart |
 
-Useful URL parameters: `?seed=1234&board=beginner|advanced|expert&ai=beginner|novice|intermediate|advanced|expert`,
+Every game deals a new random board (see docs/canonical-rules.md, "Legal boards"). Useful URL parameters:
+`?seed=1234` (replay that exact board), `&board=beginner|advanced|expert&ai=beginner|novice|intermediate|advanced|expert`,
 `&rules=<ruleset key>` and `&time=60|120|180|300|none` (seconds, or no limit). The Time menu sets the limit;
 against Beginner and Novice opponents the default rules are slower pieces (`micro-slow@0.1.0`).
 

@@ -76,7 +76,7 @@ export function randomSeed(): number {
 
 /**
  * Generate the board and match for a setup. If the generator cannot produce a valid board for the seed
- * (possible by contract, never observed in a 60,000-board sweep), fall back to derived seeds so the
+ * (possible by contract, never observed in a 200,000-board sweep), fall back to derived seeds so the
  * player always gets a playable board; the returned setup names the board actually used.
  */
 function buildMatch(requested: MatchSetup): { setup: MatchSetup; rules: ArcadeRules; state: ArcadeState } {

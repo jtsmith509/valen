@@ -118,6 +118,8 @@ export interface BoardValidation {
     deadEnds: number;
     bridges: number;
     edges: number;
+    /** Independent loops (cycle rank: edges - squares + 1 on a connected board). */
+    loops: number;
     startDistance: number;
   };
 }
@@ -169,6 +171,12 @@ export interface ValidationLimits {
   maxBridgeFraction: number;
   minStartDistance: number;
   maxDeadEnds: number;
+  /** Inclusive junction-count range (squares with three or more paths). Omitted: no limit. */
+  junctions?: readonly [number, number];
+  /** Inclusive range of independent loops (edges - squares + 1). Omitted: no limit. */
+  loops?: readonly [number, number];
+  /** Cyan's start square must lie in the southern half (Amber's, by symmetry, in the northern half). */
+  startsInOwnHalf?: boolean;
 }
 
 /** Competitive board validation (spec 10.1). */
@@ -213,6 +221,13 @@ export function validateBoard(b: Board, limits: ValidationLimits): BoardValidati
   if (degree(b, s0) < 2) problems.push("start cell is a dead end");
   if (deadEnds > limits.maxDeadEnds) problems.push(`too many dead ends (${deadEnds})`);
 
+  const loops = edges - n + 1;
+  if (limits.junctions && (junctions < limits.junctions[0] || junctions > limits.junctions[1]))
+    problems.push(`junction count ${junctions} outside ${limits.junctions[0]}-${limits.junctions[1]}`);
+  if (limits.loops && (loops < limits.loops[0] || loops > limits.loops[1]))
+    problems.push(`loop count ${loops} outside ${limits.loops[0]}-${limits.loops[1]}`);
+  if (limits.startsInOwnHalf && xy(b, s0).y < b.height / 2) problems.push("Cyan does not start in the southern half");
+
   const bridges = countBridges(b);
   if (edges > 0 && bridges / edges > limits.maxBridgeFraction) {
     problems.push(`too many bottleneck bridges (${bridges}/${edges})`);
@@ -221,6 +236,6 @@ export function validateBoard(b: Board, limits: ValidationLimits): BoardValidati
   return {
     ok: problems.length === 0,
     problems,
-    stats: { junctions, deadEnds, bridges, edges, startDistance },
+    stats: { junctions, deadEnds, bridges, edges, loops, startDistance },
   };
 }

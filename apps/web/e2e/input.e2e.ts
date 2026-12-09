@@ -219,8 +219,39 @@ async function run(browser: Browser) {
     await menu(page, "Time").selectOption("none");
     await page.waitForTimeout(250);
     check((await page.locator(".time").textContent())?.trim() === "∞", "No limit shows an open clock");
+    check(!new URL(page.url()).searchParams.has("seed"), "the address keeps settings but not the board");
     await page.reload();
     check((await menu(page, "Time").inputValue()) === "none", "No limit survives a reload (not reset to the default)");
+    await page.close();
+  }
+
+  {
+    // A random board every time (decision 0019): reload, New board and Play deal new seeds; Same board again keeps it.
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const boardNo = async () => {
+      await openSettings(page);
+      const text = (await page.locator(".settings-panel .seed").textContent()) ?? "";
+      const href = (await page.locator(".settings-panel .seed a").getAttribute("href")) ?? "";
+      await closeSettings(page);
+      await page.waitForTimeout(150);
+      return { n: Number(/#(\d+)/.exec(text)?.[1]), href };
+    };
+    await page.goto(`${BASE}?board=advanced`);
+    const first = await boardNo();
+    check(Number.isInteger(first.n), "Settings shows the random board's number");
+    check(first.href.includes(`seed=${first.n}`), "Settings links to this exact board");
+    await page.reload();
+    const second = await boardNo();
+    check(second.n !== first.n, "reloading the page deals a new random board");
+    await page.keyboard.press("n");
+    await page.waitForTimeout(150);
+    const third = await boardNo();
+    check(third.n !== second.n, "New board (N) deals a new random board");
+    await page.keyboard.press("r");
+    await page.waitForTimeout(150);
+    check((await boardNo()).n === third.n, "Same board again (R) keeps the board");
+    await page.goto(`${BASE}${first.href}`);
+    check((await boardNo()).n === first.n, "the board link replays that exact board");
     await page.close();
   }
 
