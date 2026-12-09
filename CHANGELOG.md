@@ -6,7 +6,8 @@
 
 - Engine: eight experimental territory rulesets (supply lines, open trails, enclosure, three/three/two variants)
   with shared helpers in `territory.ts`; `cut` and `enclosed` events. Fixes `cloneState` sharing per-cell arrays.
-- AI: values cuts, enclosures, cutting the opponent's trail and banking its own.
+- AI: values cuts, enclosures, cutting the opponent's trail and banking its own (only the claims made before it
+  returns to a banked square; it never counts on taking a protected home under supply lines).
 - Sim: squares lost to cuts, squares enclosed and comeback rate in `compare-rules`. Experiment write-up in
   `docs/experiments/2026-12-territory-weakness.md`.
 - `pnpm agent`: turn-by-turn and live (slowed clock) play for outside agents, with a guide and Codex prompts in
