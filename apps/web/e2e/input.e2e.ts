@@ -393,7 +393,17 @@ async function run(browser: Browser) {
     check((await page.locator("canvas.board").count()) === 1, "Play opens the game");
     check((await page.locator(".overlay .count").count()) === 1, "Play starts with a fresh countdown");
     await page.goto(BASE);
-    check((await page.locator(".intro").count()) === 0, "a later visit goes straight to the game");
+    check((await page.locator(".intro").count()) === 1, "How to play opens again on the next visit");
+    const fits = await page.evaluate(
+      () => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth,
+    );
+    check(fits, "How to play fits a 1280x800 screen without scrolling");
+    await page.getByLabel("Don't show this again").check();
+    await page.goto(BASE);
+    check(
+      (await page.locator(".intro").count()) === 0,
+      "after Don't show this again, a visit goes straight to the game",
+    );
     await page.getByRole("button", { name: "How to play" }).click();
     check((await page.locator(".intro").count()) === 1, "How to play opens from the game");
     await page.close();
@@ -433,6 +443,25 @@ async function run(browser: Browser) {
     // Desktop: the board, pad, buttons and stats fit on one screen (nothing cut off at the bottom).
     const stats = (await page.locator(".telemetry").boundingBox())!;
     check(stats.y + stats.height <= 815, `the stats fit on a 1408x815 screen (bottom at ${stats.y + stats.height})`);
+    await page.close();
+  }
+
+  {
+    // How to play on a phone: one step at a time, fits without scrolling, the arrows move between steps.
+    const page = await browser.newPage({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+    await page.goto(BASE);
+    const fits = await page.evaluate(
+      () => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth,
+    );
+    check(fits, "375x667: How to play fits without scrolling");
+    check((await page.locator(".intro-step:not(.off)").count()) === 1, "375x667: one step at a time");
+    await page.getByRole("button", { name: "Next step" }).click();
+    check(
+      ((await page.locator(".intro-step:not(.off) h2").textContent()) ?? "").startsWith("Steer"),
+      "375x667: Next shows step 2",
+    );
+    const play = (await page.getByRole("button", { name: "Play", exact: true }).boundingBox())!;
+    check(play.y + play.height <= 667, "375x667: Play is on screen");
     await page.close();
   }
 

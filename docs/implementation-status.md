@@ -17,13 +17,13 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | Territory-weakness rules (supply lines, open trails, enclosure), experimental | `packages/engine/src/territory.ts`, `arcade.ts` | `territory.test.ts`; mirror properties per ruleset |
 | Agent play: turn-by-turn and live (slowed clock) CLI for outside agents, deterministic game files | `packages/sim/src/agent-game.ts`, `agent-play.ts` | `agent-game.test.ts` |
 | Coach: hand-drawn lesson boards (`sketchBoard`), Basics step runner; reach map, exposed/target squares, decision points, option forecasts on the real engine; six attack-and-defence lessons and three demos (decision 0014) | `packages/coach` | `sketch.test.ts`, `basics.test.ts`, `reach.test.ts`, `forecast.test.ts`, `lessons.test.ts` (pinned positions, objectives, following the coach) |
-| How to play page: five scripted, animated rule illustrations, first-visit landing (`?view=intro` or How to play); Settings panel; 1-minute default time limit (decision 0016) | `apps/web/src/intro`, `App.tsx` | `intro-scenes.test.ts` (each scene obeys sliding, junction and claiming rules), `pnpm e2e` |
+| How to play page: five scripted, animated rule illustrations, splash on every visit until "Don't show this again", fits the screen (`?view=intro` or How to play); Settings panel; 1-minute default time limit (decision 0016) | `apps/web/src/intro`, `App.tsx` | `intro-scenes.test.ts` (each scene obeys sliding, junction and claiming rules), `pnpm e2e` |
 | Lessons screen: Basics chapter (six one-idea steps on hand-drawn boards, decision 0017), then turn-based coach panel, reach overlay, live toggle, demos (`?view=lessons` or the Lessons button) | `apps/web/src/lessons` | browser-checked |
 | AI styles: defender, raider, balanced, interceptor (`defendWeight`, `chaseWeight`); `ArcadeAi.clone` | `packages/ai` | `styles.test.ts` (golden digests for existing profiles, mirror per style) |
 | Hub boards (`hubs-sym180@1`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 377 passing (`pnpm test`), plus 62 browser checks (`pnpm e2e`).
+Test count: 377 passing (`pnpm test`), plus 68 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
