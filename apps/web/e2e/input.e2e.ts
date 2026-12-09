@@ -144,15 +144,21 @@ async function run(browser: Browser) {
   }
 
   {
-    // Lessons (decision 0014): opening them from a link must not let the match play itself in the background;
-    // a lesson pauses for a choice, and a key or a flick on the board makes it.
+    // Lessons (decision 0014, step by step in 0016): opening them from a link must not let the match play itself
+    // in the background. The Basics wait for you; a key moves your piece; a finished step offers the next one.
     const page = await browser.newPage({ viewport: { width: 800, height: 1300 } });
     await page.goto(`${url("micro@0.1.0")}&view=lessons`);
-    await page.waitForTimeout(6000);
-    check((await page.locator(".coach .ask").count()) === 1, "a lesson pauses for your choice");
-    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(3000);
+    check((await page.locator(".coach .ask").count()) === 1, "the first step waits for your move");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(2500);
+    check((await page.locator(".coach .result.met").count()) === 1, "one key slides the piece to the star");
+    await page.keyboard.press("Enter");
     await page.waitForTimeout(300);
-    check((await page.locator(".coach .ask").count()) === 0, "a key makes the lesson choice");
+    check((await page.getByText("Step 2 of 6").count()) === 1, "Enter moves on to the next step");
+    await page.getByRole("button", { name: "Attack and defence" }).click();
+    await page.waitForTimeout(3000);
+    check((await page.locator(".coach .options").count()) === 0, "the coach's numbers stay hidden until asked for");
     await page.getByRole("button", { name: "Play live (L)" }).click();
     await page.waitForTimeout(300);
     check(

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Lessons step by step (decision 0016)
+
+- Lessons now start with a Basics chapter: six one-idea steps on tiny boards (your piece, claim squares,
+  junctions, meet Amber, Amber moves too, how to win), with no numbers and a "Next step" after each.
+- Attack-and-defence lessons rewritten in plain words; the coach's numbers are hidden unless you ask for them.
+- `@valen/coach`: `sketchBoard` (hand-drawn lesson boards) and the Basics step runner.
+
 ### Dev site (decision 0015)
 
 - The web app is hosted at https://valen.jtsmith509.workers.dev (Cloudflare Workers static assets), deployed by

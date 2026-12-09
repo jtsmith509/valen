@@ -19,6 +19,8 @@ export interface RenderOptions {
   reducedMotion: boolean;
   /** Coach overlay (lessons): who reaches each square first, threatened and target squares, marked squares. */
   overlay?: BoardOverlay;
+  /** Pieces not drawn (a lesson step without an opponent). */
+  hidePieces?: readonly number[];
 }
 
 export interface BoardOverlay {
@@ -28,6 +30,8 @@ export interface BoardOverlay {
   readonly exposed?: readonly number[];
   /** Amber's squares you can reach first. */
   readonly targets?: readonly number[];
+  /** Goal squares (lessons): a star. */
+  readonly stars?: readonly number[];
   /** Squares a lesson asks about. */
   readonly marked?: readonly number[];
 }
@@ -70,7 +74,10 @@ export function renderBoard(
 
   // Territory tiles.
   const inset = cell * 0.06;
+  // A square with no paths (only on hand-drawn lesson boards) is left out entirely.
+  const pathless = (c: number) => s.board.masks[c] === 0 && s.owner[c] === NEUTRAL;
   for (let c = 0; c < s.owner.length; c++) {
+    if (pathless(c)) continue;
     const { x, y } = xy(s.board, c);
     const o = s.owner[c] as number;
     roundRect(ctx, ox + x * cell + inset, oy + y * cell + inset, cell - inset * 2, cell - inset * 2, cell * 0.12);
@@ -136,6 +143,7 @@ export function renderBoard(
   }
   // Nodes: junctions are emphasized because they are where decisions happen.
   for (let c = 0; c < s.owner.length; c++) {
+    if (pathless(c)) continue;
     const p = center(c);
     const o = s.owner[c] as number;
     const junction = degree(s.board, c) >= 3;
@@ -158,6 +166,7 @@ export function renderBoard(
 
   // Pieces, interpolated between squares.
   for (const pc of s.pieces) {
+    if (opts.hidePieces?.includes(pc.id)) continue;
     let p = center(pc.cell);
     if (pc.heading !== null && step(s.board, pc.cell, pc.heading) >= 0 && !s.result) {
       const need = ticksToEnter(s, pc.owner, step(s.board, pc.cell, pc.heading));
@@ -340,5 +349,21 @@ function drawOverlay(
   ring(o.exposed, THEME.player[1], [cell * 0.1, cell * 0.08]);
   ring(o.targets, THEME.player[0], [cell * 0.1, cell * 0.08]);
   ring(o.marked, THEME.text, []);
+  ctx.setLineDash([]);
+  for (const c of o.stars ?? []) {
+    const p = at(c);
+    const cx = p.x + cell / 2;
+    const cy = p.y + cell / 2;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? cell * 0.3 : cell * 0.13;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#ffe066";
+    ctx.globalAlpha = 0.9;
+    ctx.fill();
+  }
   ctx.restore();
 }
