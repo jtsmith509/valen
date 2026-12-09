@@ -528,6 +528,11 @@ async function run(browser: Browser) {
       const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
       await page.goto(url("micro@0.1.0"));
       if (touch === "buttons") await menu(page, "Touch").selectOption("buttons");
+      // The render loop sizes the canvas on its first frame; before that it is the default 300x150.
+      await page.waitForFunction(() => {
+        const c = document.querySelector("canvas.board")?.getBoundingClientRect();
+        return !!c && c.height > 0 && Math.abs(c.width - c.height) < 1;
+      });
       await page.waitForTimeout(300);
       const fit = await page.evaluate(() => {
         // Plain calls only: a helper function here would be renamed by the TypeScript loader and fail in the page.
