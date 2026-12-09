@@ -34,3 +34,11 @@ default time limit.
 
 - The browser checks open Settings before using a menu, and include first-visit, settings and fit checks.
 - The Lessons can now be simplified to follow the landing page's steps.
+
+## Addendum (2026-12-09): splash on every visit, fits the screen
+
+After trying it, Josh asked for How to play to be a top-level splash page with a "Don't show this again" option, fitting
+the display without scrolling. It now opens on every visit (shared match links with a seed still skip it) until that
+box is ticked (`localStorage` `valen.hideIntro`; the old first-visit flag is no longer read). The page is exactly
+one screen tall: the step cards share the space left by the headline and buttons, and below 760 px wide the steps
+are shown one at a time, advancing after two loops, with arrows and dots to move between them.

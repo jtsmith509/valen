@@ -60,29 +60,35 @@ function formatLimit(seconds: number): string {
 }
 
 type View = "intro" | "play" | "lessons";
-const INTRO_SEEN_KEY = "valen.introSeen";
+const HIDE_INTRO_KEY = "valen.hideIntro";
+
+/** "Don't show this again" was ticked on the How to play splash. */
+function introHidden(): boolean {
+  try {
+    return window.localStorage.getItem(HIDE_INTRO_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function setIntroHidden(hidden: boolean): void {
+  try {
+    if (hidden) window.localStorage.setItem(HIDE_INTRO_KEY, "1");
+    else window.localStorage.removeItem(HIDE_INTRO_KEY);
+  } catch {
+    // storage blocked: the choice lasts for this visit only
+  }
+}
 
 /**
- * The first screen: ?view= picks one; otherwise a first visit opens How to play, except from a shared match link
- * (one that names a board seed), which goes straight to that match.
+ * The first screen: ?view= picks one; otherwise the How to play splash opens on every visit until "Don't show this
+ * again" is ticked, except from a shared match link (one that names a board seed), which goes straight to the match.
  */
 function initialView(): View {
   const q = new URLSearchParams(window.location.search);
   const v = q.get("view");
   if (v === "lessons" || v === "intro" || v === "play") return v;
   if (q.has("seed")) return "play";
-  try {
-    return window.localStorage.getItem(INTRO_SEEN_KEY) ? "play" : "intro";
-  } catch {
-    return "play"; // storage blocked: do not show the intro on every visit
-  }
-}
-function markIntroSeen(): void {
-  try {
-    window.localStorage.setItem(INTRO_SEEN_KEY, "1");
-  } catch {
-    // storage blocked: nothing to remember
-  }
+  return introHidden() ? "play" : "intro";
 }
 
 /** A note for a link whose rules this build does not offer (withdrawn or unknown), or null. */
@@ -209,6 +215,7 @@ export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>(initialView);
+  const [hideIntro, setHideIntro] = useState(introHidden);
   const viewRef = useRef(view);
   viewRef.current = view;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -479,13 +486,16 @@ export function App() {
       <IntroView
         reducedMotion={reducedMotion}
         matchMinutes={setup.timeLimit === null ? null : setup.timeLimit / 60}
+        hidden={hideIntro}
+        onHiddenChange={(h) => {
+          setHideIntro(h);
+          setIntroHidden(h);
+        }}
         onPlay={() => {
-          markIntroSeen();
           setView("play");
           rematch(); // a fresh countdown, not one that ran out behind this page
         }}
         onLessons={() => {
-          markIntroSeen();
           setView("lessons");
         }}
       />
