@@ -97,7 +97,7 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
       if (canvas && wrap && src) {
         const size = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight));
         const dpr = window.devicePixelRatio || 1;
-        if (canvas.width !== size * dpr) {
+        if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
           canvas.width = size * dpr;
           canvas.height = size * dpr;
           canvas.style.width = `${size}px`;

@@ -565,6 +565,17 @@ async function run(browser: Browser) {
     }
   }
 
+  {
+    // A board that comes out exactly 300 px wide on a 1x screen (the canvas's default width) is still sized square.
+    const page = await browser.newPage({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+    await page.goto(url("micro@0.1.0"));
+    await page.addStyleTag({ content: "body .app.play .board-wrap { flex: none; height: 300px; }" });
+    await page.waitForTimeout(400);
+    const c = (await page.locator("canvas.board").boundingBox())!;
+    check(c.width === 300 && c.height === 300, `a 300 px board is square (${c.width}x${c.height})`);
+    await page.close();
+  }
+
   // M5: short and narrow screens keep a playable board and no sideways scrolling.
   for (const [w, h] of [
     [480, 320],
