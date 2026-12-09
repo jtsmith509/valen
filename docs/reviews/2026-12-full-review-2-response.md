@@ -33,7 +33,10 @@ code first. Status: **fixed** (changed and tested), **partial** (main risk addre
   unchanged by any ruleset within the intervals.
 - **Junction rule** (`docs/experiments/2026-12-junction-rule.md`): conclusion unchanged; planning under
   keep-straight is worth 49 rather than 3 Elo on advanced boards after the loop fix.
-- **Anti-snowball rules** (`docs/experiments/2026-12-anti-snowball.md`): see that write-up's revision section.
+- **Anti-snowball rules** (`docs/experiments/2026-12-anti-snowball.md`): with the planner pricing the mechanics
+  correctly, the conclusion holds: the 140 ms edge stays 512–748 on advanced boards, and fortify and the combined
+  ruleset still make planning worth less (combined: −15 points of planner score against greedy, interval
+  −25 to −5). "Fortify flattens judgement" is therefore not an artifact of the old pricing.
 
 ## Where I disagree, or would put it differently
 

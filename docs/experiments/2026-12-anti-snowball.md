@@ -14,6 +14,27 @@ selectable in the prototype for hands-on feel.
 These results were produced after the Milestone 1 review fixes (one AI decision-latency model, and intervals
 from a bootstrap over board seeds), so they supersede the unreported first pass.
 
+## Revision after full review 2 (re-run 2026-12-08)
+
+Full review 2 (finding M2) found that the planner mispriced these mechanics: it ignored raid delays when timing
+its arrival, judged fortification at the current tick rather than on arrival, and treated a first breach as a
+capture so a second pass in the same plan was worth nothing. With those fixed (the raw tables linked under
+Method are the new ones), advanced boards, score-equivalent Elo:
+
+| Measure | Standard | Fortify | Shield | Slower raids | All three |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 140 ms faster (planner 100 vs 240 ms) | 798 [625, 920] | 676 [524, 920] | 512 [402, 676] | 748 [585, 920] | 552 [449, 748] |
+| Faster planner's win rate | 98.7% | 98.0% | 94.7% | 98.7% | 95.3% |
+| Better planning (planner vs greedy, 240 ms) | 95 [47, 144] | 28 [−19, 78] | 147 [97, 200] | 126 [75, 179] | −12 [−63, 40] |
+| Paired change in planning value vs standard (pts) | | −9.3 [−19.7, +1.0] | +6.7 [−0.7, +14.7] | +4.0 [−4.7, +13.0] | −15.0 [−25.0, −5.0] |
+
+Beginner boards: the 140 ms edge is 325 standard, 352 / 417 / 366 / 250 under fortify / shield / slower raids /
+all three; expert boards: a clean sweep under every ruleset.
+
+**Conclusion unchanged:** no territory rule removes the human-range edge, and with the planner now pricing them
+correctly, fortify and the combined ruleset still make planning worth less (the combined ruleset's drop is
+outside the paired interval). The first-run figures below are kept for the record.
+
 ## Rules tested (all experimental, opt-in)
 
 | Ruleset | Rule |
