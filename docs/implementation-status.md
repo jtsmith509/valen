@@ -23,7 +23,7 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | Hub boards (`hubs-sym180@2`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 377 passing (`pnpm test`), plus 68 browser checks (`pnpm e2e`).
+Test count: 390 passing (`pnpm test`), plus 79 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
@@ -35,7 +35,8 @@ Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-str
 `micro-supply-piece`, `micro-trail`, `micro-trail-revert`, `micro-trail-steal`, `micro-enclose`,
 `micro-enclose-all`, `micro-slow-enclose`, `micro-slowqueue-enclose`, `micro-rush`, `micro-rushqueue`, `micro-blitz`,
 `micro-guard`, `micro-guard2`, `micro-guard3`, `micro-guard-still`, `micro-held`, `micro-held-guard2` (all @0.1.0), `micro-grace` and `micro-flow` (@0.2.0; @0.1.0 withdrawn, decision 0009).
-`micro-slow` is the default against the Beginner and Novice opponents (decision 0010).
+`micro-ramp@0.2.0` (240 ms per square speeding up to the standard 120 ms) is the default against every opponent, and
+the Rules menu offers only it, `micro` and `micro-slow` (decision 0018; replaces the per-opponent default of decision 0010).
 
 ## Measured AI ladder (16 games per pairing, paired seeds, swapped sides)
 

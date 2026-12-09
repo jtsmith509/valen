@@ -72,6 +72,14 @@ const menu = (page: Page, name: string) => {
       await closeSettings(page);
       return v;
     },
+    optionValues: async () => {
+      await openSettings(page);
+      const v = await select()
+        .locator("option")
+        .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+      await closeSettings(page);
+      return v;
+    },
   };
 };
 /** Wait for the pre-match countdown (it starts on every new match) to show and then finish. */
@@ -328,21 +336,29 @@ async function run(browser: Browser) {
   }
 
   {
-    // Slower pieces are the default against Beginner and Novice; other opponents default to standard rules.
+    // Decision 0014: every opponent defaults to the slow-start ramp; the menu offers three rulesets.
     const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
     const rules = menu(page, "Rules");
     await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice`);
-    check((await rules.inputValue()) === "micro-slow@0.1.0", "Novice opponent defaults to slower pieces");
+    check((await rules.inputValue()) === "micro-ramp@0.2.0", "Novice opponent defaults to the slow-start ramp");
+    check(
+      JSON.stringify(await rules.optionValues()) ===
+        JSON.stringify(["micro-ramp@0.2.0", "micro@0.1.0", "micro-slow@0.1.0"]),
+      "the Rules menu offers only the ramp, standard and slower pieces",
+    );
     await menu(page, "Opponent").selectOption("expert");
     await page.waitForTimeout(250);
-    check((await rules.inputValue()) === "micro@0.1.0", "switching to Expert switches to the standard rules");
-    await rules.selectOption("micro-queue2@0.1.0");
+    check((await rules.inputValue()) === "micro-ramp@0.2.0", "Expert opponent uses the same ramp");
+    await rules.selectOption("micro-slow@0.1.0");
     await menu(page, "Opponent").selectOption("beginner");
     await page.waitForTimeout(250);
     check(
-      (await rules.inputValue()) === "micro-queue2@0.1.0",
+      (await rules.inputValue()) === "micro-slow@0.1.0",
       "rules the player chose are kept when the opponent changes",
     );
+    // A link to a ruleset the menu no longer offers still opens it.
+    await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice&rules=micro-trail@0.1.0`);
+    check((await rules.inputValue()) === "micro-trail@0.1.0", "a link to a hidden ruleset still opens it");
     // An explicit choice that equals some opponent's default is still a choice (Codex review, PR 9).
     await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice`);
     await rules.selectOption("micro@0.1.0");
@@ -390,10 +406,10 @@ async function run(browser: Browser) {
     await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice&rules=micro-grace@0.1.0`);
     const rules = menu(page, "Rules");
     check((await page.locator(".lag", { hasText: "withdrawn" }).count()) === 1, "a withdrawn link says why");
-    check((await rules.inputValue()) === "micro-slow@0.1.0", "a withdrawn link falls back to the opponent default");
+    check((await rules.inputValue()) === "micro-ramp@0.2.0", "a withdrawn link falls back to the default rules");
     await menu(page, "Opponent").selectOption("expert");
     await page.waitForTimeout(250);
-    check((await rules.inputValue()) === "micro@0.1.0", "after a withdrawn link, the rules still follow the opponent");
+    check((await rules.inputValue()) === "micro-ramp@0.2.0", "after a withdrawn link, the rules stay on the default");
     // The footer describes the actual time limit.
     await menu(page, "Time").selectOption("none");
     await page.waitForTimeout(250);

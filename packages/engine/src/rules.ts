@@ -239,6 +239,19 @@ export const MICRO_BLITZ_RULES_V0_1 = experimental(
     turnQueue: 2,
   },
 );
+/**
+ * Slow start, speeding up to the standard speed (Josh, 2026-12-09: "start with slower pieces and have the pieces
+ * speed up to standard as the plateau gets higher"; the speed experience is the same in every game). 240, 220,
+ * 180, 140 ms per square in plateaus I to IV, then the standard 120 ms from plateau V (400 combined traversals,
+ * about 40-50 s into a game). Standard rules otherwise. The web app's default against every opponent
+ * (decision 0014).
+ */
+export const MICRO_RAMP_RULES_V0_2 = experimental(
+  "micro-ramp",
+  "Valen Micro, slow start speeding up to standard",
+  { traversalTicks: 12, plateauTraversalTicks: [12, 11, 9, 7, 6, 6, 6, 6], maturity: "stable" },
+  "0.2.0",
+);
 /** Slower pieces with turns queued for the next two junctions. */
 export const MICRO_SLOWQUEUE_RULES_V0_1 = experimental(
   "micro-slowqueue",
@@ -327,6 +340,7 @@ export const MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1 = experimental(
 export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
   Object.fromEntries(
     [
+      MICRO_RAMP_RULES_V0_2,
       MICRO_RULES_V0_1,
       MICRO_SLOW_ENCLOSE_RULES_V0_1,
       MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1,

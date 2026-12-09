@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Slow start speeding up to standard, as the default (decision 0018)
+
+- Engine: `micro-ramp@0.2.0`: 240, 220, 180, 140 ms per square in plateaus I–IV, then the standard 120 ms.
+- Web: it is the default against every opponent (replaces slower pieces against Beginner and Novice only). The
+  Rules menu offers only the ramp, standard speed and slower pieces; links to other rulesets still open them.
+- How to play mentions that pieces start slow and speed up.
+
 ### A random board every time (decision 0019)
 
 - Legal-board standard 2: every seed of every style gives an 8×8 board that is fully on the paths, has no dead ends,
