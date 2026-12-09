@@ -240,11 +240,28 @@ export const MICRO_ENCLOSE_ALL_RULES_V0_1 = experimental(
   { territory: { kind: "enclosure", maxCells: 12, takesEnemy: true } },
 );
 
+/**
+ * The two rules that played best by hand (decision 0013): slower pieces (240 ms per square) with enclosure of
+ * neutral squares, alone and with the two-turn queue.
+ */
+export const MICRO_SLOW_ENCLOSE_RULES_V0_1 = experimental(
+  "micro-slow-enclose",
+  "Slower pieces and enclosure of neutral squares (experimental)",
+  { traversalTicks: 12, territory: { kind: "enclosure", maxCells: 12, takesEnemy: false } },
+);
+export const MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1 = experimental(
+  "micro-slowqueue-enclose",
+  "Slower pieces, two-turn queue and enclosure of neutral squares (experimental)",
+  { traversalTicks: 12, turnQueue: 2, territory: { kind: "enclosure", maxCells: 12, takesEnemy: false } },
+);
+
 /** Every playable ruleset by `id@version`. Look rulesets up with `getRuleset`, which ignores inherited keys. */
 export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
   Object.fromEntries(
     [
       MICRO_RULES_V0_1,
+      MICRO_SLOW_ENCLOSE_RULES_V0_1,
+      MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1,
       MICRO_STRAIGHT_RULES_V0_1,
       MICRO_FORTIFY_RULES_V0_1,
       MICRO_SHIELD_RULES_V0_1,
