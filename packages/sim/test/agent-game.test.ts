@@ -1,12 +1,14 @@
-import { canonicalState, createRng, Dir, exits, opposite, pieceOf, slidePath } from "@valen/engine";
+import { canonicalState, createRng, Dir, exits, opposite, pieceOf, slidePath, verifyReplay } from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import {
   type AgentGame,
   act,
+  agentReplay,
   currentState,
   describe as describeGame,
   isDecisionPoint,
   newAgentGame,
+  parseAgentGame,
   replayAgentGame,
 } from "../src/index.js";
 
@@ -52,6 +54,36 @@ describe("agent play", () => {
     expect(replayAgentGame(g).result?.reason).toBe("resignation");
     expect(() => act(g, { kind: "stop" })).toThrow(/over/);
     expect(() => newAgentGame({ rules: "nope@1" })).toThrow(/unknown ruleset/);
+  });
+});
+
+describe("agent game files (review 3, M2)", () => {
+  it("exports a finished game as an engine replay with both players' commands, which verifies", () => {
+    const g = playOut(newAgentGame({ rules: "micro-trail@0.1.0", seed: 3, opponent: "novice", durationTicks: 400 }), 4);
+    const end = replayAgentGame(g);
+    expect(end.result).not.toBeNull();
+    const replay = agentReplay(g, end.tick);
+    expect(replay.finalTick).toBe(end.tick);
+    expect(replay.inputs.some((i) => i.player === 1)).toBe(true); // the AI's commands are recorded too
+    expect(verifyReplay(JSON.parse(JSON.stringify(replay)))).toBe(true);
+  });
+
+  it("validates game files on load", () => {
+    const g = act(newAgentGame({ seed: 5 }), { kind: "stop" });
+    expect(parseAgentGame(JSON.parse(JSON.stringify(g)))).toEqual(g);
+    expect(() => parseAgentGame({ ...g, format: 2 })).toThrow(/format 2/);
+    expect(() => parseAgentGame({ ...g, rules: "nope@1" })).toThrow(/unknown ruleset/);
+    expect(() => parseAgentGame({ ...g, opponent: "grandmaster" })).toThrow(/unknown opponent/);
+    expect(() => parseAgentGame({ ...g, actions: [{ tick: 0, kind: "move", dir: 3 }] })).toThrow(/malformed action/);
+    expect(() =>
+      parseAgentGame({
+        ...g,
+        actions: [
+          { tick: 5, kind: "stop" },
+          { tick: 2, kind: "stop" },
+        ],
+      }),
+    ).toThrow(/non-decreasing/);
   });
 });
 

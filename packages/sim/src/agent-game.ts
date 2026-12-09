@@ -10,10 +10,14 @@ import {
   exits,
   generateBoard,
   getRuleset,
+  isUint32,
+  isValidDuration,
+  MatchRecorder,
   NEUTRAL,
   PLATEAU_NAMES,
   pieceOf,
   plateau,
+  type Replay,
   remainingTicks,
   slidePath,
   stepMatch,
@@ -125,7 +129,7 @@ const toCommand = (a: AgentAction): Command | null =>
  * Re-simulates the game: every recorded action at its tick, the AI thinking every tick, then on to the agent's next
  * decision point (at least one tick, or the action's wait, after the last action).
  */
-export function replayAgentGame(g: AgentGame, untilTick?: number): ArcadeState {
+export function replayAgentGame(g: AgentGame, untilTick?: number, recorder?: MatchRecorder): ArcadeState {
   const rules = getRuleset(g.rules);
   if (!rules) throw new Error(`unknown ruleset ${g.rules}`);
   const s = createMatch(rules, generateBoard(g.seed, { complexity: g.complexity }), { durationTicks: g.durationTicks });
@@ -140,9 +144,62 @@ export function replayAgentGame(g: AgentGame, untilTick?: number): ArcadeState {
     if (untilTick === undefined && s.tick >= resumeAt && isDecisionPoint(s, previousSite)) break;
     const mine = (byTick.get(s.tick) ?? []).map(toCommand).filter((c): c is Command => c !== null);
     previousSite = nextSite(s);
-    stepMatch(s, [mine, ai.think(s)]);
+    const inputs: [Command[], Command[]] = [mine, ai.think(s)];
+    recorder?.record(s.tick, inputs);
+    stepMatch(s, inputs);
   }
   return s;
+}
+
+/**
+ * The game as an engine replay: exact board topology and both players' commands with their ticks, so a finished
+ * playtest can be verified (`verifyReplay`) even after the built-in AI changes.
+ */
+export function agentReplay(g: AgentGame, untilTick?: number): Replay {
+  const rules = getRuleset(g.rules);
+  if (!rules) throw new Error(`unknown ruleset ${g.rules}`);
+  const board = generateBoard(g.seed, { complexity: g.complexity });
+  const recorder = new MatchRecorder(rules, board, g.durationTicks);
+  const s = replayAgentGame(g, untilTick, recorder);
+  return recorder.finish(s);
+}
+
+const COMPLEXITIES: ReadonlySet<unknown> = new Set(["beginner", "advanced", "expert"]);
+const DIRECTION_VALUES: ReadonlySet<unknown> = new Set([Dir.N, Dir.E, Dir.S, Dir.W]);
+
+/** Validates a parsed game file and returns it as an AgentGame. Throws with the first problem found. */
+export function parseAgentGame(data: unknown): AgentGame {
+  const g = data as Partial<AgentGame> & Record<string, unknown>;
+  const fail = (what: string): never => {
+    throw new Error(`invalid agent game file: ${what}`);
+  };
+  if (typeof g !== "object" || g === null) fail("not an object");
+  if (g.format !== AGENT_GAME_FORMAT) fail(`format ${String(g.format)} (this build reads format ${AGENT_GAME_FORMAT})`);
+  if (typeof g.rules !== "string" || !getRuleset(g.rules)) fail(`unknown ruleset ${String(g.rules)}`);
+  if (!isUint32(g.seed as number)) fail("seed is not a uint32");
+  if (!COMPLEXITIES.has(g.complexity)) fail(`unknown board complexity ${String(g.complexity)}`);
+  if (typeof g.opponent !== "string" || resolveAiProfileId(g.opponent) !== g.opponent)
+    fail(`unknown opponent ${String(g.opponent)}`);
+  if (g.durationTicks === undefined || !isValidDuration(g.durationTicks))
+    fail("durationTicks is not a positive integer or null");
+  if (g.live !== undefined) {
+    const l = g.live as { slowdown?: unknown; startedAtMs?: unknown };
+    if (typeof l.slowdown !== "number" || !(l.slowdown >= 1) || typeof l.startedAtMs !== "number")
+      fail("live needs slowdown >= 1 and startedAtMs");
+  }
+  if (!Array.isArray(g.actions)) fail("actions is not a list");
+  let last = 0;
+  for (const a of g.actions as AgentAction[]) {
+    if (!Number.isInteger(a?.tick) || a.tick < last) fail("actions must have non-decreasing integer ticks");
+    last = a.tick;
+    const ok =
+      (a.kind === "move" && DIRECTION_VALUES.has(a.dir)) ||
+      a.kind === "stop" ||
+      a.kind === "resign" ||
+      (a.kind === "wait" && Number.isInteger(a.ticks) && a.ticks >= 1);
+    if (!ok) fail(`malformed action at tick ${a.tick}`);
+  }
+  return g as AgentGame;
 }
 
 /** Records the agent's action at the current decision point and returns the updated game. */

@@ -73,8 +73,18 @@ export class MatchRecorder {
   }
 }
 
-/** Re-simulate a replay from scratch, optionally stopping early at `untilTick`. */
-export function runReplay(replay: Replay, untilTick = replay.finalTick): ArcadeState {
+const DIRECTIONS: ReadonlySet<unknown> = new Set([1, 2, 4, 8]);
+
+/** Whether a recorded command is one the engine defines (a move needs a single compass direction). */
+function isCommand(c: unknown): c is Command {
+  if (typeof c !== "object" || c === null) return false;
+  const cmd = c as { type?: unknown; dir?: unknown };
+  if (cmd.type === "move") return DIRECTIONS.has(cmd.dir);
+  return cmd.type === "stop" || cmd.type === "resign";
+}
+
+/** Checks a replay's header and records before anything is simulated. Throws on the first problem. */
+function validateReplay(replay: Replay): ArcadeRules {
   const r = replay as { format?: unknown; digest?: unknown };
   if (r.format !== REPLAY_FORMAT || r.digest !== STATE_DIGEST)
     throw new Error(
@@ -88,12 +98,23 @@ export function runReplay(replay: Replay, untilTick = replay.finalTick): ArcadeS
   if (!isUint32(replay.board.seed)) throw new Error(`replay board seed ${replay.board.seed} is not a uint32`);
   if (replay.durationTicks !== undefined && !isValidDuration(replay.durationTicks))
     throw new Error(`replay time limit ${String(replay.durationTicks)} is not a positive integer or null`);
-  for (const rec of replay.inputs)
+  if (!Number.isInteger(replay.finalTick) || replay.finalTick < 0)
+    throw new Error(`replay final tick ${String(replay.finalTick)} is not a non-negative integer`);
+  for (const rec of replay.inputs) {
     if (!Number.isInteger(rec.tick) || rec.tick < 0 || (rec.player !== 0 && rec.player !== 1))
       throw new Error("replay contains a malformed input record");
+    if (!isCommand(rec.command)) throw new Error(`replay contains an unknown command at tick ${rec.tick}`);
+    if (rec.tick >= replay.finalTick)
+      throw new Error(`replay input at tick ${rec.tick} is at or after the final tick ${replay.finalTick}`);
+  }
   for (let i = 1; i < replay.inputs.length; i++)
     if ((replay.inputs[i] as InputRecord).tick < (replay.inputs[i - 1] as InputRecord).tick)
       throw new Error("replay inputs are not in tick order");
+  return rules;
+}
+
+function simulate(replay: Replay, untilTick: number): { state: ArcadeState; consumed: number } {
+  const rules = validateReplay(replay);
   const state = createMatch(rules, replay.board, { durationTicks: replay.durationTicks });
   let idx = 0;
   while (state.tick < untilTick && !state.result) {
@@ -105,9 +126,22 @@ export function runReplay(replay: Replay, untilTick = replay.finalTick): ArcadeS
     }
     stepMatch(state, tickInputs);
   }
-  return state;
+  return { state, consumed: idx };
 }
 
+/**
+ * Re-simulate a replay from scratch, optionally stopping early at `untilTick` (seeking). The replay is validated
+ * first; seeking does not require the match to reach its recorded end.
+ */
+export function runReplay(replay: Replay, untilTick = replay.finalTick): ArcadeState {
+  return simulate(replay, untilTick).state;
+}
+
+/**
+ * Full verification: the match must end exactly at the recorded final tick with the recorded state, having
+ * consumed every recorded input.
+ */
 export function verifyReplay(replay: Replay): boolean {
-  return stateHash(runReplay(replay)) === replay.finalHash;
+  const { state, consumed } = simulate(replay, replay.finalTick);
+  return state.tick === replay.finalTick && consumed === replay.inputs.length && stateHash(state) === replay.finalHash;
 }
