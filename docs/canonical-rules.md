@@ -11,7 +11,7 @@ This file describes the rules the code actually enforces. The machine-readable s
 | Pieces | 1 per player (Cyan = player 0, Amber = player 1) |
 | Simulation tick | 20 ms |
 | Square traversal | 6 ticks (120 ms) |
-| Match length | 6,000 ticks (120 s) |
+| Match length | 6,000 ticks (120 s) by default; each match can choose its own limit or none (see "Time limit") |
 | Decisive dominance | 58 of 64 squares held for 150 consecutive ticks (3 s) |
 | Scoring | Model A: score = 100 × owned squares / 64 |
 | Plateaus | Telemetry only: thresholds 40, 100, 200, 400, 800, 1600, 3200 combined traversals |
@@ -89,9 +89,17 @@ and pinned by a test fixture; a behaviour change gets a new version. A version w
 after publication is **withdrawn**: it can no longer be played or replayed, and the reason is reported
 (`micro-grace@0.1.0`, `micro-flow@0.1.0`; decision 0009).
 
+### Time limit
+
+The time limit is a **match option**, not part of the ruleset: `createMatch(rules, board, { durationTicks })`
+takes a positive whole number of ticks or `null` (no limit), and defaults to the ruleset's `durationTicks`.
+The match keeps it as `state.durationTicks`; the timer, the time result and the canonical state use it. A
+match on the default limit has exactly the canonical state it had before this option existed, so existing
+replays keep verifying. The web client offers 1, 2 (default), 3 and 5 minutes and no limit.
+
 ### Replays
 
-A replay stores its format (currently 2) and state-digest scheme (`fnv1a64-canonical-v2`), the ruleset key, the full board topology (with seed and generator version), and every
+A replay stores its format (currently 2) and state-digest scheme (`fnv1a64-canonical-v2`), the ruleset key, the match time limit (`durationTicks`; absent in older recordings, meaning the ruleset default), the full board topology (with seed and generator version), and every
 command with the tick it was issued for. Commands recorded at tick *t* are applied by the step from *t* to
 *t*+1, and the replay runs until the recorded final tick, so every ending, resignation included, is
 reproduced. Verification compares a digest of the canonical state (`canonicalState`): ruleset identity and

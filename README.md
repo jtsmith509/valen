@@ -27,7 +27,9 @@ Open http://localhost:5173.
 | Rematch on the same board | R | Restart |
 | New board | N | New board |
 
-Useful URL parameters: `?seed=1234&board=beginner|advanced|expert&ai=beginner|novice|intermediate|advanced|expert`.
+Useful URL parameters: `?seed=1234&board=beginner|advanced|expert&ai=beginner|novice|intermediate|advanced|expert`,
+`&rules=<ruleset key>` and `&time=60|120|180|300|none` (seconds, or no limit). The Time menu sets the limit;
+against Beginner and Novice opponents the default rules are slower pieces (`micro-slow@0.1.0`).
 
 ## How a match works
 
@@ -35,7 +37,7 @@ Useful URL parameters: `?seed=1234&board=beginner|advanced|expert&ai=beginner|no
 - Pieces slide along a path automatically and stop at junctions. Press a direction early to take that turn at the
   next junction; press the opposite direction to reverse.
 - Every square you pass through becomes yours, including squares the opponent owned.
-- Hold 58 of 64 squares for 3 seconds to win outright; otherwise the larger territory after 2 minutes wins.
+- Hold 58 of 64 squares for 3 seconds to win outright; otherwise the larger territory when time runs out (2 minutes by default) wins.
 
 Full rules: [docs/canonical-rules.md](docs/canonical-rules.md).
 

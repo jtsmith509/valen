@@ -21,6 +21,32 @@ export interface MatchSetup {
   difficulty: string;
   /** Ruleset key (`id@version`) from RULESETS; `micro@0.1.0` is the stable one, the rest are experiments. */
   rules: string;
+  /** Match time limit in seconds, or null for no limit. A match option: the ruleset is unchanged. */
+  timeLimit: number | null;
+  /** Whether the player picked the rules (menu or URL). If not, the rules follow the opponent's default. */
+  rulesChosen: boolean;
+}
+
+/** Time-limit presets offered in the menu, in seconds (null = no limit). */
+export const TIME_LIMITS: readonly (number | null)[] = [60, 120, 180, 300, null];
+export const DEFAULT_TIME_LIMIT = 120;
+
+/** Reads a time limit from a URL value: a preset number of seconds or "none". Anything else: null. */
+export function parseTimeLimit(text: string | null): { value: number | null } | null {
+  if (text === "none") return { value: null };
+  const n = text !== null && /^\d{1,4}$/.test(text) ? Number(text) : Number.NaN;
+  return TIME_LIMITS.includes(n) ? { value: n } : null;
+}
+
+export const timeLimitParam = (t: number | null): string => (t === null ? "none" : String(t));
+
+/**
+ * Default rules for an opponent: slower pieces against the two easiest opponents (Josh's hands-on call,
+ * 2026-12-09), the standard rules otherwise. The Rules menu can still pick any ruleset.
+ */
+const SLOW_DEFAULT_OPPONENTS: readonly string[] = ["beginner", "novice"];
+export function defaultRulesFor(difficulty: string): string {
+  return SLOW_DEFAULT_OPPONENTS.includes(resolveAiProfileId(difficulty)) ? "micro-slow@0.1.0" : "micro@0.1.0";
 }
 
 export interface CellFx {
@@ -62,7 +88,8 @@ function buildMatch(requested: MatchSetup): { setup: MatchSetup; rules: ArcadeRu
     const seed = k === 0 ? setup.seed : deriveSeed(setup.seed, 0xfa11 + k);
     try {
       const board = generateBoard(seed, { complexity: setup.complexity });
-      return { setup: { ...setup, seed }, rules, state: createMatch(rules, board) };
+      const durationTicks = setup.timeLimit === null ? null : Math.round((setup.timeLimit * 1000) / rules.tickMs);
+      return { setup: { ...setup, seed }, rules, state: createMatch(rules, board, { durationTicks }) };
     } catch (e) {
       lastError = e;
     }
@@ -103,7 +130,7 @@ export class GameController {
     this.rules = next.rules;
     this.state = next.state;
     this.ai = new ArcadeAi(1, aiProfile(next.setup.difficulty), (next.setup.seed ^ 0x5bd1e995) >>> 0);
-    this.recorder = new MatchRecorder(next.rules, next.state.board);
+    this.recorder = new MatchRecorder(next.rules, next.state.board, next.state.durationTicks);
     this.pending = [];
     this.accumulator = 0;
     this.lagMs = 0;

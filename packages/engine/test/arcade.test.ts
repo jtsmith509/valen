@@ -21,6 +21,7 @@ import {
   MICRO_STRAIGHT_RULES_V0_1,
   NEUTRAL,
   RULESETS,
+  remainingTicks,
   rotate180,
   rotateCell180,
   score,
@@ -460,6 +461,34 @@ describe("terminal conditions", () => {
     expect(s.result).toBeNull();
     expect(s.tick).toBe(20000);
     expect(s.stats[0].traversals + s.stats[1].traversals).toBeGreaterThan(1000);
+  });
+
+  it("a match can choose its own time limit without changing the ruleset", () => {
+    const board = generateBoard(3);
+    const short = createMatchStrict(MICRO_RULES_V0_1, board, { durationTicks: 50 });
+    expect(short.rules).toBe(MICRO_RULES_V0_1);
+    expect(remainingTicks(short)).toBe(50);
+    run(short, 60);
+    expect(short.result).toMatchObject({ reason: "time", tick: 50 });
+    const untimed = createMatchStrict(MICRO_RULES_V0_1, board, { durationTicks: null });
+    run(untimed, (MICRO_RULES_V0_1.durationTicks as number) + 10);
+    expect(untimed.result).toBeNull();
+    expect(remainingTicks(untimed)).toBeNull();
+    expect(createMatchStrict(MICRO_RULES_V0_1, board).durationTicks).toBe(MICRO_RULES_V0_1.durationTicks);
+  });
+
+  it("the time limit is part of the canonical state, and the default leaves it unchanged", () => {
+    const board = generateBoard(3);
+    const base = canonicalState(createMatchStrict(MICRO_RULES_V0_1, board));
+    expect(canonicalState(createMatchStrict(MICRO_RULES_V0_1, board, { durationTicks: 6000 }))).toBe(base);
+    expect(canonicalState(createMatchStrict(MICRO_RULES_V0_1, board, { durationTicks: 9000 }))).not.toBe(base);
+    expect(canonicalState(createMatchStrict(MICRO_RULES_V0_1, board, { durationTicks: null }))).not.toBe(base);
+  });
+
+  it("rejects invalid time limits", () => {
+    const board = generateBoard(3);
+    for (const d of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])
+      expect(() => createMatchStrict(MICRO_RULES_V0_1, board, { durationTicks: d })).toThrow(RangeError);
   });
 
   it("rejects rulesets that do not fit the board", () => {
