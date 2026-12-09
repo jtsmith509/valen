@@ -18,7 +18,7 @@ Last updated: 2026-12-08 (Milestone 1).
 | Agent play: turn-by-turn and live (slowed clock) CLI for outside agents, deterministic game files | `packages/sim/src/agent-game.ts`, `agent-play.ts` | `agent-game.test.ts` |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 236 passing (`pnpm test`), plus 30 browser checks (`pnpm e2e`).
+Test count: 237 passing (`pnpm test`), plus 30 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness).
