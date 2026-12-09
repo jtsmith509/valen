@@ -802,7 +802,10 @@ select {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* Long lesson text (the coach's numbers) scrolls inside this column; the board keeps its share. */
+  flex: 0 1 auto;
   min-height: 0;
+  overflow-y: auto;
 }
 .lesson-nav {
   display: flex;

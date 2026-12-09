@@ -240,6 +240,43 @@ async function run(browser: Browser) {
   }
 
   {
+    // With the coach's numbers open on a phone, the lesson text scrolls inside its own column: the board stays
+    // whole and on screen, and the last button can still be reached.
+    const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
+    await page.goto(`${url("micro@0.1.0")}&view=lessons`);
+    await page.waitForTimeout(800);
+    await page.getByRole("button", { name: "Attack and defence" }).click();
+    await page.waitForTimeout(2500);
+    await page.getByRole("button", { name: "Show the coach's numbers" }).click();
+    await page.waitForTimeout(300);
+    const skip = page.getByRole("button", { name: "Skip" });
+    await skip.scrollIntoViewIfNeeded();
+    const fit = await page.evaluate(() => {
+      const c = document.querySelector("canvas.board")?.getBoundingClientRect();
+      const b = [...document.querySelectorAll("button")].find((x) => x.textContent === "Skip")?.getBoundingClientRect();
+      return {
+        scroll: document.scrollingElement?.scrollHeight ?? 0,
+        inner: window.innerHeight,
+        boardTop: c?.top ?? -1,
+        boardBottom: c?.bottom ?? 1e9,
+        boardHeight: c?.height ?? 0,
+        skipTop: b?.top ?? -1,
+        skipBottom: b?.bottom ?? 1e9,
+      };
+    });
+    check(
+      fit.scroll <= fit.inner + 1 &&
+        fit.boardTop >= 0 &&
+        fit.boardBottom <= fit.inner + 1 &&
+        fit.boardHeight >= 140 &&
+        fit.skipBottom <= fit.boardTop + 1 &&
+        fit.skipTop >= 0,
+      `375x667 coach's numbers open: board whole and on screen, buttons reachable (${JSON.stringify(fit)})`,
+    );
+    await page.close();
+  }
+
+  {
     // Time limit: the menu sets the clock, "No limit" shows an open clock, and the URL keeps the choice.
     const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
     await page.goto(url("micro@0.1.0"));
