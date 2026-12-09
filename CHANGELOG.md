@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### How to play, Settings and a one-minute default (decision 0016)
+
+- How to play page: the first screen on a first visit (and from the new How to play button, or `?view=intro`).
+  Five small animated boards, one rule each: sliding and stopping at junctions, steering ahead, claiming squares,
+  taking back Amber's squares (a two-square swing), and the bigger territory winning. Then Play, or Learn step by
+  step (the Lessons). Shared match links (with a board seed) still open the match directly.
+- Settings button in the top bar: Opponent, Board, Rules, Time, Touch and Reduce effects now live in a Settings
+  panel. The match waits while it is open. Restart, New board, Pause and Resign stay under the board.
+- On a computer with a mouse the swipe pad is a slim strip, so the board, buttons and stats fit on one screen.
+- The default time limit in the web client is now 1 minute (the ruleset default stays 120 s).
+
 ### Dev site (decision 0015)
 
 - The web app is hosted at https://valen.jtsmith509.workers.dev (Cloudflare Workers static assets), deployed by

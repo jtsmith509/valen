@@ -29,7 +29,7 @@ export interface MatchSetup {
 
 /** Time-limit presets offered in the menu, in seconds (null = no limit). */
 export const TIME_LIMITS: readonly (number | null)[] = [60, 120, 180, 300, null];
-export const DEFAULT_TIME_LIMIT = 120;
+export const DEFAULT_TIME_LIMIT = 60;
 
 /** Reads a time limit from a URL value: a preset number of seconds or "none". Anything else: null. */
 export function parseTimeLimit(text: string | null): { value: number | null } | null {
