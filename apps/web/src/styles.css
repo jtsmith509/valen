@@ -957,3 +957,97 @@ select {
     max-height: max(240px, calc(100svh - 455px));
   }
 }
+
+/* Play screen on phones and tablets: fits the screen without scrolling, like the splash and the lessons. The board
+   takes whatever height is left after the scores, the pad, the buttons and the stats. The rules summary below the
+   stats is left out here (How to play covers it). Very short screens (landscape phones) keep the scrolling layout
+   so the board stays playable. */
+.overlay .hint {
+  max-width: 90%;
+  text-align: center;
+  line-height: 1.4;
+}
+/* Touch screens have no keyboard: leave the key help out of the countdown hint. */
+@media (hover: none) and (pointer: coarse) {
+  .overlay .hint .keys {
+    display: none;
+  }
+}
+@media (max-width: 900px) and (min-height: 480px) {
+  .app.play {
+    height: 100svh;
+    min-height: 0;
+    /* When even the smallest board and the controls cannot fit (short, wide windows), scroll rather than clip. */
+    overflow-y: auto;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .app.play > * {
+    flex: none;
+  }
+  body .app.play .board-wrap {
+    flex: 1 1 0;
+    min-height: 150px;
+    max-height: none;
+    aspect-ratio: auto;
+    width: 100%;
+  }
+  .app.play .board-wrap .board {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+  }
+  .app.play .swipepad {
+    height: clamp(64px, 11svh, 120px);
+  }
+  .app.play .help {
+    display: none;
+  }
+  .app.play .stat {
+    padding: 5px 8px;
+  }
+  .app.play .stat .v {
+    font-size: 14px;
+  }
+}
+@media (max-width: 900px) and (min-height: 480px) and (max-height: 600px) {
+  .app.play .telemetry {
+    display: none;
+  }
+  .app.play .dpad {
+    grid-template-rows: repeat(3, 38px);
+    gap: 4px;
+  }
+}
+.overlay.soft .hint {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(8, 11, 15, 0.75);
+}
+/* Phones: the top bar on one line, the four match buttons on one row, and stat labels on one line each. */
+@media (max-width: 560px) {
+  .app.play {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .app.play .wordmark {
+    letter-spacing: 0.3em;
+  }
+  .app.play .topnav button,
+  .app.play .actions button {
+    padding: 6px 9px;
+    font-size: 12.5px;
+  }
+  .app.play .actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .app.play .side .label {
+    letter-spacing: 0.08em;
+  }
+  .app.play .stat .l {
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

@@ -529,7 +529,7 @@ export function App() {
     );
 
   return (
-    <div className="app" inert={settingsOpen}>
+    <div className="app play" inert={settingsOpen}>
       <header className="topbar">
         <div className="brand">
           <span className="wordmark">{BRAND.name.toUpperCase()}</span>
@@ -630,7 +630,10 @@ export function App() {
         {countdown > 0 && !result && (
           <div className="overlay soft">
             <div className="count">{countdown}</div>
-            <div className="hint">Hold and flick on the board or the pad · Arrows / WASD · Space stops</div>
+            <div className="hint">
+              Hold and flick on the board or the pad
+              <span className="keys"> · Arrows / WASD · Space stops</span>
+            </div>
           </div>
         )}
         {game.paused && !result && (
