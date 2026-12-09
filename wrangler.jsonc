@@ -1,0 +1,11 @@
+// Cloudflare Worker that serves the web app (apps/web) as static assets.
+// Deployed by Cloudflare Workers Builds on every push to main; see docs/deployment.md.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "valen",
+  "compatibility_date": "2026-12-09",
+  "assets": {
+    "directory": "./apps/web/dist",
+    "not_found_handling": "single-page-application"
+  }
+}
