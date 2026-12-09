@@ -15,11 +15,13 @@ import {
   generateBoard,
   MICRO_ANTISNOWBALL_RULES_V0_1,
   MICRO_FORTIFY_RULES_V0_1,
+  MICRO_RAMP_RULES_V0_1,
   MICRO_RULES_V0_1,
   MICRO_SHIELD_RULES_V0_1,
   MICRO_SLOWRAID_RULES_V0_1,
   MICRO_STRAIGHT_RULES_V0_1,
   NEUTRAL,
+  plateau,
   RULESETS,
   remainingTicks,
   rotate180,
@@ -27,6 +29,7 @@ import {
   score,
   squareStatus,
   stepMatch,
+  traversalTicksNow,
 } from "../src/index.js";
 import { corridor, fullGrid, makeBoard } from "./helpers.js";
 
@@ -733,5 +736,42 @@ describe("experimental decision-density rules", () => {
     stepMatch(s, [[move(Dir.E)], []]);
     run(s, 2 * T, NONE);
     expect(s.pieces[0]!).toMatchObject({ cell: 1, heading: null, buffered: null, queued: null });
+  });
+});
+
+describe("experimental speed ramp by plateau", () => {
+  it("uses each plateau's speed for both pieces and never the standard speed", () => {
+    const s = createMatch(MICRO_RAMP_RULES_V0_1, corridor(12, [0, 11]));
+    expect(traversalTicksNow(s)).toBe(12);
+    // A square takes 12 ticks in plateau I.
+    run(s, 11, [[move(Dir.E)], [move(Dir.W)]]);
+    expect(s.pieces[0]!.cell).toBe(0);
+    run(s, 1);
+    expect(s.pieces[0]!.cell).toBe(1);
+    expect(s.pieces[1]!.cell).toBe(10);
+    // Plateau VI (800 combined traversals) runs at 8 ticks for both pieces.
+    s.stats[0].traversals = 400;
+    s.stats[1].traversals = 400;
+    expect(plateau(s)).toBe(5);
+    expect(traversalTicksNow(s)).toBe(8);
+    const [c0, c1] = [s.pieces[0]!.cell, s.pieces[1]!.cell];
+    run(s, 8);
+    expect(s.pieces[0]!.cell).toBe(c0 + 1);
+    expect(s.pieces[1]!.cell).toBe(c1 - 1);
+    expect(Math.min(...(MICRO_RAMP_RULES_V0_1.plateauTraversalTicks as number[]))).toBeGreaterThan(T);
+  });
+
+  it("rejects a ramp without one positive entry per plateau", () => {
+    const board = generateBoard(5);
+    expect(compatibilityProblems({ ...MICRO_RAMP_RULES_V0_1, plateauTraversalTicks: [12, 10] }, board)).toContain(
+      "plateauTraversalTicks needs one positive integer per plateau",
+    );
+    const zero = [12, 12, 11, 10, 9, 8, 8, 0];
+    expect(compatibilityProblems({ ...MICRO_RAMP_RULES_V0_1, plateauTraversalTicks: zero }, board)).not.toEqual([]);
+  });
+
+  it("leaves the canonical state of rulesets without a ramp unchanged", () => {
+    expect(canonicalState(createMatch(MICRO_RULES_V0_1, generateBoard(5)))).not.toContain("ramp");
+    expect(canonicalState(createMatch(MICRO_RAMP_RULES_V0_1, generateBoard(5)))).toContain("ramp12,12,11");
   });
 });

@@ -307,5 +307,36 @@
       3200
     ],
     "turnQueue": 2
+  },
+  "micro-ramp@0.1.0": {
+    "id": "micro-ramp",
+    "version": "0.1.0",
+    "name": "Pieces speed up by plateau (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 12,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      12,
+      12,
+      11,
+      10,
+      9,
+      8,
+      8,
+      8
+    ]
   }
 }

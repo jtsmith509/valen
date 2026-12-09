@@ -72,6 +72,7 @@ const RULE_LABELS: Record<string, string> = {
   "micro-pace180@0.1.0": "Pieces at 180 ms per square",
   "micro-pace200@0.1.0": "Pieces at 200 ms per square",
   "micro-slowqueue@0.1.0": "Slower pieces + two-turn queue",
+  "micro-ramp@0.1.0": "Pieces speed up by plateau",
 };
 
 const DIR_NAMES: Record<Direction, string> = { [Dir.N]: "north", [Dir.E]: "east", [Dir.S]: "south", [Dir.W]: "west" };
