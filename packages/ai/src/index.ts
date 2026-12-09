@@ -9,6 +9,8 @@ import {
   enclosedCells,
   exits,
   guardedCells,
+  MICRO_RULES_V0_1,
+  NEUTRAL,
   opposite,
   type Piece,
   type PlayerId,
@@ -55,6 +57,61 @@ export interface AiProfile {
    * opposing piece, so the piece shadows the raider to block it and retake behind it.
    */
   readonly chaseWeight?: number;
+  /** Experiment-only strategy terms (decision 0020). Off by default; no menu opponent uses them. */
+  readonly strategy?: StrategyTerms;
+  /** Experiment-only model of human limits (decision 0020). Off by default; no menu opponent uses it. */
+  readonly human?: HumanLimits;
+}
+
+/**
+ * Strategy terms for the advanced-strategy experiment (decision 0020). Each is off when absent.
+ * "Slow phase" means pieces are slower than the standard 120 ms per square (ramp plateaus I to IV);
+ * "fast phase" is the rest.
+ */
+export interface StrategyTerms {
+  /** Scaffolding, slow phase: each plan is charged `compactWeight / 8` per own border square it adds. */
+  readonly compactWeight?: number;
+  /** Scaffolding, fast phase: each plan is charged `decisionCost` per junction decision per unit of time. */
+  readonly decisionCost?: number;
+  /**
+   * Counter-trap: an enemy square is worth `× (1 + counterWeight × min(d, 12) / 12)` where d is its distance from
+   * the opposing piece, doubled while that piece stands on this player's ground (it has committed to a raid).
+   */
+  readonly counterWeight?: number;
+  /**
+   * Flooding, from `floodAtTicks` ticks per square or faster: enemy squares at least 4 steps from every square this
+   * player raided in the last 5 s are worth `× (1 + floodWeight)`, and after 2 enemy squares in one plan each
+   * further one is worth half: hit many places lightly instead of one deeply.
+   */
+  readonly floodWeight?: number;
+  readonly floodAtTicks?: number;
+  /** Fortress: enemy squares are worth nothing unless this player owned them before (repairs only). */
+  readonly repairOnly?: boolean;
+}
+
+/**
+ * A simple model of human limits (decision 0020), added to the decision latency of each decision as extra ticks:
+ * - bandwidth: `overloadTicks` per decision per second above `comfortPerSecond` (rate over the last 2 s);
+ * - fatigue: `fatigueTicksPer100` per 100 decisions made so far this game;
+ * - attention: `attentionTicks` per separate place (3+ squares apart on screen) where it lost squares in the last 3 s,
+ *   beyond the first;
+ * - misclicks: each decision goes a random other way with chance `misclickBase + misclickPerTick × extra ticks`.
+ */
+export interface HumanLimits {
+  readonly comfortPerSecond: number;
+  readonly overloadTicks: number;
+  readonly fatigueTicksPer100: number;
+  readonly attentionTicks: number;
+  readonly misclickBase: number;
+  readonly misclickPerTick: number;
+}
+
+/** Per-game counters for the human-limits model (experiments only). */
+export interface AiLoadStats {
+  decisions: number;
+  misclicks: number;
+  /** Sum of extra latency ticks over all decisions. */
+  extraTicks: number;
 }
 
 export const AI_PROFILES: readonly AiProfile[] = [
@@ -110,6 +167,44 @@ export const STYLE_PROFILES: readonly AiProfile[] = [
   { id: "interceptor", label: "Interceptor", enemyWeight: 1.4, chaseWeight: 1.0 },
 ].map((p) => ({ ...p, reactionTicks: 8, horizon: 3, blunderRate: 0.03, buffersTurns: true }));
 
+/**
+ * Advanced-strategy experiment (decision 0020): four strategies Josh proposed, plus a control with the same skill
+ * and no strategy terms. All at the intermediate skill level of the style profiles. Experiment only: not offered
+ * as menu opponents.
+ */
+export const STRATEGY_PROFILES: readonly AiProfile[] = [
+  { id: "control", label: "Control (no strategy)", enemyWeight: 1.4 },
+  {
+    id: "scaffold",
+    label: "Scaffolding",
+    enemyWeight: 1.4,
+    strategy: { compactWeight: 1.0, decisionCost: 0.3 },
+  },
+  { id: "countertrap", label: "Counter-trap", enemyWeight: 1.4, strategy: { counterWeight: 1.0 } },
+  { id: "flood", label: "Cognitive flooding", enemyWeight: 1.4, strategy: { floodWeight: 1.0, floodAtTicks: 7 } },
+  { id: "fortress", label: "Fortress lock", enemyWeight: 1.4, defendWeight: 1.5, strategy: { repairOnly: true } },
+  {
+    id: "fortress-mark",
+    label: "Fortress lock (marking)",
+    enemyWeight: 1.4,
+    chaseWeight: 0.6,
+    strategy: { repairOnly: true },
+  },
+].map((p) => ({ ...p, reactionTicks: 8, horizon: 3, blunderRate: 0.03, buffersTurns: true }));
+
+/**
+ * The human-limits preset used by the strategy experiment (decision 0020). Comfortable up to 3 decisions per second;
+ * at full speed on advanced boards (about 5 per second) that adds about 80 ms per decision and a 2.5% misclick chance.
+ */
+export const HUMAN_LIMITS: HumanLimits = {
+  comfortPerSecond: 3,
+  overloadTicks: 2,
+  fatigueTicksPer100: 0.5,
+  attentionTicks: 2,
+  misclickBase: 0.005,
+  misclickPerTick: 0.005,
+};
+
 /** A style profile, optionally at another skill level's timing. Unknown ids resolve to balanced. */
 export function styleProfile(
   id: string,
@@ -159,6 +254,16 @@ export class ArcadeAi {
   private opponentDist: number[] | null = null;
   /** Under guard zones: enemy squares the opposing piece guards, while a choice is evaluated. */
   private guardedByOpponent: ReadonlySet<number> = new Set();
+  /** Experiment-only state (strategy terms and the human-limits model). */
+  private recentDecisions: number[] = [];
+  private lostAt: { cell: number; tick: number }[] = [];
+  private raidedAt: { cell: number; tick: number }[] = [];
+  private everOwned: Set<number> | null = null;
+  private extraTicksNow = 0;
+  private raidDist: number[] | null = null;
+  private frontierNow = 0;
+  private planEnemy = 0;
+  readonly load: AiLoadStats = { decisions: 0, misclicks: 0, extraTicks: 0 };
 
   constructor(
     readonly player: PlayerId,
@@ -175,6 +280,11 @@ export class ArcadeAi {
     c.next = this.next && { ...this.next };
     c.avoid = this.avoid && { ...this.avoid };
     c.leadTicks = this.leadTicks;
+    c.recentDecisions = [...this.recentDecisions];
+    c.lostAt = [...this.lostAt];
+    c.raidedAt = [...this.raidedAt];
+    c.everOwned = this.everOwned && new Set(this.everOwned);
+    Object.assign(c.load, this.load);
     return c;
   }
 
@@ -182,6 +292,7 @@ export class ArcadeAi {
   think(s: ArcadeState): Command[] {
     if (s.result) return [];
     const piece = pieceOf(s, this.player);
+    if (this.profile.human || this.profile.strategy) this.observe(s);
     for (const e of s.events) {
       if (e.type === "blocked" && e.piece === piece.id) {
         const dir = directionBetween(s.board, e.cell, e.target);
@@ -260,6 +371,46 @@ export class ArcadeAi {
     return this.queueSecondTurn(s, piece, d, travelTicks);
   }
 
+  /** Experiment-only bookkeeping: squares lost and raided, and squares this player has ever owned. */
+  private observe(s: ArcadeState): void {
+    const me = this.player;
+    if (this.everOwned === null) {
+      this.everOwned = new Set();
+      s.owner.forEach((o, c) => {
+        if (o === me) this.everOwned?.add(c);
+      });
+    }
+    for (const e of s.events) {
+      if (e.type !== "claim") continue;
+      if (e.player === me) {
+        this.everOwned.add(e.cell);
+        if (e.previous === other(me)) this.raidedAt.push({ cell: e.cell, tick: s.tick });
+      } else if (e.previous === me) this.lostAt.push({ cell: e.cell, tick: s.tick });
+    }
+    this.lostAt = this.lostAt.filter((x) => s.tick - x.tick <= 150);
+    this.raidedAt = this.raidedAt.filter((x) => s.tick - x.tick <= 250);
+  }
+
+  /** Extra decision latency in ticks from the human-limits model, now. */
+  private humanExtraTicks(s: ArcadeState): number {
+    const h = this.profile.human;
+    if (!h) return 0;
+    this.recentDecisions = this.recentDecisions.filter((t) => s.tick - t < 100);
+    const rate = this.recentDecisions.length / 2; // decisions per second over the last 2 s (50 ticks per second)
+    const overload = h.overloadTicks * Math.max(0, rate - h.comfortPerSecond);
+    const fatigue = (h.fatigueTicksPer100 * this.load.decisions) / 100;
+    // Separate places on screen where squares were lost recently (3+ squares apart in either axis).
+    const w = s.board.width;
+    const places: number[] = [];
+    for (const { cell } of this.lostAt) {
+      const far = (p: number) =>
+        Math.max(Math.abs((p % w) - (cell % w)), Math.abs(Math.floor(p / w) - Math.floor(cell / w))) >= 3;
+      if (places.every(far)) places.push(cell);
+    }
+    const attention = h.attentionTicks * Math.max(0, places.length - 1);
+    return Math.round(overload + fatigue + attention);
+  }
+
   /** Under a two-turn queue, plan and queue the turn for the junction after the current site. */
   private queueSecondTurn(s: ArcadeState, piece: Piece, d: Decision, travelTicks: number): Command[] {
     if ((s.rules.turnQueue ?? 1) < 2 || d.dir === null || piece.heading === null || piece.buffered !== d.dir) return [];
@@ -293,7 +444,14 @@ export class ArcadeAi {
     travelTicks: number,
   ): Decision {
     const jitter = this.profile.reactionJitterTicks ?? 0;
-    const latency = this.profile.reactionTicks + (jitter > 0 ? this.rng.int(jitter + 1) : 0);
+    const extra = this.humanExtraTicks(s);
+    this.extraTicksNow = extra;
+    if (this.profile.human) {
+      this.recentDecisions.push(s.tick);
+      this.load.decisions++;
+      this.load.extraTicks += extra;
+    }
+    const latency = this.profile.reactionTicks + (jitter > 0 ? this.rng.int(jitter + 1) : 0) + extra;
     // Time-dependent square values (shield expiry) are judged at when the piece can actually get there:
     // after the decision lands, and not before it reaches the site.
     this.leadTicks = Math.max(latency, travelTicks);
@@ -316,11 +474,27 @@ export class ArcadeAi {
       return { dir: options[this.rng.int(options.length)] as Direction, value: 0 };
 
     const opponentCell = pieceOf(s, (1 - this.player) as PlayerId).cell;
-    const targetDist = distanceToUnowned(s, this.player);
+    // A fortress only heads for squares it may take: neutral ones and its own lost squares.
+    const targetDist = this.profile.strategy?.repairOnly
+      ? multiDistances(
+          s.board,
+          s.owner.flatMap((o, c) => (o === NEUTRAL || (o !== this.player && this.everOwned?.has(c)) ? [c] : [])),
+        )
+      : distanceToUnowned(s, this.player);
+    const st = this.profile.strategy;
     this.opponentDist =
-      (this.profile.defendWeight ?? 0) > 0 || (this.profile.chaseWeight ?? 0) > 0
+      (this.profile.defendWeight ?? 0) > 0 || (this.profile.chaseWeight ?? 0) > 0 || (st?.counterWeight ?? 0) > 0
         ? distancesFrom(s.board, opponentCell)
         : null;
+    this.raidDist =
+      (st?.floodWeight ?? 0) > 0 && this.fastEnough(s, st?.floodAtTicks ?? 7)
+        ? multiDistances(
+            s.board,
+            this.raidedAt.map((x) => x.cell),
+          )
+        : null;
+    this.frontierNow = (st?.compactWeight ?? 0) > 0 ? frontier(s, this.player, new Set()) : 0;
+    this.planEnemy = 0;
     // Guard zones: enemy squares around the opposing piece now cannot be taken (assumed to stay guarded).
     this.guardedByOpponent = new Set(guardedCells(s, other(this.player)));
     let best: Plan | null = null;
@@ -342,7 +516,35 @@ export class ArcadeAi {
       const value = v + this.rng.next() * 1e-6;
       if (!best || value > best.value) best = { dir: d, value };
     }
+    const h = this.profile.human;
+    if (h && best && options.length > 1 && this.rng.next() < h.misclickBase + h.misclickPerTick * this.extraTicksNow) {
+      const others = options.filter((d) => d !== best?.dir);
+      this.load.misclicks++;
+      return { dir: others[this.rng.int(others.length)] as Direction, value: 0 };
+    }
     return best;
+  }
+
+  /** Whether pieces now move at `ticks` ticks per square or faster. */
+  private fastEnough(s: ArcadeState, ticks: number): boolean {
+    return traversalTicksNow(s) <= ticks;
+  }
+
+  /** Strategy multiplier for taking enemy square `c` (1 without strategy terms). */
+  private enemyFactor(s: ArcadeState, c: number): number {
+    const st = this.profile.strategy;
+    if (!st) return 1;
+    if (st.repairOnly && !this.everOwned?.has(c)) return 0;
+    let f = 1;
+    if ((st.counterWeight ?? 0) > 0 && this.opponentDist) {
+      const committed = s.owner[pieceOf(s, other(this.player)).cell] === this.player ? 2 : 1;
+      f *= 1 + ((st.counterWeight as number) * committed * Math.min(this.opponentDist[c] as number, 12)) / 12;
+    }
+    if (this.raidDist) {
+      if ((this.raidDist[c] as number) >= 4) f *= 1 + (st.floodWeight as number);
+      if (this.planEnemy >= 2) f *= 0.5;
+    }
+    return f;
   }
 
   /** Direction rank as seen from this player's side of the panel. */
@@ -370,7 +572,7 @@ export class ArcadeAi {
         return 0.5;
       case "enemy":
       case "breached-by-me":
-        return this.guardedByOpponent.has(c) ? 0 : w;
+        return this.guardedByOpponent.has(c) ? 0 : w * this.enemyFactor(s, c);
       case "fortified":
         // Half the value per pass: the first breaches it, a second pass in the same plan takes it.
         return w * 0.5;
@@ -430,13 +632,17 @@ export class ArcadeAi {
       } else {
         claimed.add(c);
         added.push(c);
+        if (s.owner[c] === other(this.player)) this.planEnemy++;
       }
     }
     time += 1;
     const end = path[path.length - 1] as number;
     // When nothing is left to claim nearby, steer toward the closest unclaimed territory.
     const territory = s.rules.territory ? this.territoryGain(s, claimed, opponentCell, secured, end) : 0;
-    let best = (gain + territory + 0.5 / (1 + (targetDist[end] ?? 64))) / time - this.exposure(s, claimed, end);
+    let best =
+      (gain + territory + 0.5 / (1 + (targetDist[end] ?? 64))) / time -
+      this.exposure(s, claimed, end) -
+      this.strategyCharge(s, claimed, depth, time);
     if (depth > 1 && blockedAt < 0) {
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : from;
       const arriving = directionBetween(s.board, prev, end);
@@ -448,9 +654,24 @@ export class ArcadeAi {
         );
       }
     }
-    for (const c of added) claimed.delete(c);
+    for (const c of added) {
+      claimed.delete(c);
+      if (s.owner[c] === other(this.player)) this.planEnemy--;
+    }
     for (const c of addedBreach) breached.delete(c);
     return best;
+  }
+
+  /** Scaffolding charges: border squares added while slow, decisions per unit of time while fast. */
+  private strategyCharge(s: ArcadeState, claimed: ReadonlySet<number>, depth: number, time: number): number {
+    const st = this.profile.strategy;
+    if (!st) return 0;
+    const slow = traversalTicksNow(s) > MICRO_RULES_V0_1.traversalTicks;
+    if (slow && (st.compactWeight ?? 0) > 0)
+      return ((st.compactWeight as number) * (frontier(s, this.player, claimed) - this.frontierNow)) / 8;
+    if (!slow && (st.decisionCost ?? 0) > 0)
+      return ((st.decisionCost as number) * (this.profile.horizon - depth + 1)) / time;
+    return 0;
   }
 
   /** Defence charge for ending a plan at `end`: own squares (claims included) the opponent is strictly closer to. */
@@ -530,6 +751,46 @@ export class ArcadeAi {
     for (const c of enclosedCells(s.board, owner, me, rule, [opponentCell])) gain += owner[c] === opp ? w : 1;
     return gain;
   }
+}
+
+/** Own squares (claims included) with a path to a square this player does not own: the border to defend. */
+function frontier(s: ArcadeState, player: PlayerId, claimed: ReadonlySet<number>): number {
+  const b = s.board;
+  const mine = (c: number) => s.owner[c] === player || claimed.has(c);
+  let n = 0;
+  for (let c = 0; c < s.owner.length; c++) {
+    if (!mine(c)) continue;
+    for (const d of exits(b, c)) {
+      const nb = d === 1 ? c - b.width : d === 4 ? c + b.width : d === 2 ? c + 1 : c - 1;
+      if (!mine(nb)) {
+        n++;
+        break;
+      }
+    }
+  }
+  return n;
+}
+
+/** Path steps from the nearest of `sources` to every cell (64 where there are none). */
+function multiDistances(b: Board, sources: readonly number[]): number[] {
+  const dist = new Array<number>(b.width * b.height).fill(-1);
+  const queue: number[] = [];
+  for (const c of sources)
+    if (dist[c] === -1) {
+      dist[c] = 0;
+      queue.push(c);
+    }
+  for (let qi = 0; qi < queue.length; qi++) {
+    const c = queue[qi] as number;
+    for (const d of exits(b, c)) {
+      const n = d === 1 ? c - b.width : d === 4 ? c + b.width : d === 2 ? c + 1 : c - 1;
+      if (dist[n] === -1) {
+        dist[n] = (dist[c] as number) + 1;
+        queue.push(n);
+      }
+    }
+  }
+  return dist.map((x) => (x < 0 ? 64 : x));
 }
 
 /** Opponent of a player. */

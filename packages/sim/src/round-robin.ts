@@ -6,6 +6,7 @@ import {
   BOOTSTRAP_REPLICATES,
   type Competitor,
   type GameRecord,
+  type PlayOptions,
   playPairing,
   type Summary,
   summarize,
@@ -19,6 +20,7 @@ interface Job {
   seeds: number[];
   complexity: BoardComplexity;
   rules: ArcadeRules;
+  durationTicks?: number | null;
 }
 
 type WorkerReply = { id: number; key: string; games: GameRecord[] } | { id: number; key: string; error: string };
@@ -27,7 +29,13 @@ if (!isMainThread && parentPort) {
   parentPort.on("message", (job: Job | null) => {
     if (job === null) process.exit(0);
     try {
-      const games = playPairing(job.a, job.b, job.seeds, { complexity: job.complexity, rules: job.rules });
+      const opts: PlayOptions = { complexity: job.complexity, rules: job.rules };
+      const games = playPairing(
+        job.a,
+        job.b,
+        job.seeds,
+        job.durationTicks === undefined ? opts : { ...opts, durationTicks: job.durationTicks },
+      );
       parentPort?.postMessage({ id: job.id, key: job.key, games } satisfies WorkerReply);
     } catch (e) {
       parentPort?.postMessage({
@@ -80,8 +88,78 @@ export async function roundRobin(
         complexity,
         rules,
       });
-  const results = new Map<string, GameRecord[]>();
   const started = Date.now();
+  const results = await runJobs(jobs, progress);
+  const games = (i: number, j: number): GameRecord[] => {
+    if (i < j) return results.get(`${i}:${j}`) ?? [];
+    return (results.get(`${j}:${i}`) ?? []).map(flipRecord);
+  };
+  const standings = (): Standing[] => fieldStandings(competitors, seeds, games);
+  return {
+    competitors,
+    seeds,
+    rules,
+    games,
+    all: () => [...results.values()].flat(),
+    standings,
+    seconds: (Date.now() - started) / 1000,
+  };
+}
+
+/**
+ * Selected pairings (each [a, b], played on every seed with sides swapped) across worker threads. Returns the games
+ * of each pairing from a's point of view, in the order given.
+ */
+export async function playPairings(
+  pairs: readonly (readonly [Competitor, Competitor])[],
+  seeds: number[],
+  complexity: BoardComplexity,
+  rules: ArcadeRules,
+  durationTicks?: number | null,
+): Promise<GameRecord[][]> {
+  const jobs: Job[] = pairs.map(([a, b], i) => ({
+    id: i,
+    key: String(i),
+    a,
+    b,
+    seeds,
+    complexity,
+    rules,
+    ...(durationTicks === undefined ? {} : { durationTicks }),
+  }));
+  const results = await runJobs(jobs);
+  return jobs.map((j) => results.get(j.key) ?? []);
+}
+
+/** The same games from the other competitor's point of view. */
+export function flipRecord(g: GameRecord): GameRecord {
+  return {
+    ...g,
+    scoreA: 1 - g.scoreA,
+    squaresA: g.squaresB,
+    squaresB: g.squaresA,
+    junctionStopsA: g.junctionStopsB,
+    junctionStopsB: g.junctionStopsA,
+    secondTurnsA: g.secondTurnsB,
+    secondTurnsB: g.secondTurnsA,
+    cutLossA: g.cutLossB,
+    cutLossB: g.cutLossA,
+    enclosedA: g.enclosedB,
+    enclosedB: g.enclosedA,
+    halfA: g.halfB,
+    halfB: g.halfA,
+    firstCut: g.firstCut === "a" ? "b" : g.firstCut === "b" ? "a" : g.firstCut,
+    cyan: g.cyan === "a" ? "b" : "a",
+    ...(g.loadB ? { loadA: g.loadB } : { loadA: undefined }),
+    ...(g.loadA ? { loadB: g.loadA } : { loadB: undefined }),
+  };
+}
+
+async function runJobs(
+  jobs: Job[],
+  progress?: (done: number, total: number) => void,
+): Promise<Map<string, GameRecord[]>> {
+  const results = new Map<string, GameRecord[]>();
   if (jobs.length > 0) {
     const workers: Worker[] = [];
     try {
@@ -116,37 +194,7 @@ export async function roundRobin(
       await Promise.all(workers.map((w) => w.terminate()));
     }
   }
-  const games = (i: number, j: number): GameRecord[] => {
-    if (i < j) return results.get(`${i}:${j}`) ?? [];
-    return (results.get(`${j}:${i}`) ?? []).map((g) => ({
-      ...g,
-      scoreA: 1 - g.scoreA,
-      squaresA: g.squaresB,
-      squaresB: g.squaresA,
-      junctionStopsA: g.junctionStopsB,
-      junctionStopsB: g.junctionStopsA,
-      secondTurnsA: g.secondTurnsB,
-      secondTurnsB: g.secondTurnsA,
-      cutLossA: g.cutLossB,
-      cutLossB: g.cutLossA,
-      enclosedA: g.enclosedB,
-      enclosedB: g.enclosedA,
-      halfA: g.halfB,
-      halfB: g.halfA,
-      firstCut: g.firstCut === "a" ? "b" : g.firstCut === "b" ? "a" : g.firstCut,
-      cyan: g.cyan === "a" ? "b" : "a",
-    }));
-  };
-  const standings = (): Standing[] => fieldStandings(competitors, seeds, games);
-  return {
-    competitors,
-    seeds,
-    rules,
-    games,
-    all: () => [...results.values()].flat(),
-    standings,
-    seconds: (Date.now() - started) / 1000,
-  };
+  return results;
 }
 
 /**

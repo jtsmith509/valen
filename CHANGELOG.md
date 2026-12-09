@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Advanced strategies experiment (decision 0020)
+
+- AI: experiment-only strategy terms and a human-limits model (decision rate, fatigue, attention, misclicks); off
+  for every menu opponent. `STRATEGY_PROFILES`: control, scaffolding, counter-trap, cognitive flooding, fortress lock.
+- Sim: per-match time limit, plateau and load telemetry, `playPairings`; `pnpm sim:strategies`.
+- Result: none of the four strategies beats a plain player of the same skill on any board style
+  (docs/experiments/2026-12-advanced-strategies.md).
+
 ### Slow start speeding up to standard, as the default (decision 0018)
 
 - Engine: `micro-ramp@0.2.0`: 240, 220, 180, 140 ms per square in plateaus I–IV, then the standard 120 ms.
