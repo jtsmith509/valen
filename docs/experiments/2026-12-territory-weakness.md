@@ -30,7 +30,9 @@ its own weak points deliberately.
 **Revision (full review 3, 2026-12-09).** The first version of this report used an AI that credited claims the
 engine erases at once under supply lines and valued every trail-cut rule alike. With those forecasts corrected
 the ranking changed: piece-anchored supply now comes out ahead of open trails on advanced boards. The comeback
-measure was also tightened (below). All figures here are from the corrected run.
+measure was also tightened (below). A further fix from Codex's review of the fix branch (a claimed enemy square
+that ends up cut off keeps its denial value) changed the supply figures again, mostly for delayed supply. All
+figures here are from that final run.
 
 ## Method
 
@@ -56,9 +58,9 @@ greedy against random, both 240 ms.
 | Ruleset | Reflex edge | Judgement | Route sense | Draws | Comebacks (of games led at half time) | Ended by dominance | Ended before half time | Cut first, then lost | Swing per game |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | standard | 759 | 70 | 920 | 3.2% | 10.3% (416 of 4022) | 43% | 32% | n/a | – |
-| supply | 117 | 179 | 108 | 20.8% | 24.5% (968 of 3952) | 5% | 3% | 60.4% | 1,025 lost |
-| supply-delay | 108 | -26 | 127 | 3.8% | 24.3% (1364 of 5612) | 6% | 3% | 60.3% | 736 lost |
-| supply-piece | 147 | 179 | 191 | 2.5% | 27.6% (1552 of 5618) | 10% | 6% | 57.5% | 480 lost |
+| supply | 127 | 168 | 215 | 25.2% | 23.7% (854 of 3602) | 5% | 2% | 61.1% | 1,042 lost |
+| supply-delay | 407 | 35 | 35 | 3.9% | 23.9% (1334 of 5592) | 5% | 3% | 60.1% | 742 lost |
+| supply-piece | 127 | 215 | 191 | 2.4% | 27.4% (1540 of 5626) | 10% | 6% | 57.6% | 482 lost |
 | trail | 203 | 98 | 255 | 2.9% | 23.7% (1292 of 5462) | 12% | 8% | 65.6% | 914 lost |
 | trail-revert | 382 | 191 | 407 | 0.4% | 8.4% (226 of 2706) | 76% | 56% | 69.2% | 325 lost |
 | trail-steal | 382 | 301 | 301 | 0.3% | 7.3% (162 of 2222) | 78% | 64% | 78.4% | 265 lost |
@@ -70,9 +72,9 @@ greedy against random, both 240 ms.
 | Ruleset | Reflex edge (beg. / exp.) | Judgement | Route sense | Draws | Comebacks |
 | --- | --- | --- | --- | --- | --- |
 | standard | 382 / 920 | 0 / 207 | 920 / 920 | 4.0% / 1.7% | 9.7% / 13.9% |
-| supply | 12 / 260 | 47 / 207 | 70 / 134 | 26.3% / 15.3% | 28.7% / 22.8% |
-| supply-delay | 191 / 458 | -120 / -12 | 134 / 35 | 4.2% / 3.7% | 29.1% / 20.8% |
-| supply-piece | 12 / 241 | 95 / 382 | 325 / 207 | 2.7% / 1.8% | 30.8% / 24.7% |
+| supply | 12 / 147 | 70 / 176 | 120 / 301 | 33.0% / 18.4% | 26.3% / 20.3% |
+| supply-delay | 176 / 352 | 23 / 23 | 83 / 120 | 4.8% / 3.8% | 27.4% / 20.4% |
+| supply-piece | -12 / 325 | 147 / 382 | 207 / 241 | 2.4% / 1.9% | 31.5% / 23.4% |
 | trail | -47 / 223 | 134 / 176 | 147 / 382 | 3.8% / 2.2% | 32.9% / 20.0% |
 | trail-revert | 176 / 920 | 83 / 207 | 325 / 920 | 0.4% / 0.6% | 5.9% / 8.8% |
 | trail-steal | 301 / 585 | 134 / 458 | 280 / 585 | 0.3% / 0.3% | 5.4% / 10.9% |
@@ -80,24 +82,26 @@ greedy against random, both 240 ms.
 | enclose-all | 301 / 920 | 58 / 301 | 920 / 920 | 3.1% / 0.6% | 11.4% / 16.1% |
 
 Paired per-seed changes against the standard rules (advanced), in the 100 ms planner's score against the 240 ms
-planner: supply −32.5 pts [−46.3, −20.0], supply-delay −33.8 [−48.8, −20.0], supply-piece −28.7 [−42.5, −15.0],
+planner: supply −31.3 pts [−43.8, −18.8], supply-delay −7.5 [−17.5, +0.0], supply-piece −31.3 [−46.3, −17.5],
 open trails −22.5 [−35.0, −11.3], revert −8.8 [−20.0, +0.0], steal −8.8 [−18.8, +0.0]. Steal raises the planner's
 score against the greedy player by 25.0 points [+10.0, +40.0]. Full paired tables are in the raw files.
 
 ## Interpretation
 
 1. **Supply to home or piece is now the strongest candidate.** It cuts the reflex edge on every board type
-   (759 → 147 on advanced boards, 382 → 12 on beginner, 920 → 241 on expert), keeps judgement and route sense
-   meaningful (179 and 191 on advanced), keeps draws low and roughly triples comebacks (10% → 28% of games led at
+   (759 → 127 on advanced boards, 382 → −12 on beginner, 920 → 325 on expert, where open trails do better at 223), keeps judgement and route sense
+   meaningful (215 and 191 on advanced), keeps draws low and roughly triples comebacks (10% → 27% of games led at
    half time). The weakness it creates is a long branch: once its link back to your home or your piece is cut, it
    is gone.
 2. **Open trails still help, but less than the first run showed.** With the corrected AI the reflex edge on
    advanced boards is 203 (paired change −22.5 points), comebacks 24%, judgement 98. On beginner boards it does
    best of all (−47, no edge), on expert boards 223. The earlier 108 on advanced boards came partly from the AI
    misvaluing trail cuts.
-3. **Instant and delayed supply cut the edge too, at a cost.** Instant supply leaves 21% draws (down from about
-   half before the AI stopped making claims it would lose at once) and weak route sense (108); with the 1 s delay
-   the planner is no better than the greedy player (judgement −26). Piece-anchored supply keeps more of both.
+3. **Instant supply cuts the edge too, at a cost; delayed supply barely does.** Instant supply matches the reflex
+   edge of piece-anchored supply (127) but leaves 25% draws (about half before the AI stopped making claims it
+   would lose at once). With the 1 s delay the reflex edge is 407 on advanced boards (paired change −7.5 points,
+   not significant) and the planner is barely better than the greedy player (judgement 35). Piece-anchored supply
+   keeps the most of both.
 4. **Revert and steal make cuts too decisive.** Most games end by dominance (76–78%), over half before half time,
    and the side cut first loses 69–78% of games with a cut (against 58–66% under the other cut rules; games where both sides were first cut on the same tick are left out). Steal
    rewards judgement most, but comebacks fall below the standard rules.

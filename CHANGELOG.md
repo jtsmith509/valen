@@ -8,7 +8,7 @@
   (so a turn can be queued in advance, as the AI does) and at the start of a grace hold. Game files are
   validated on load, and a finished game is also written as an engine replay with both players' commands.
 - AI: territory forecasts follow the engine: under supply lines, claims the plan would make while cut off are
-  worth nothing and relinking is valued; under open trails, a cut values each square by where the rule sends it
+  worth nothing (a claimed enemy square keeps its denial value) and relinking is valued; under open trails, a cut values each square by where the rule sends it
   (revert gives back the cutter's former squares). Shield and fortify forecasts use the tick the engine judges
   an entry at (they were one tick late).
 - Engine: replays are validated (commands, directions, ticks) and full verification requires the recorded final
