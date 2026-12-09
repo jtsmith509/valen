@@ -8,7 +8,8 @@
  *
  * Run: pnpm sim:compare [seedsPerPairing] [complexity] [--rules=id@ver,id@ver] [--jitter=ms] [--slow]
  *   --jitter=ms gives every competitor an extra 0..ms of latency per decision (uniform, seeded), so reaction
- *   times vary from decision to decision as a person's do;
+ *   times vary from decision to decision as a person's do; --centered lowers each base latency by half the range so
+ *   the mean latency is unchanged (except 0 ms competitors, whose base cannot drop below 0);
  *   default rules: micro@0.1.0,micro-straight@0.1.0; --slow adds a sim-only 240 ms-per-square variant;
  *   --strong adds a sim-only variant with all anti-snowball rules at much stronger settings.
  */
@@ -39,14 +40,17 @@ const BRAINS = [
   { id: "planner", label: "Planner", horizon: 3, blunderRate: 0 },
 ] as const;
 
-function competitors(jitterTicks: number): Competitor[] {
+function competitors(jitterTicks: number, centered = false): Competitor[] {
+  // Centered jitter keeps each competitor's mean latency: the base drops by half the jitter range. The base is not
+  // lowered below 0, so a 0 ms competitor's latency is 0..jitter (its mean rises by half the range).
+  const base = (ticks: number) => (centered ? Math.max(0, ticks - Math.floor(jitterTicks / 2)) : ticks);
   const list: Competitor[] = [];
   for (const b of BRAINS)
     for (const sp of SPEEDS) {
       const profile: AiProfile = {
         id: `${b.id}-${sp.id}`,
         label: `${b.label}, ${sp.label}`,
-        reactionTicks: sp.ticks,
+        reactionTicks: base(sp.ticks),
         reactionJitterTicks: jitterTicks,
         horizon: b.horizon,
         blunderRate: b.blunderRate,
@@ -60,7 +64,7 @@ function competitors(jitterTicks: number): Competitor[] {
     profile: {
       id: "planner-240-noplan",
       label: "Planner, 240 ms, never plans ahead",
-      reactionTicks: 12,
+      reactionTicks: base(12),
       reactionJitterTicks: jitterTicks,
       horizon: 3,
       blunderRate: 0,
@@ -77,7 +81,8 @@ async function main() {
   const complexity = (positional[1] ?? "advanced") as BoardComplexity;
   const seeds = Array.from({ length: perSeed }, (_, i) => 5000 + i);
   const jitterMs = Number(process.argv.find((a) => a.startsWith("--jitter="))?.slice("--jitter=".length) ?? 0);
-  const comps = competitors(Math.round(jitterMs / 20));
+  const centered = process.argv.includes("--centered");
+  const comps = competitors(Math.round(jitterMs / 20), centered);
   const rulesArg = process.argv.find((a) => a.startsWith("--rules="))?.slice("--rules=".length);
   const keys = (rulesArg ?? "micro@0.1.0,micro-straight@0.1.0").split(",");
   const rulesets: ArcadeRules[] = keys.map((k) => {
@@ -134,7 +139,11 @@ async function main() {
       "after the competitor's decision latency, moving or stopped. Under a two-turn queue the second turn is " +
       "decided after the first has been sent (one decision at a time). " +
       (jitterMs > 0
-        ? `Each decision's latency varies: an extra 0–${jitterMs} ms, uniformly at random. `
+        ? centered
+          ? `Each decision's latency varies uniformly within ±${jitterMs / 2} ms of the competitor's nominal latency, so ` +
+            "the mean is unchanged. The base is not lowered below 0, so the 0 ms competitors' latency is 0–" +
+            `${jitterMs} ms (mean ${jitterMs / 2} ms) instead. `
+          : `Each decision's latency varies: an extra 0–${jitterMs} ms, uniformly at random. `
         : "Latencies are fixed. ") +
       "Scores are score shares (win 1, draw ½); win/draw/loss counts are given beside them.",
   );
@@ -197,17 +206,21 @@ async function main() {
     eloGap(rr, "greedy-240", "random-240"),
   );
   const all = (rr: RoundRobin): GameRecord[] => rr.all();
+  // Rates use finished games only (games stopped by the harness budget are counted separately).
+  const done = (rr: RoundRobin): GameRecord[] => rr.all().filter((g) => !g.censored);
+  const share = (k: number, n: number) => (n ? `${pct(k / n)} (${k} of ${n})` : "n/a");
   metric("Cyan (southern start) score", (rr) =>
-    pct(all(rr).reduce((t, g) => t + (g.cyan === "a" ? g.scoreA : 1 - g.scoreA), 0) / all(rr).length),
+    pct(done(rr).reduce((t, g) => t + (g.cyan === "a" ? g.scoreA : 1 - g.scoreA), 0) / done(rr).length),
   );
-  metric("Draws", (rr) => pct(all(rr).filter((g) => !g.censored && g.scoreA === 0.5).length / all(rr).length));
+  metric("Draws", (rr) => pct(done(rr).filter((g) => g.scoreA === 0.5).length / done(rr).length));
   metric("Unfinished at the harness budget", (rr) => String(all(rr).filter((g) => g.censored).length));
   metric("Ended by 58/64 dominance", (rr) =>
-    pct(all(rr).filter((g) => g.reason === "dominance").length / all(rr).length),
+    pct(done(rr).filter((g) => g.reason === "dominance").length / done(rr).length),
   );
-  metric("Mean game length (s)", (rr) => (all(rr).reduce((t, g) => t + g.ticks, 0) / all(rr).length / 50).toFixed(1));
+  metric("Ended before half time", (rr) => pct(done(rr).filter((g) => !g.reachedHalf).length / done(rr).length));
+  metric("Mean game length (s)", (rr) => (done(rr).reduce((t, g) => t + g.ticks, 0) / done(rr).length / 50).toFixed(1));
   metric("Mean winning margin (squares)", (rr) =>
-    (all(rr).reduce((t, g) => t + Math.abs(g.squaresA - g.squaresB), 0) / all(rr).length).toFixed(1),
+    (done(rr).reduce((t, g) => t + Math.abs(g.squaresA - g.squaresB), 0) / done(rr).length).toFixed(1),
   );
   metric("Win rate of the 100 ms planner against the 240 ms planner", (rr) => {
     const s = h2h(rr, "planner-100", "planner-240");
@@ -237,10 +250,14 @@ async function main() {
   metric("Squares gained by enclosure per game (both players)", (rr) =>
     (all(rr).reduce((t, g) => t + g.enclosedA + g.enclosedB, 0) / all(rr).length).toFixed(1),
   );
-  metric("Comebacks: decided games won by the side behind at half time", (rr) => {
-    const led = all(rr).filter((g) => !g.censored && g.scoreA !== 0.5 && g.halfA !== g.halfB);
-    const back = led.filter((g) => g.halfA > g.halfB !== (g.scoreA === 1));
-    return pct(back.length / Math.max(1, led.length));
+  metric("Comebacks: decided games that reached half time with a leader, won by the side behind then", (rr) => {
+    const led = done(rr).filter((g) => g.reachedHalf && g.scoreA !== 0.5 && g.halfA !== g.halfB);
+    return share(led.filter((g) => g.halfA > g.halfB !== (g.scoreA === 1)).length, led.length);
+  });
+  metric("Decided games with a cut, lost by the side cut first", (rr) => {
+    // Games whose first cut hit both sides on the same tick have no side cut first and are left out.
+    const cut = done(rr).filter((g) => (g.firstCut === "a" || g.firstCut === "b") && g.scoreA !== 0.5);
+    return share(cut.filter((g) => (g.firstCut === "a") === (g.scoreA === 0)).length, cut.length);
   });
   out.push("");
 
@@ -279,7 +296,7 @@ async function main() {
     }
     out.push("");
   }
-  console.log(out.join("\n"));
+  console.log(out.join("\n").trimEnd());
 }
 
 await main();

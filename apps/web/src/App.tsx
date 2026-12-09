@@ -6,12 +6,14 @@ import {
   Dir,
   type Direction,
   exits,
+  getRuleset,
   PLATEAU_NAMES,
   pieceOf,
   plateau,
   RULESETS,
   remainingTicks,
   score,
+  WITHDRAWN_RULESETS,
 } from "@valen/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BRAND } from "./brand.js";
@@ -43,16 +45,38 @@ const KEY_DIRS: Record<string, Direction> = {
   A: Dir.W,
 };
 
+/** "two minutes", "90 seconds": a time limit in words. */
+function formatLimit(seconds: number): string {
+  const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+  if (seconds % 60 === 0) {
+    const m = seconds / 60;
+    return `${words[m] ?? m} minute${m === 1 ? "" : "s"}`;
+  }
+  return `${seconds} seconds`;
+}
+
+/** A note for a link whose rules this build does not offer (withdrawn or unknown), or null. */
+let linkNotice: string | null = null;
+
 function readInitialSetup(): MatchSetup {
   const q = new URLSearchParams(window.location.search);
   const complexity = q.get("board") as BoardComplexity | null;
   const difficulty = q.has("ai") ? resolveAiProfileId(q.get("ai")) : "novice";
+  let rules = q.get("rules") ?? (q.get("junctions") === "straight" ? "micro-straight@0.1.0" : null);
+  if (rules !== null && !getRuleset(rules)) {
+    // A withdrawn or unknown ruleset is not an explicit choice of other rules: say why, use the opponent default.
+    const withdrawn = Object.hasOwn(WITHDRAWN_RULESETS, rules) ? WITHDRAWN_RULESETS[rules] : null;
+    linkNotice = withdrawn
+      ? `The link's rules ${rules} were withdrawn (${withdrawn.replace(/^withdrawn: /, "")}). Playing the default rules.`
+      : `The link's rules ${rules} are not available in this version. Playing the default rules.`;
+    rules = null;
+  }
   return {
     seed: parseSeed(q.get("seed")) ?? randomSeed(),
     complexity: complexity && ["beginner", "advanced", "expert"].includes(complexity) ? complexity : "beginner",
     difficulty,
-    rules: q.get("rules") ?? (q.get("junctions") === "straight" ? "micro-straight@0.1.0" : defaultRulesFor(difficulty)),
-    rulesChosen: q.has("rules") || q.get("junctions") === "straight",
+    rules: rules ?? defaultRulesFor(difficulty),
+    rulesChosen: rules !== null,
     timeLimit: (parseTimeLimit(q.get("time")) ?? { value: DEFAULT_TIME_LIMIT }).value,
   };
 }
@@ -138,6 +162,7 @@ function usePrefersReducedMotion(): boolean {
 
 export function App() {
   const game = useMemo(() => new GameController(readInitialSetup()), []);
+  const [notice, setNotice] = useState<string | null>(linkNotice);
   const [setup, setSetup] = useState<MatchSetup>(game.setup);
   const [, setFrame] = useState(0);
   const systemReduced = usePrefersReducedMotion();
@@ -624,6 +649,15 @@ export function App() {
         </label>
       </section>
 
+      {notice && (
+        <div className="lag" role="status">
+          {notice}{" "}
+          <button type="button" onClick={() => setNotice(null)}>
+            OK
+          </button>
+        </div>
+      )}
+
       {game.lagMs > 500 && (
         <div className="lag" role="status">
           This device fell {(game.lagMs / 1000).toFixed(1)} s behind real time; the match clock ran slower.
@@ -631,12 +665,15 @@ export function App() {
       )}
 
       <footer className="help">
-        {s.rules.fortify || (s.rules.shieldTicks ?? 0) > 0
+        {s.rules.fortify || (s.rules.shieldTicks ?? 0) > 0 || s.rules.territory
           ? "Entering a square claims it, except as the rules below describe. "
           : "Every square your piece passes through becomes yours. "}
         Pieces slide along paths and{" "}
         {s.rules.junctionDefault === "straight" ? "carry straight through junctions" : "stop at junctions"}; press a
-        direction early to take that turn at the next junction. The larger territory at the end of two minutes wins.
+        direction early to take that turn at the next junction.{" "}
+        {s.durationTicks === null
+          ? "With no time limit, the match ends by dominance or resignation."
+          : `The larger territory at the end of ${formatLimit((s.durationTicks * s.rules.tickMs) / 1000)} wins.`}
         {s.rules.fortify && (
           <>
             {" "}

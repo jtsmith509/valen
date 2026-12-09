@@ -3,6 +3,7 @@ import { exits, generateBoard, MICRO_RULES_V0_1 } from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import {
   clusterBootstrap,
+  fmtEffect,
   type GameRecord,
   missedDecisions,
   pairedEffect,
@@ -137,4 +138,20 @@ describe("round robin failures (review addendum regression)", () => {
       /job 0:1 failed: .*traversalTicks/s,
     );
   }, 30_000);
+});
+
+describe("reporting edge cases (review 3, M4 and L3)", () => {
+  it("reports an empty paired comparison as unavailable, not as [0, 0]", () => {
+    const e = pairedEffect([], []);
+    expect(e.seeds).toBe(0);
+    expect(fmtEffect(e)).toMatch(/n\/a/);
+  });
+
+  it("marks games that ended before half time", () => {
+    const short = playGame(novice, expert, 3, true, {
+      complexity: "beginner",
+      rules: { ...MICRO_RULES_V0_1, durationTicks: 4000 },
+    });
+    expect(short.reachedHalf).toBe(short.ticks > 2000);
+  });
 });

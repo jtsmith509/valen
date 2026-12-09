@@ -18,22 +18,24 @@ from a bootstrap over board seeds), so they supersede the unreported first pass.
 
 Full review 2 (finding M2) found that the planner mispriced these mechanics: it ignored raid delays when timing
 its arrival, judged fortification at the current tick rather than on arrival, and treated a first breach as a
-capture so a second pass in the same plan was worth nothing. With those fixed (the raw tables linked under
-Method are the new ones), advanced boards, score-equivalent Elo:
+capture so a second pass in the same plan was worth nothing. Full review 3 (finding M5) then found its arrival
+forecast one tick late at the shield and fortify thresholds. With all of those fixed (the raw tables linked under
+Method are from the re-run after review 3), advanced boards, score-equivalent Elo:
 
 | Measure | Standard | Fortify | Shield | Slower raids | All three |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 140 ms faster (planner 100 vs 240 ms) | 798 [625, 920] | 676 [524, 920] | 512 [402, 676] | 748 [585, 920] | 552 [449, 748] |
-| Faster planner's win rate | 98.7% | 98.0% | 94.7% | 98.7% | 95.3% |
-| Better planning (planner vs greedy, 240 ms) | 95 [47, 144] | 28 [−19, 78] | 147 [97, 200] | 126 [75, 179] | −12 [−63, 40] |
-| Paired change in planning value vs standard (pts) | | −9.3 [−19.7, +1.0] | +6.7 [−0.7, +14.7] | +4.0 [−4.7, +13.0] | −15.0 [−25.0, −5.0] |
+| 140 ms faster (planner 100 vs 240 ms) | 798 [625, 920] | 649 [512, 920] | 585 [458, 869] | 748 [585, 920] | 585 [468, 798] |
+| Faster planner's win rate | 98.7% | 97.3% | 96.7% | 98.7% | 96.0% |
+| Better planning (planner vs greedy, 240 ms) | 95 [47, 144] | 7 [−42, 56] | 139 [90, 191] | 126 [75, 179] | 5 [−49, 61] |
+| Paired change in planning value vs standard (pts) | | −12.3 [−22.0, −2.7] | +5.7 [−2.0, +14.0] | +4.0 [−4.7, +13.0] | −12.7 [−22.3, −2.3] |
 
-Beginner boards: the 140 ms edge is 325 standard, 352 / 417 / 366 / 250 under fortify / shield / slower raids /
-all three; expert boards: a clean sweep under every ruleset.
+Beginner boards: the 140 ms edge is 325 standard, 382 / 290 / 366 / 436 under fortify / shield / slower raids /
+all three; expert boards: a clean sweep under every ruleset except shield (708).
 
-**Conclusion unchanged:** no territory rule removes the human-range edge, and with the planner now pricing them
-correctly, fortify and the combined ruleset still make planning worth less (the combined ruleset's drop is
-outside the paired interval). The first-run figures below are kept for the record.
+**Conclusion unchanged:** no territory rule removes the human-range edge, and with the planner pricing them
+correctly, fortify and the combined ruleset make planning worth less; after the review-3 fix both drops are
+outside their paired intervals (before it, fortify alone was inconclusive). The first-run figures below are kept
+for the record.
 
 ## Rules tested (all experimental, opt-in)
 

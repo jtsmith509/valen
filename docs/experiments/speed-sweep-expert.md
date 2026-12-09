@@ -113,4 +113,3 @@ Mean per-seed change in the first competitor's score, in percentage points, with
 | Planner, 240 ms | Greedy, 240 ms | −8.8 pts [−22.5, +6.3] | −1.3 pts [−16.3, +15.0] | −6.3 pts [−22.5, +10.0] | −12.5 pts [−27.5, +2.5] | −8.8 pts [−26.3, +10.0] | −6.3 pts [−20.0, +6.3] |
 | Planner, 100 ms | Greedy, 100 ms | +2.5 pts [−10.0, +16.3] | +5.0 pts [−5.0, +16.3] | +3.8 pts [−5.0, +13.8] | +5.0 pts [−6.3, +16.3] | −3.8 pts [−21.3, +15.0] | +2.5 pts [−8.8, +13.8] |
 | Greedy, 240 ms | Random routes, 240 ms | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] |
-

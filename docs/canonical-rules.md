@@ -108,6 +108,11 @@ the result. The digest detects divergence; it is not a cryptographic integrity c
 format or digest scheme (format 1 predates the resignation terminal phase) are rejected rather than
 re-simulated under different rules. A fixture replay per registered ruleset must keep verifying.
 
+Before simulating, a replay is validated: every command must be `move` with a single compass direction, `stop`
+or `resign`, at a non-negative integer tick before the final tick, in tick order. Full verification also
+requires the match to end exactly at the recorded final tick having consumed every recorded command; seeking
+to an earlier tick does not.
+
 Board seeds are unsigned 32-bit integers (0 to 4,294,967,295) everywhere: generator, URLs and replays.
 
 ## Experimental ruleset `micro-straight@0.1.0`

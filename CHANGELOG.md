@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Full review 3 fixes
+
+- Agent play: the turn-by-turn CLI now also asks for a move right after the piece starts toward a new junction
+  (so a turn can be queued in advance, as the AI does) and at the start of a grace hold. Game files are
+  validated on load, and a finished game is also written as an engine replay with both players' commands.
+- AI: territory forecasts follow the engine: under supply lines, claims the plan would make while cut off are
+  worth nothing (a claimed enemy square keeps its denial value) and relinking is valued; under open trails, a cut values each square by where the rule sends it
+  (revert gives back the cutter's former squares). Shield and fortify forecasts use the tick the engine judges
+  an entry at (they were one tick late).
+- Engine: replays are validated (commands, directions, ticks) and full verification requires the recorded final
+  tick and every input to be consumed.
+- Tests: the engine mirror property compares trails, their previous owners and cut-off timers every tick, with
+  directed same-tick territory cases; shorter all-rules AI legality matches.
+- Sim: comeback rate only over games that reached half time with a leader, with denominators; first-cut
+  telemetry; finished-game denominators; `--centered` jitter (same mean latency); empty paired comparisons
+  print n/a.
+- Web: a link with withdrawn or unknown rules says so and uses the opponent's default rules; the help text
+  follows the time limit and territory rules.
+- Experiments re-run with the corrected AI and metrics: territory weakness, anti-snowball, and slower pieces
+  with and without the two-turn queue under centered jitter and on more boards.
+
 ### Review 2 addendum fixes
 
 - Web: holding Enter on a focused button no longer re-clicks it with each key repeat (Pause no longer resumes).

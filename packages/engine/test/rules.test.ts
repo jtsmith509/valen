@@ -103,6 +103,23 @@ describe("replay compatibility", () => {
     expect(() => runReplay({ ...current, inputs: unordered })).toThrow(/tick order/);
   });
 
+  it("verifies a complete record only: final tick reached, every input consumed, commands well formed (review 3, M1)", () => {
+    const current = (replays[0] as { replay: Replay }).replay;
+    expect(verifyReplay(current)).toBe(true);
+    // A later final tick than the match actually lasted.
+    expect(verifyReplay({ ...current, finalTick: current.finalTick + 100 })).toBe(false);
+    // An unknown command, a malformed move, and an input at or after the final tick.
+    const at = Math.max(0, current.finalTick - 1);
+    const bad = (command: unknown, tick = at) =>
+      ({ ...current, inputs: [...current.inputs, { tick, player: 0, command }] }) as unknown as Replay;
+    expect(() => runReplay(bad({ type: "teleport" }))).toThrow(/unknown command/);
+    expect(() => runReplay(bad({ type: "move", dir: 3 }))).toThrow(/unknown command/);
+    expect(() => runReplay(bad({ type: "move" }))).toThrow(/unknown command/);
+    expect(() => runReplay(bad({ type: "stop" }, current.finalTick))).toThrow(/final tick/);
+    // Seeking part-way still works and does not need the recorded end.
+    expect(runReplay(current, Math.floor(current.finalTick / 2)).tick).toBe(Math.floor(current.finalTick / 2));
+  });
+
   it("records and replays a match's own time limit", () => {
     const board = generateBoard(4);
     const s = createMatch(MICRO_RULES_V0_1, board, { durationTicks: 300 });

@@ -15,7 +15,9 @@ import {
   pieceOf,
   RULESETS,
   slidePath,
+  squareStatus,
   stepMatch,
+  ticksToEnter,
 } from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import { AI_PROFILES, type AiProfile, ArcadeAi, aiProfile, resolveAiProfileId } from "../src/index.js";
@@ -48,29 +50,32 @@ function illegal(s: ArcadeState, player: 0 | 1, cmd: Command): string | null {
 }
 
 describe("Arcade AI", () => {
-  it("only emits legal commands, never mutates the state it reads, and finishes every match", () => {
-    for (const rules of Object.values(RULESETS))
-      for (const p of AI_PROFILES) {
-        const s = createMatch(rules, generateBoard(11));
-        const ais = [new ArcadeAi(0, p, 1), new ArcadeAi(1, p, 2)] as const;
-        let commands = 0;
-        while (!s.result) {
-          // Checking for mutation every tick is slow; every 7th tick still covers every kind of situation.
-          const before = s.tick % 7 === 0 ? canonicalState(s) : null;
-          const inputs = [ais[0].think(s), ais[1].think(s)] as [Command[], Command[]];
-          if (before !== null && canonicalState(s) !== before)
-            throw new Error(`${p.id} changed the state at tick ${s.tick}`);
-          for (const pl of [0, 1] as const)
-            for (const c of inputs[pl]) {
-              const why = illegal(s, pl, c);
-              if (why) throw new Error(`${p.id} player ${pl} at tick ${s.tick}: ${why}`);
-              commands++;
-            }
-          stepMatch(s, inputs);
-        }
-        expect(commands).toBeGreaterThan(20);
-        expect(s.stats[0].traversals).toBeGreaterThan(50);
+  // Every profile under every ruleset, on 30-second matches: long enough for every kind of situation (stops,
+  // queues, grace holds, territory events), short enough to keep the suite quick. Directed fixtures elsewhere
+  // cover the exact boundaries.
+  it.each(Object.keys(RULESETS))("only emits legal commands and never mutates the state it reads under %s", (key) => {
+    const rules = RULESETS[key]!;
+    for (const p of AI_PROFILES) {
+      const s = createMatch(rules, generateBoard(11), { durationTicks: 1500 });
+      const ais = [new ArcadeAi(0, p, 1), new ArcadeAi(1, p, 2)] as const;
+      let commands = 0;
+      while (!s.result) {
+        // Checking for mutation every tick is slow; every 7th tick still covers every kind of situation.
+        const before = s.tick % 7 === 0 ? canonicalState(s) : null;
+        const inputs = [ais[0].think(s), ais[1].think(s)] as [Command[], Command[]];
+        if (before !== null && canonicalState(s) !== before)
+          throw new Error(`${p.id} changed the state at tick ${s.tick}`);
+        for (const pl of [0, 1] as const)
+          for (const c of inputs[pl]) {
+            const why = illegal(s, pl, c);
+            if (why) throw new Error(`${p.id} player ${pl} at tick ${s.tick}: ${why}`);
+            commands++;
+          }
+        stepMatch(s, inputs);
       }
+      expect(commands).toBeGreaterThan(5);
+      expect(s.stats[0].traversals).toBeGreaterThan(20);
+    }
   });
 
   it("claims a meaningful share of the board", () => {
@@ -366,4 +371,153 @@ describe("AI planning under territory rules (Codex review of PR 11)", () => {
     };
     expect(value(RULESETS["micro-trail@0.1.0"]!)).toBeCloseTo(value(MICRO_RULES_V0_1), 9);
   });
+});
+
+describe("territory forecasts follow the engine (review 3, H2)", () => {
+  const corridor = (n: number, starts: [number, number]): Board => ({
+    width: n,
+    height: 1,
+    masks: Array.from({ length: n }, (_, i) => (i > 0 ? Dir.W : 0) | (i < n - 1 ? Dir.E : 0)),
+    starts,
+    seed: 0,
+    generatorVersion: "test",
+    complexity: "beginner",
+  });
+  const profile: AiProfile = { ...aiProfile("advanced"), reactionTicks: 0, horizon: 1, blunderRate: 0 };
+  const evaluate = (ai: ArcadeAi, ...args: unknown[]) =>
+    (ai as unknown as { evaluate: (...a: unknown[]) => number }).evaluate(...args);
+
+  it("supply lines: taking enemy squares that end up cut off keeps their denial value", () => {
+    // Corridor 0..5: Cyan's home 0, neutral 1, Cyan's piece on its square 2, Amber owns 3..5 (home 5).
+    // Going east claims Amber's 3 and 4, which are then cut off from Cyan's home and turn neutral: Cyan gains
+    // nothing from them, but Amber still loses two squares. Only the ownership value (1 each) is cancelled.
+    const s = createMatch({ ...RULESETS["micro-supply@0.1.0"]!, dominanceCells: 6 }, corridor(6, [0, 5]));
+    pieceOf(s, 0).cell = 2;
+    s.owner.fill(-1); // NEUTRAL
+    s.owner[0] = 0;
+    s.owner[2] = 0;
+    for (const c of [3, 4, 5]) s.owner[c] = 1;
+    s.counts = [2, 3];
+    const ai = new ArcadeAi(0, profile, 1) as unknown as {
+      territoryGain: (...a: unknown[]) => number;
+    };
+    // Cut off after the plan: 2, 3, 4 (−3); square 2 is already cut off now (+1); Amber keeps 5 supplied.
+    const gain = ai.territoryGain(s, new Set([3, 4]), 5, 0, 4);
+    expect(gain).toBeCloseTo(-2, 9);
+    // The plan's claim value for the two enemy squares is 2w, so the net stays at the denial value 2(w − 1) > 0.
+    expect(2 * profile.enemyWeight + gain).toBeGreaterThan(0.5);
+  });
+
+  it("supply lines: claims made while cut off from home are worth nothing unless the piece anchors them", () => {
+    // Corridor 0..5: Cyan's home 0, neutral square 1 between it and Cyan's piece at 2, Amber at home 5.
+    const value = (key: string) => {
+      const s = createMatch({ ...RULESETS[key]!, dominanceCells: 6 }, corridor(6, [0, 5]));
+      pieceOf(s, 0).cell = 2;
+      return evaluate(
+        new ArcadeAi(0, profile, 1),
+        s,
+        2,
+        Dir.E,
+        1,
+        new Set(),
+        new Set(),
+        5,
+        new Array(6).fill(64),
+        0,
+        0,
+        0,
+      );
+    };
+    const instant = value("micro-supply@0.1.0");
+    const piece = value("micro-supply-piece@0.1.0");
+    expect(instant).toBeLessThan(0.1);
+    expect(piece).toBeGreaterThan(0.5);
+  });
+
+  it("open trails: cutting a trail under revert values the squares that come back", () => {
+    // Corridor 0..5, Cyan at 1, Amber's provisional trail on 3 and 4 (3 was Cyan's before), Amber at 5.
+    const value = (key: string) => {
+      const s = createMatch({ ...RULESETS[key]!, dominanceCells: 6 }, corridor(6, [1, 5]));
+      for (const c of [3, 4]) {
+        s.owner[c] = 1;
+        s.provisional[c] = 1;
+      }
+      s.prevOwner[3] = 0;
+      s.counts = [1, 3];
+      return evaluate(
+        new ArcadeAi(0, profile, 1),
+        s,
+        1,
+        Dir.E,
+        1,
+        new Set(),
+        new Set(),
+        5,
+        new Array(6).fill(64),
+        0,
+        0,
+        0,
+      );
+    };
+    expect(value("micro-trail-revert@0.1.0")).toBeGreaterThan(value("micro-trail@0.1.0"));
+    expect(value("micro-trail-steal@0.1.0")).toBeGreaterThan(value("micro-trail-revert@0.1.0"));
+  });
+
+  it("open trails: entering a square of a trail it cuts still claims it, as a neutral square", () => {
+    // Amber's provisional trail on 2 and 3. Claiming both is worth one more neutral square than claiming one.
+    const s = createMatch({ ...RULESETS["micro-trail@0.1.0"]!, dominanceCells: 6 }, corridor(6, [1, 5]));
+    for (const c of [2, 3]) {
+      s.owner[c] = 1;
+      s.provisional[c] = 1;
+    }
+    s.counts = [1, 3];
+    const ai = new ArcadeAi(0, profile, 1) as unknown as {
+      territoryGain: (s: ArcadeState, claimed: Set<number>, opp: number, secured: number, end: number) => number;
+    };
+    const w = profile.enemyWeight;
+    const one = w + ai.territoryGain(s, new Set([2]), 5, 0, 2);
+    const both = 2 * w + ai.territoryGain(s, new Set([2, 3]), 5, 0, 3);
+    expect(both - one).toBeCloseTo(1, 9);
+  });
+});
+
+describe("arrival forecasts match the engine at shield and fortify boundaries (review 3, M5)", () => {
+  const masks = [Dir.E, Dir.E | Dir.W, Dir.E | Dir.W, Dir.W];
+  const board: Board = {
+    width: 4,
+    height: 1,
+    masks,
+    starts: [1, 3],
+    seed: 0,
+    generatorVersion: "test",
+    complexity: "beginner",
+  };
+  for (const key of ["micro-shield@0.1.0", "micro-fortify@0.1.0"]) {
+    it(`${key}: the AI's forecast for an adjacent enemy square agrees with what the engine does`, () => {
+      const rules = { ...RULESETS[key]!, dominanceCells: 4 };
+      const boundary = rules.shieldTicks ?? rules.fortify!.afterTicks;
+      for (let start = boundary - 10; start <= boundary + 2; start++) {
+        const s = createMatch(rules, board);
+        s.tick = start;
+        s.owner[2] = 1;
+        s.claimedAt[2] = 0;
+        s.counts = [1, 2];
+        const ai = new ArcadeAi(0, { ...aiProfile("advanced"), reactionTicks: 0 }, 1) as unknown as {
+          squareValue: (s: ArcadeState, c: number, eta: number) => number;
+        };
+        const eta = ticksToEnter(s, 0, 2);
+        const forecast = ai.squareValue(s, 2, eta);
+        stepMatch(s, [[{ type: "move", dir: Dir.E }], []]);
+        while (pieceOf(s, 0).cell !== 2 && pieceOf(s, 0).heading !== null) stepMatch(s, [[], []]);
+        const status = squareStatus(s, 0, 2);
+        // Shielded: the engine leaves it Amber's and the AI should see no value. Fortified: the first pass only
+        // breaches it, which the AI values at half.
+        if (key.includes("shield")) expect(forecast > 0, `start ${start}`).toBe(s.owner[2] === 0);
+        else
+          expect(forecast < (aiProfile("advanced").enemyWeight ?? 1), `start ${start}`).toBe(
+            status === "breached-by-me",
+          );
+      }
+    });
+  }
 });

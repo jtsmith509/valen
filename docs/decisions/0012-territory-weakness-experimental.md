@@ -25,6 +25,8 @@ squares are independent, so expansion has no structural cost.
 
 ## Consequences
 
-- Simulation (docs/experiments/2026-12-territory-weakness.md): open trails with a neutral loss is the leading
-  candidate; instant supply lines are rejected as they stand; revert and steal trails need a softer loss.
+- Simulation (docs/experiments/2026-12-territory-weakness.md): first run, open trails with a neutral loss led.
+  Revised after full review 3 corrected the AI's territory forecasts: supply to home or piece is the leading
+  candidate, open trails second; instant supply leaves many draws and delayed supply barely cuts the reflex edge as they stand; revert and
+  steal trails need a softer loss.
 - Nothing changes in the standard rules until hands-on and Codex playtests agree.

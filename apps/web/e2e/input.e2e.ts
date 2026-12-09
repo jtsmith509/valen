@@ -216,6 +216,24 @@ async function run(browser: Browser) {
     await page.close();
   }
 
+  {
+    // Review 3, L1: a withdrawn ruleset in a link is not an explicit choice of standard rules.
+    const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
+    await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice&rules=micro-grace@0.1.0`);
+    const rules = menu(page, "Rules");
+    check((await page.locator(".lag", { hasText: "withdrawn" }).count()) === 1, "a withdrawn link says why");
+    check((await rules.inputValue()) === "micro-slow@0.1.0", "a withdrawn link falls back to the opponent default");
+    await menu(page, "Opponent").selectOption("expert");
+    await page.waitForTimeout(250);
+    check((await rules.inputValue()) === "micro@0.1.0", "after a withdrawn link, the rules still follow the opponent");
+    // The footer describes the actual time limit.
+    await menu(page, "Time").selectOption("none");
+    await page.waitForTimeout(250);
+    const help = (await page.locator("footer.help").textContent()) ?? "";
+    check(help.includes("no time limit") && !help.includes("two minutes"), "the help text follows the time limit");
+    await page.close();
+  }
+
   // M5: short and narrow screens keep a playable board and no sideways scrolling.
   for (const [w, h] of [
     [480, 320],

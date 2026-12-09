@@ -5,10 +5,21 @@
  *                            [--live=10]   (live: the clock runs while you think, 10x slower than real time)
  *   pnpm agent show game.json
  *   pnpm agent move game.json <n|e|s|w|stop|wait [ticks]|resign>
+ *
+ * When the match is over, game.replay.json holds it as an engine replay (board topology, both sides' commands).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import type { BoardComplexity, Direction } from "@valen/engine";
-import { type AgentGame, act, currentState, DIR_BY_LETTER, describe, newAgentGame } from "./agent-game.js";
+import {
+  type AgentGame,
+  act,
+  agentReplay,
+  currentState,
+  DIR_BY_LETTER,
+  describe,
+  newAgentGame,
+  parseAgentGame,
+} from "./agent-game.js";
 
 const [cmd, file, ...rest] = process.argv.slice(2);
 const flag = (name: string) => rest.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -17,7 +28,13 @@ function fail(msg: string): never {
   process.exit(2);
 }
 if (!cmd || !file) fail("usage: agent <new|show|move> <game.json> [...]");
-const load = (): AgentGame => JSON.parse(readFileSync(file as string, "utf8"));
+const load = (): AgentGame => {
+  try {
+    return parseAgentGame(JSON.parse(readFileSync(file as string, "utf8")));
+  } catch (e) {
+    return fail((e as Error).message);
+  }
+};
 const save = (g: AgentGame) => writeFileSync(file as string, `${JSON.stringify(g, null, 1)}\n`);
 
 let game: AgentGame;
@@ -49,4 +66,11 @@ if (cmd === "new") {
   save(game);
 } else fail(`unknown command ${cmd}`);
 
-console.log(describe(game, currentState(game)));
+const state = currentState(game);
+console.log(describe(game, state));
+if (state.result) {
+  // A finished game is also written as an engine replay with both players' commands, verifiable later.
+  const replayFile = (file as string).replace(/(\.json)?$/, ".replay.json");
+  writeFileSync(replayFile, `${JSON.stringify(agentReplay(game, state.tick))}\n`);
+  console.log(`\nReplay (both players' commands, verifiable with the engine) written to ${replayFile}.`);
+}

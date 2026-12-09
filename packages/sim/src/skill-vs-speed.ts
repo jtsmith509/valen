@@ -167,7 +167,7 @@ async function main() {
   out.push(`- Draws: ${pct(sAll.draws / sAll.games)} of games. Stopped by the harness budget: ${sAll.censored}.`);
   out.push(`- Decided by 58/64 dominance: ${pct(sAll.dominanceWins / sAll.games)} of games.`);
   out.push("");
-  console.log(out.join("\n"));
+  console.log(out.join("\n").trimEnd());
 }
 
 await main();
