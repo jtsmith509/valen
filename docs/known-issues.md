@@ -53,5 +53,8 @@
   decision began. Latency is fixed per decision unless `reactionJitterTicks` is set (the decision-density
   experiment reports both). Under a two-turn queue the AI decides one turn at a time.
 - Replays are recorded in memory but there is no export/import or viewer yet.
+- Play-test 1 (Codex, `docs/reviews/2026-12-codex-playtest-1.md`): the match header shows "Plateau V" and the
+  territory percentage without saying what they mean; queued turns are not drawn on the board; under time-held
+  scoring (`micro-held*`, links only) the live score is not shown until the end screen.
 - `docs/game-design.md` lists many documents (balance, networking, hardware, security, IP audit) that will be
   created when their milestones begin.

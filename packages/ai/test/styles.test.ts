@@ -18,9 +18,12 @@ import {
 } from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import { corridor } from "../../engine/test/helpers.js";
-import { AI_PROFILES, type AiProfile, ArcadeAi, aiProfile, STYLE_PROFILES, styleProfile } from "../src/index.js";
+import { type AiProfile, ArcadeAi, aiProfile, STYLE_PROFILES, styleProfile } from "../src/index.js";
 
 /** Final-state digests recorded before the defence term existed: existing profiles must play exactly as before. */
+/** The five menu levels as they were when the golden hashes were recorded (before decision 0020 added two). */
+const ORIGINAL_LEVELS = ["beginner", "novice", "intermediate", "advanced", "expert"];
+
 const GOLDEN: readonly (readonly [string, number, string])[] = [
   ["beginner", 1, "1500:f7eca9b26d57a227"],
   ["beginner", 2, "1177:099a10c4bf317c32"],
@@ -94,7 +97,7 @@ function meanExposure(seed: number, me: AiProfile, opp: AiProfile): number {
 describe("AI styles", () => {
   it("leaves the existing profiles' play unchanged", () => {
     for (const [id, seed, hash] of GOLDEN) {
-      const s = play(seed, aiProfile(id), AI_PROFILES[seed % 5] as AiProfile, 1500);
+      const s = play(seed, aiProfile(id), aiProfile(ORIGINAL_LEVELS[seed % 5] as string), 1500);
       expect(`${id} ${seed} ${stateHash(s)}`).toBe(`${id} ${seed} ${hash}`);
     }
   });
