@@ -323,3 +323,47 @@ describe("AI junction visits and territory forecasting", () => {
     expect(decide(90)).toBe(Dir.E); // arrives after tick 100: fortified, worth half
   });
 });
+
+describe("AI planning under territory rules (Codex review of PR 11)", () => {
+  const corridor = (n: number, starts: [number, number]): Board => ({
+    width: n,
+    height: 1,
+    masks: Array.from({ length: n }, (_, i) => (i > 0 ? Dir.W : 0) | (i < n - 1 ? Dir.E : 0)),
+    starts,
+    seed: 0,
+    generatorVersion: "test",
+    complexity: "beginner",
+  });
+  const profile: AiProfile = { ...aiProfile("advanced"), reactionTicks: 0, horizon: 1, blunderRate: 0 };
+
+  it("supply lines: does not value taking the opponent's protected home", () => {
+    // Corridor 0..5. Amber's home is square 0 and Amber's piece has left for square 5. Cyan stops at 2.
+    // West passes Amber's square 1 and Amber's home 0, which cannot be taken; east claims neutral 3 and 4.
+    const s = createMatch({ ...RULESETS["micro-supply@0.1.0"]!, dominanceCells: 6 }, corridor(6, [2, 0]));
+    pieceOf(s, 1).cell = 5;
+    s.tick = 500;
+    s.owner[0] = 1;
+    s.owner[1] = 1;
+    s.claimedAt[0] = 0;
+    s.claimedAt[1] = 0;
+    s.counts = [1, 2];
+    const ai = new ArcadeAi(0, profile, 1);
+    ai.think(s);
+    expect((ai as unknown as { decision: { dir: Direction } }).decision.dir).toBe(Dir.E);
+  });
+
+  it("open trails: passing a banked square earns no banking value for claims made after it", () => {
+    // Corridor 0..4, Amber at 0, Cyan at 1. East passes Cyan's banked square 2, then claims neutral 3 and 4,
+    // which stay provisional: the plan is worth exactly what it is worth without a territory rule.
+    const value = (rules: ArcadeRules) => {
+      const s = createMatch({ ...rules, dominanceCells: 5 }, corridor(5, [1, 0]));
+      s.owner[2] = 0;
+      s.counts = [2, 1];
+      const ai = new ArcadeAi(0, profile, 1) as unknown as {
+        evaluate: (...args: unknown[]) => number;
+      };
+      return ai.evaluate(s, 1, Dir.E, 1, new Set(), new Set(), 0, new Array(5).fill(64), 0, 0, 0);
+    };
+    expect(value(RULESETS["micro-trail@0.1.0"]!)).toBeCloseTo(value(MICRO_RULES_V0_1), 9);
+  });
+});

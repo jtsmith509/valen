@@ -284,7 +284,7 @@ export class ArcadeAi {
         targetDist,
         0,
         0,
-        false,
+        0,
       );
       // Tiny deterministic jitter breaks ties without systematic bias.
       const value = v + this.rng.next() * 1e-6;
@@ -338,7 +338,7 @@ export class ArcadeAi {
     targetDist: number[],
     gainSoFar: number,
     timeSoFar: number,
-    bankedSoFar: boolean,
+    securedSoFar: number,
   ): number {
     let path = slidePath(s.board, from, d);
     const blockedAt = path.indexOf(opponentCell);
@@ -346,16 +346,25 @@ export class ArcadeAi {
     if (path.length === 0) return gainSoFar / (timeSoFar + 2) - 0.05; // would bump straight into something
 
     let gain = gainSoFar;
-    const trail = s.rules.territory?.kind === "trail";
-    const banked =
-      bankedSoFar || (trail && path.some((c) => s.owner[c] === this.player && s.provisional[c] !== this.player));
+    const rule = s.rules.territory;
+    const trail = rule?.kind === "trail";
+    // Supply lines: the opponent's home square cannot be taken, so it is worth nothing to a plan.
+    const protectedHome =
+      rule?.kind === "supply" && s.owner[s.board.starts[other(this.player)]] === other(this.player)
+        ? s.board.starts[other(this.player)]
+        : -1;
+    // Open trails: squares secured so far — the existing trail plus this plan's claims made before its latest
+    // return to a banked square. Claims after that return stay provisional and earn no banking value.
+    let secured = securedSoFar;
     const added: number[] = [];
     const addedBreach: number[] = [];
     const T = traversalTicksNow(s);
     let time = timeSoFar;
     for (const c of path) {
       time += ticksToEnter(s, this.player, c) / T;
-      if (claimed.has(c)) continue;
+      if (claimed.has(c) || c === protectedHome) continue;
+      if (trail && s.owner[c] === this.player && s.provisional[c] !== this.player)
+        secured = s.provisional.filter((p) => p === this.player).length + claimed.size;
       const eta = this.leadTicks + time * T;
       const v = this.squareValue(s, c, eta);
       if (v <= 0) continue;
@@ -372,7 +381,7 @@ export class ArcadeAi {
     time += 1;
     const end = path[path.length - 1] as number;
     // When nothing is left to claim nearby, steer toward the closest unclaimed territory.
-    const territory = s.rules.territory ? this.territoryGain(s, claimed, opponentCell, banked) : 0;
+    const territory = s.rules.territory ? this.territoryGain(s, claimed, opponentCell, secured) : 0;
     let best = (gain + territory + 0.5 / (1 + (targetDist[end] ?? 64))) / time;
     if (depth > 1 && blockedAt < 0) {
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : from;
@@ -381,7 +390,7 @@ export class ArcadeAi {
         if (arriving !== null && nd === opposite(arriving)) continue;
         best = Math.max(
           best,
-          this.evaluate(s, end, nd, depth - 1, claimed, breached, opponentCell, targetDist, gain, time, banked),
+          this.evaluate(s, end, nd, depth - 1, claimed, breached, opponentCell, targetDist, gain, time, secured),
         );
       }
     }
@@ -396,7 +405,7 @@ export class ArcadeAi {
    * open trails) the value of banking its own provisional trail. Judged on the board as it would be after the
    * plan's claims, with nothing else changing.
    */
-  private territoryGain(s: ArcadeState, claimed: ReadonlySet<number>, opponentCell: number, banked: boolean): number {
+  private territoryGain(s: ArcadeState, claimed: ReadonlySet<number>, opponentCell: number, secured: number): number {
     const rule = s.rules.territory;
     if (!rule) return 0;
     const me = this.player;
@@ -407,12 +416,11 @@ export class ArcadeAi {
       const oppTrail = s.provisional.filter((p) => p === opp).length;
       if (oppTrail > 0 && [...claimed].some((c) => s.provisional[c] === opp))
         gain += oppTrail * (rule.lost === "cutter" ? 1 + w : 1);
-      const mine = s.provisional.filter((p) => p === me).length + claimed.size;
-      if (banked) gain += 0.5 * mine; // securing the trail is worth part of what it would cost to lose it
+      gain += 0.5 * secured; // securing the trail is worth part of what it would cost to lose it
       return gain;
     }
     const owner = s.owner.slice();
-    for (const c of claimed) owner[c] = me;
+    for (const c of claimed) owner[c] = me; // the plan never claims a protected home (see evaluate)
     if (rule.kind === "supply") {
       const anchors = rule.anchor === "home" ? [s.board.starts[opp]] : [s.board.starts[opp], opponentCell];
       const cut = unsuppliedCells(s.board, owner, opp, anchors).length;
