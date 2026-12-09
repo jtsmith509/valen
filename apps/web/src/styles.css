@@ -880,6 +880,22 @@ select {
 .lessons .coach p {
   margin: 2px 0;
 }
+/* Board above or below the text (phones, tall screens): the board keeps a playable size, the lesson text scrolls
+   on its own, and the Start over / Skip row stays on screen under it. */
+.lesson-side {
+  overflow: hidden;
+}
+.lesson-side > .coach:not(.buttons-row) {
+  flex: 0 1 auto;
+  min-height: 48px;
+  overflow-y: auto;
+}
+.lesson-side > :not(.coach) {
+  flex: none;
+}
+.lessons .board-wrap {
+  min-height: min(45svh, calc(100vw - 32px));
+}
 /* Wide screens: the lesson text on the left, the board on the right. */
 @media (min-width: 900px) and (min-aspect-ratio: 1 / 1) {
   .app.lessons {
@@ -890,8 +906,13 @@ select {
   .lesson-side {
     overflow-y: auto;
   }
+  .lesson-side > .coach:not(.buttons-row) {
+    flex: none;
+    overflow-y: visible;
+  }
   .lessons .board-wrap {
     height: 100%;
+    min-height: 140px;
   }
 }
 /* Phones and short screens: smaller text so the board keeps most of the height. */
@@ -912,6 +933,28 @@ select {
   .steps button {
     min-width: 28px;
     padding: 4px 6px;
+  }
+}
+
+/* Wide screens (phones and small tablets are handled above): size the board so the board, the pad and the match
+   buttons (New board, Restart, Pause, Resign) all fit on one screen. Space above the board ~204px, below it the pad
+   plus the buttons and gaps ~52px. With a mouse the button pad is compact. */
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+  .dpad {
+    grid-template-columns: repeat(3, 60px);
+    grid-template-rows: repeat(3, 48px);
+    gap: 6px;
+  }
+  .app:has(.dpad) .board-wrap {
+    max-height: max(240px, calc(100svh - 430px));
+  }
+}
+@media (min-width: 901px) and (pointer: coarse) {
+  .app:has(.dpad) .board-wrap {
+    max-height: max(240px, calc(100svh - 505px));
+  }
+  .app:has(.swipepad) .board-wrap {
+    max-height: max(240px, calc(100svh - 455px));
   }
 }
 

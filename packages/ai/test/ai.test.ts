@@ -521,3 +521,31 @@ describe("arrival forecasts match the engine at shield and fortify boundaries (r
     });
   }
 });
+
+describe("bufferChance", () => {
+  // Codex review (PR 29): under a two-turn queue, a junction the AI rolled not to plan ahead must never already
+  // hold its buffered turn (the second-slot planner must respect the same roll).
+  it("never has a turn buffered for a junction it chose not to plan ahead", () => {
+    const rules = RULESETS["micro-queue2@0.1.0"] as ArcadeRules;
+    const profile: AiProfile = { ...aiProfile("expert"), id: "expert-half", bufferChance: 0.5 };
+    for (const aiSeed of [100, 101, 102]) {
+      const s = createMatch(rules, generateBoard(0));
+      const ais = [new ArcadeAi(0, profile, aiSeed), new ArcadeAi(1, aiProfile("intermediate"), aiSeed + 1)];
+      const rolls = (ais[0] as unknown as { bufferRolls: Map<string, boolean> }).bufferRolls;
+      let checked = 0;
+      while (!s.result && s.tick < 3000) {
+        stepMatch(s, ais.map((ai) => ai.think(s)) as [Command[], Command[]]);
+        const piece = pieceOf(s, 0);
+        if (piece.heading === null || piece.buffered === null) continue;
+        const path = slidePath(s.board, piece.cell, piece.heading);
+        const site = path[path.length - 1] as number;
+        const key = `${site}:${s.stats[0].traversals + path.length}`;
+        if (rolls.has(key)) {
+          checked++;
+          expect(rolls.get(key), `tick ${s.tick} seed ${aiSeed}`).toBe(true);
+        }
+      }
+      expect(checked).toBeGreaterThan(0);
+    }
+  });
+});

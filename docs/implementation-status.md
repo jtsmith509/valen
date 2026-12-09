@@ -39,10 +39,14 @@ Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-str
 `micro-ramp@0.2.0` (240 ms per square speeding up to the standard 120 ms) is the default against every opponent, and
 the Rules menu offers only it, `micro` and `micro-slow` (decision 0018; replaces the per-opponent default of decision 0010).
 
-## Measured AI ladder (16 games per pairing, paired seeds, swapped sides)
+Play-test 1 (Codex, 2026-12-09) fixes are in: How to play keeps a match under way, untimed and time-held rule text,
+the desktop button pad and the phone lesson layout (`docs/reviews/2026-12-codex-playtest-1-response.md`).
 
-Win share of the row profile: novice beats beginner 100%; intermediate beats novice 100%;
-advanced beats intermediate 84%; expert beats advanced 78%. (Measured before the review fixes changed the AI latency model; not yet re-measured.)
+## Measured AI ladder (`pnpm sim:ladder`: ramp rules, 1-minute matches, 320 games per pairing)
+
+Seven menu levels (decision 0020). Each level against the one below it, win share and mean final square margin:
+Novice beats Beginner 95% (+32.6); Improver beats Novice 86% (+18.6); Club beats Improver 89% (+20.4); Intermediate
+beats Club 95% (+29.8); Advanced beats Intermediate 90% (+19.6); Expert beats Advanced 83% (+10.3).
 
 ## Hosting
 

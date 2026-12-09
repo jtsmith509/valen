@@ -42,7 +42,7 @@ At 10x, a square takes 1.2 s of your time under the standard rules and 2.4 s und
 
 `micro@0.1.0` (baseline), `micro-supply@0.1.0`, `micro-supply-delay@0.1.0`, `micro-supply-piece@0.1.0`,
 `micro-trail@0.1.0`, `micro-trail-revert@0.1.0`, `micro-trail-steal@0.1.0`, `micro-enclose@0.1.0`,
-`micro-enclose-all@0.1.0`. Opponents: beginner, novice, intermediate, advanced, expert.
+`micro-enclose-all@0.1.0`. Opponents: beginner, novice, improver, club, intermediate, advanced, expert.
 
 ## Playtest prompt (for Codex)
 

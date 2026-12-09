@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Two opponent levels between Novice and Intermediate (decision 0020)
+
+- AI: optional `bufferChance` (plan only some junctions ahead). New menu levels **Improver** and **Club** at Novice
+  speed, planning half and all of their turns ahead. `pnpm sim:ladder` measures the steps
+  (docs/experiments/2026-12-opponent-ladder.md).
+
+### Play-test 1 fixes (Codex, docs/reviews/2026-12-codex-playtest-1.md)
+
+- How to play no longer throws away a match under way: its button reads Back to the match and returns to it, paused.
+- With no time limit, How to play step 5 says how an untimed match is won instead of "When time runs out".
+- Time-held scoring (links only): the rules footer says squares × seconds decides, not the final territory.
+- Wide screens with a mouse: the button pad is compact and the board leaves room, so New board / Restart / Pause /
+  Resign stay on screen (1280 × 900: bottom at 882 px).
+- Phone lessons: the board keeps a playable size and only the lesson text scrolls; Start over and Skip stay on
+  screen with the coach's numbers and hint open. A board exactly 300 px wide no longer draws at half height.
+
 ### Play screen fits phones
 
 - On phones and tablets the match screen fits the display without scrolling: the board takes the height left after

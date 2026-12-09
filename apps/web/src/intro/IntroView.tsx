@@ -31,6 +31,7 @@ export function IntroView({
   onLessons,
   reducedMotion,
   matchMinutes,
+  matchInProgress = false,
   hidden,
   onHiddenChange,
 }: {
@@ -39,6 +40,8 @@ export function IntroView({
   reducedMotion: boolean;
   /** The current match length in minutes, or null for no time limit. */
   matchMinutes: number | null;
+  /** A match is under way behind this page: Play returns to it instead of starting a new one. */
+  matchInProgress?: boolean;
   /** "Don't show this again" is ticked. */
   hidden: boolean;
   onHiddenChange: (hidden: boolean) => void;
@@ -99,6 +102,8 @@ export function IntroView({
     matchMinutes === null
       ? "Play as long as you like"
       : `Each match lasts ${matchMinutes === 1 ? "one minute" : `${matchMinutes} minutes`}`;
+  const textOf = (scene: (typeof SCENES)[number]) =>
+    matchMinutes === null && scene.untimedText ? scene.untimedText : scene.text;
 
   return (
     <div className={`intro${single ? " single" : ""}`}>
@@ -130,7 +135,7 @@ export function IntroView({
                   canvases.current[i] = el;
                 }}
                 role="img"
-                aria-label={`${scene.title}. ${scene.text}`}
+                aria-label={`${scene.title}. ${textOf(scene)}`}
               />
             </div>
             <div className="intro-text">
@@ -139,7 +144,7 @@ export function IntroView({
               </span>
               <div>
                 <h2>{scene.title}</h2>
-                <p>{scene.text}</p>
+                <p>{textOf(scene)}</p>
               </div>
             </div>
           </li>
@@ -170,7 +175,7 @@ export function IntroView({
       <footer className="intro-end">
         <div className="intro-actions">
           <button type="button" className="primary" ref={playRef} onClick={onPlay}>
-            Play
+            {matchInProgress ? "Back to the match" : "Play"}
           </button>
           <button type="button" onClick={onLessons}>
             Learn step by step

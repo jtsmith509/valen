@@ -1,4 +1,4 @@
-import { AI_PROFILES } from "@valen/ai";
+import { aiProfile } from "@valen/ai";
 import { exits, generateBoard, MICRO_RULES_V0_1 } from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import {
@@ -14,8 +14,8 @@ import {
 } from "../src/index.js";
 import { fieldStandings, jointFieldReplicates } from "../src/round-robin.js";
 
-const novice = { id: "novice", profile: AI_PROFILES[1]! };
-const expert = { id: "expert", profile: AI_PROFILES[4]! };
+const novice = { id: "novice", profile: aiProfile("novice") };
+const expert = { id: "expert", profile: aiProfile("expert") };
 
 describe("simulation harness", () => {
   it("is reproducible for a seed and side", () => {
@@ -83,7 +83,7 @@ describe("simulation harness", () => {
   });
 
   it("the joint field bootstrap keeps cross-pairing correlation (three entrants)", () => {
-    const intermediate = { id: "intermediate", profile: AI_PROFILES[2]! };
+    const intermediate = { id: "intermediate", profile: aiProfile("intermediate") };
     const comps = [expert, intermediate, novice];
     const seeds = [1, 2, 3, 4, 5];
     const table = new Map<string, GameRecord[]>();

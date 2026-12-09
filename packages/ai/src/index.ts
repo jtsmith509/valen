@@ -43,6 +43,12 @@ export interface AiProfile {
   readonly blunderRate: number;
   /** Whether it starts deciding the next junction while still sliding toward it (as a skilled human would). */
   readonly buffersTurns: boolean;
+  /**
+   * With `buffersTurns`, the chance (0..1, default 1) that it plans a given junction ahead; otherwise it waits to
+   * reach that junction, like a player who does not plan ahead. Rolled once per junction visit from the AI's seeded
+   * RNG (only when below 1, so profiles without it draw exactly as before).
+   */
+  readonly bufferChance?: number;
   /** Value of reclaiming an enemy square relative to a neutral one. */
   readonly enemyWeight: number;
   /**
@@ -74,6 +80,28 @@ export const AI_PROFILES: readonly AiProfile[] = [
     horizon: 2,
     blunderRate: 0.2,
     buffersTurns: false,
+    enemyWeight: 1.2,
+  },
+  // Decision 0020: two steps between Novice and Intermediate. Planning the next junction while still sliding is
+  // what makes Intermediate so much stronger (docs/experiments/2026-12-opponent-ladder.md), so these two plan ahead
+  // half the time and always, at Novice speed and accuracy.
+  {
+    id: "improver",
+    label: "Improver",
+    reactionTicks: 14,
+    horizon: 2,
+    blunderRate: 0.2,
+    buffersTurns: true,
+    bufferChance: 0.5,
+    enemyWeight: 1.2,
+  },
+  {
+    id: "club",
+    label: "Club",
+    reactionTicks: 14,
+    horizon: 2,
+    blunderRate: 0.2,
+    buffersTurns: true,
     enemyWeight: 1.2,
   },
   {
@@ -159,6 +187,8 @@ export class ArcadeAi {
   private opponentDist: number[] | null = null;
   /** Under guard zones: enemy squares the opposing piece guards, while a choice is evaluated. */
   private guardedByOpponent: ReadonlySet<number> = new Set();
+  /** Recent `bufferChance` rolls by "site:visit": whether that junction visit is planned ahead. */
+  private bufferRolls = new Map<string, boolean>();
 
   constructor(
     readonly player: PlayerId,
@@ -175,7 +205,27 @@ export class ArcadeAi {
     c.next = this.next && { ...this.next };
     c.avoid = this.avoid && { ...this.avoid };
     c.leadTicks = this.leadTicks;
+    c.bufferRolls = new Map(this.bufferRolls);
     return c;
+  }
+
+  /**
+   * Whether this junction visit is planned ahead (see `bufferChance`): rolled once per site and visit, so the roll
+   * made when queueing a second turn is the one used when that junction becomes the current one.
+   */
+  private plansAhead(site: number, visit: number): boolean {
+    if (!this.profile.buffersTurns) return false;
+    const chance = this.profile.bufferChance ?? 1;
+    if (chance >= 1) return true;
+    const key = `${site}:${visit}`;
+    let yes = this.bufferRolls.get(key);
+    if (yes === undefined) {
+      yes = this.rng.next() < chance;
+      this.bufferRolls.set(key, yes);
+      // Only the current and the next junction matter: keep the map small.
+      for (const old of this.bufferRolls.keys()) if (this.bufferRolls.size > 4) this.bufferRolls.delete(old);
+    }
+    return yes;
   }
 
   /** Commands to issue for the coming tick. Never mutates `s`. */
@@ -218,7 +268,13 @@ export class ArcadeAi {
       travelTicks = this.pathTicks(s, path) - piece.progress;
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : piece.cell;
       arriving = directionBetween(s.board, prev, end);
-      if (!this.profile.buffersTurns) {
+      const buffers = this.plansAhead(site, visit);
+      if (!buffers && s.rules.junctionDefault !== "straight") {
+        this.decision = null;
+        this.next = null;
+        return [];
+      }
+      if (!buffers) {
         // A player who does not plan ahead only reacts on reaching a junction. Where pieces stop there, that is
         // the stopped case above; under keep-straight rules the piece carries on, so arriving at a junction
         // starts the decision for the next one, which lands after the usual latency.
@@ -267,6 +323,7 @@ export class ArcadeAi {
     const site2 = path[path.length - 1];
     if (site2 === undefined) return [];
     const visit2 = d.visit + path.length;
+    if (!this.plansAhead(site2, visit2)) return []; // this junction is only decided on arrival
     if (this.next === null || this.next.site !== site2 || this.next.visit !== visit2) {
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : d.site;
       const travel = travelTicks + this.pathTicks(s, path);
