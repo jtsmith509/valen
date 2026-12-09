@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### A random board every time (decision 0019)
+
+- Legal-board standard 2: every seed of every style gives an 8×8 board that is fully on the paths, has no dead ends,
+  is one network, is mirrored for both players, starts each player in their own half at least 8 steps apart, and
+  keeps junctions, loops and bottlenecks inside the style's range (docs/canonical-rules.md, "Legal boards").
+  Generators `braid-sym180@2`, `hubs-sym180@2`; standard 1 kept for the lessons.
+- Web: every new game deals a new random board, including Play from How to play and reloading the page. The end
+  screen offers New board first and Same board again second. Settings shows the board number and a link to it.
+
 ### Player name: Blue
 
 - The player's side is called **Blue** everywhere it is named: game, How to play, lessons, agent CLI, sim output
