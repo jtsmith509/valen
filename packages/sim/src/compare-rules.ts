@@ -8,7 +8,8 @@
  *
  * Run: pnpm sim:compare [seedsPerPairing] [complexity] [--rules=id@ver,id@ver] [--jitter=ms] [--slow]
  *   --jitter=ms gives every competitor an extra 0..ms of latency per decision (uniform, seeded), so reaction
- *   times vary from decision to decision as a person's do;
+ *   times vary from decision to decision as a person's do; --centered lowers each base latency by half the range so
+ *   the mean latency is unchanged;
  *   default rules: micro@0.1.0,micro-straight@0.1.0; --slow adds a sim-only 240 ms-per-square variant;
  *   --strong adds a sim-only variant with all anti-snowball rules at much stronger settings.
  */
@@ -39,14 +40,16 @@ const BRAINS = [
   { id: "planner", label: "Planner", horizon: 3, blunderRate: 0 },
 ] as const;
 
-function competitors(jitterTicks: number): Competitor[] {
+function competitors(jitterTicks: number, centered = false): Competitor[] {
+  // Centered jitter keeps each competitor's mean latency: the base drops by half the jitter range (not below 0).
+  const base = (ticks: number) => (centered ? Math.max(0, ticks - Math.floor(jitterTicks / 2)) : ticks);
   const list: Competitor[] = [];
   for (const b of BRAINS)
     for (const sp of SPEEDS) {
       const profile: AiProfile = {
         id: `${b.id}-${sp.id}`,
         label: `${b.label}, ${sp.label}`,
-        reactionTicks: sp.ticks,
+        reactionTicks: base(sp.ticks),
         reactionJitterTicks: jitterTicks,
         horizon: b.horizon,
         blunderRate: b.blunderRate,
@@ -60,7 +63,7 @@ function competitors(jitterTicks: number): Competitor[] {
     profile: {
       id: "planner-240-noplan",
       label: "Planner, 240 ms, never plans ahead",
-      reactionTicks: 12,
+      reactionTicks: base(12),
       reactionJitterTicks: jitterTicks,
       horizon: 3,
       blunderRate: 0,
@@ -77,7 +80,8 @@ async function main() {
   const complexity = (positional[1] ?? "advanced") as BoardComplexity;
   const seeds = Array.from({ length: perSeed }, (_, i) => 5000 + i);
   const jitterMs = Number(process.argv.find((a) => a.startsWith("--jitter="))?.slice("--jitter=".length) ?? 0);
-  const comps = competitors(Math.round(jitterMs / 20));
+  const centered = process.argv.includes("--centered");
+  const comps = competitors(Math.round(jitterMs / 20), centered);
   const rulesArg = process.argv.find((a) => a.startsWith("--rules="))?.slice("--rules=".length);
   const keys = (rulesArg ?? "micro@0.1.0,micro-straight@0.1.0").split(",");
   const rulesets: ArcadeRules[] = keys.map((k) => {
@@ -134,7 +138,10 @@ async function main() {
       "after the competitor's decision latency, moving or stopped. Under a two-turn queue the second turn is " +
       "decided after the first has been sent (one decision at a time). " +
       (jitterMs > 0
-        ? `Each decision's latency varies: an extra 0–${jitterMs} ms, uniformly at random. `
+        ? centered
+          ? `Each decision's latency varies uniformly within ±${jitterMs / 2} ms of the competitor's nominal latency, so ` +
+            "the mean is unchanged (the 0 ms competitor cannot go below 0, so its mean rises by about a quarter of the range). "
+          : `Each decision's latency varies: an extra 0–${jitterMs} ms, uniformly at random. `
         : "Latencies are fixed. ") +
       "Scores are score shares (win 1, draw ½); win/draw/loss counts are given beside them.",
   );
