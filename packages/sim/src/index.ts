@@ -61,6 +61,10 @@ export interface GameRecord {
   /** Squares held by each competitor at half time (or at the end of a shorter game). */
   readonly halfA: number;
   readonly halfB: number;
+  /** Whether the game reached half time (otherwise halfA/halfB are the final counts). */
+  readonly reachedHalf: boolean;
+  /** Territory rules: which competitor suffered the game's first cut (squares lost to supply or a trail cut). */
+  readonly firstCut: "a" | "b" | null;
 }
 
 export interface PlayOptions {
@@ -94,6 +98,7 @@ export function playGame(
   const enclosed = [0, 0];
   const halfTick = Math.floor((s.durationTicks ?? maxTicks) / 2);
   let half: readonly number[] | null = null;
+  let firstCut: number | null = null;
   while (!s.result && s.tick < maxTicks) {
     if (s.tick === halfTick) half = [...s.counts];
     const queuedBefore = s.pieces.map((p) => p.queued);
@@ -103,10 +108,14 @@ export function playGame(
       if (p.queued !== null && p.queued !== queuedBefore[i]) second[i] = (second[i] as number) + 1;
     });
     for (const e of s.events) {
-      if (e.type === "cut") cutLoss[e.player] = (cutLoss[e.player] as number) + 1;
+      if (e.type === "cut") {
+        cutLoss[e.player] = (cutLoss[e.player] as number) + 1;
+        firstCut ??= e.player;
+      }
       if (e.type === "enclosed") enclosed[e.player] = (enclosed[e.player] as number) + 1;
     }
   }
+  const reachedHalf = half !== null;
   half ??= [...s.counts];
   const aSide = aIsCyan ? 0 : 1;
   const r = s.result;
@@ -129,6 +138,8 @@ export function playGame(
     enclosedB: enclosed[1 - aSide] as number,
     halfA: half[aSide] as number,
     halfB: half[1 - aSide] as number,
+    reachedHalf,
+    firstCut: firstCut === null ? null : firstCut === aSide ? "a" : "b",
   };
 }
 
@@ -270,7 +281,7 @@ export function pairedEffect(
     if (o) diffs.push(o[0] / o[1] - s / g);
   }
   const n = diffs.length;
-  if (n === 0) return { diff: 0, ci95: [0, 0], seeds: 0 };
+  if (n === 0) return { diff: Number.NaN, ci95: [Number.NaN, Number.NaN], seeds: 0 };
   const mean = diffs.reduce((t, x) => t + x, 0) / n;
   const rng = createRng(0xd1ff);
   const stats: number[] = [];
@@ -289,6 +300,7 @@ export function pairedEffect(
 
 /** "−37.4 pts [−45.0, −30.1]": a paired score change in percentage points. */
 export function fmtEffect(e: { diff: number; ci95: readonly [number, number] }): string {
+  if (Number.isNaN(e.diff)) return "n/a (no matched seeds)";
   const p = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(100 * x).toFixed(1)}`;
   return `${p(e.diff)} pts [${p(e.ci95[0])}, ${p(e.ci95[1])}]`;
 }

@@ -133,6 +133,7 @@ export async function roundRobin(
       enclosedB: g.enclosedA,
       halfA: g.halfB,
       halfB: g.halfA,
+      firstCut: g.firstCut === null ? null : g.firstCut === "a" ? "b" : "a",
       cyan: g.cyan === "a" ? "b" : "a",
     }));
   };

@@ -197,17 +197,21 @@ async function main() {
     eloGap(rr, "greedy-240", "random-240"),
   );
   const all = (rr: RoundRobin): GameRecord[] => rr.all();
+  // Rates use finished games only (games stopped by the harness budget are counted separately).
+  const done = (rr: RoundRobin): GameRecord[] => rr.all().filter((g) => !g.censored);
+  const share = (k: number, n: number) => (n ? `${pct(k / n)} (${k} of ${n})` : "n/a");
   metric("Cyan (southern start) score", (rr) =>
-    pct(all(rr).reduce((t, g) => t + (g.cyan === "a" ? g.scoreA : 1 - g.scoreA), 0) / all(rr).length),
+    pct(done(rr).reduce((t, g) => t + (g.cyan === "a" ? g.scoreA : 1 - g.scoreA), 0) / done(rr).length),
   );
-  metric("Draws", (rr) => pct(all(rr).filter((g) => !g.censored && g.scoreA === 0.5).length / all(rr).length));
+  metric("Draws", (rr) => pct(done(rr).filter((g) => g.scoreA === 0.5).length / done(rr).length));
   metric("Unfinished at the harness budget", (rr) => String(all(rr).filter((g) => g.censored).length));
   metric("Ended by 58/64 dominance", (rr) =>
-    pct(all(rr).filter((g) => g.reason === "dominance").length / all(rr).length),
+    pct(done(rr).filter((g) => g.reason === "dominance").length / done(rr).length),
   );
-  metric("Mean game length (s)", (rr) => (all(rr).reduce((t, g) => t + g.ticks, 0) / all(rr).length / 50).toFixed(1));
+  metric("Ended before half time", (rr) => pct(done(rr).filter((g) => !g.reachedHalf).length / done(rr).length));
+  metric("Mean game length (s)", (rr) => (done(rr).reduce((t, g) => t + g.ticks, 0) / done(rr).length / 50).toFixed(1));
   metric("Mean winning margin (squares)", (rr) =>
-    (all(rr).reduce((t, g) => t + Math.abs(g.squaresA - g.squaresB), 0) / all(rr).length).toFixed(1),
+    (done(rr).reduce((t, g) => t + Math.abs(g.squaresA - g.squaresB), 0) / done(rr).length).toFixed(1),
   );
   metric("Win rate of the 100 ms planner against the 240 ms planner", (rr) => {
     const s = h2h(rr, "planner-100", "planner-240");
@@ -237,10 +241,13 @@ async function main() {
   metric("Squares gained by enclosure per game (both players)", (rr) =>
     (all(rr).reduce((t, g) => t + g.enclosedA + g.enclosedB, 0) / all(rr).length).toFixed(1),
   );
-  metric("Comebacks: decided games won by the side behind at half time", (rr) => {
-    const led = all(rr).filter((g) => !g.censored && g.scoreA !== 0.5 && g.halfA !== g.halfB);
-    const back = led.filter((g) => g.halfA > g.halfB !== (g.scoreA === 1));
-    return pct(back.length / Math.max(1, led.length));
+  metric("Comebacks: decided games that reached half time with a leader, won by the side behind then", (rr) => {
+    const led = done(rr).filter((g) => g.reachedHalf && g.scoreA !== 0.5 && g.halfA !== g.halfB);
+    return share(led.filter((g) => g.halfA > g.halfB !== (g.scoreA === 1)).length, led.length);
+  });
+  metric("Decided games with a cut, lost by the side cut first", (rr) => {
+    const cut = done(rr).filter((g) => g.firstCut !== null && g.scoreA !== 0.5);
+    return share(cut.filter((g) => (g.firstCut === "a") === (g.scoreA === 0)).length, cut.length);
   });
   out.push("");
 
