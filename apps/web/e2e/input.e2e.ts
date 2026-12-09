@@ -306,12 +306,19 @@ async function run(browser: Browser) {
     await page.goto(BASE);
     check((await page.locator(".intro").count()) === 1, "a first visit opens How to play");
     check((await page.locator(".intro-step canvas").count()) === 5, "How to play shows five steps");
-    const drawn = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLCanvasElement>(".intro-step canvas")].every((c) => {
-        const d = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data;
-        return !!d && d.some((v, i) => i % 4 === 3 && v > 0);
-      }),
-    );
+    // Each loop fades in from transparent, so wait (up to 3 s) for every board to show pixels.
+    const drawn = await page
+      .waitForFunction(
+        () =>
+          [...document.querySelectorAll<HTMLCanvasElement>(".intro-step canvas")].every((c) => {
+            const d = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data;
+            return !!d && d.some((v, i) => i % 4 === 3 && v > 0);
+          }),
+        undefined,
+        { timeout: 3000 },
+      )
+      .then(() => true)
+      .catch(() => false);
     check(drawn, "every step's board is drawn");
     await page.getByRole("button", { name: "Play", exact: true }).first().click();
     check((await page.locator("canvas.board").count()) === 1, "Play opens the game");
