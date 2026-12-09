@@ -6,6 +6,7 @@ import {
   type Direction,
   deriveSeed,
   directionBetween,
+  distancesFrom,
   exits,
   NEUTRAL,
   opposite,
@@ -31,6 +32,8 @@ export interface OptionForecast {
   readonly margin: number;
   /** Own squares the opponent can reach first at the end of the horizon. */
   readonly exposedAfter: number;
+  /** Average path steps between the two pieces over the horizon: low means marking the opponent's piece. */
+  readonly meanGap: number;
 }
 
 export interface ForecastOptions {
@@ -40,6 +43,8 @@ export interface ForecastOptions {
   readonly seed: number;
   /** How `player` continues after the choice (default: the advanced profile). */
   readonly continuation?: AiProfile;
+  /** The opponent's actual AI, when known (lessons): each play-out uses a clone, so forecasts match its play. */
+  readonly opponentAi?: ArcadeAi;
 }
 
 const other = (p: PlayerId): PlayerId => (1 - p) as PlayerId;
@@ -74,7 +79,7 @@ export function forecastOptions(s: ArcadeState, player: PlayerId, o: ForecastOpt
 function playOut(s0: ArcadeState, player: PlayerId, choice: Choice, o: ForecastOptions): OptionForecast {
   const s = cloneState(s0);
   const mine = new ArcadeAi(player, o.continuation ?? aiProfile("advanced"), deriveSeed(o.seed, 1));
-  const theirs = new ArcadeAi(other(player), o.opponent, deriveSeed(o.seed, 2));
+  const theirs = o.opponentAi?.clone() ?? new ArcadeAi(other(player), o.opponent, deriveSeed(o.seed, 2));
   return playChoiceOn(s, player, choice, o.horizonTicks, mine, theirs);
 }
 
@@ -100,7 +105,13 @@ export function playChoiceOn(
   let site = nextSite(s, player);
   const end = s.tick + ticks;
   let first: Command[] = choice === "stop" ? [{ type: "stop" }] : [{ type: "move", dir: choice }];
+  let gapTotal = 0;
+  let gapSamples = 0;
   while (!s.result && s.tick < end) {
+    if ((end - s.tick) % 10 === 0) {
+      gapTotal += distancesFrom(s.board, pieceOf(s, player).cell)[pieceOf(s, opp).cell] as number;
+      gapSamples++;
+    }
     if (!handedOver && choice !== "stop" && first.length === 0 && isDecisionPoint(s, site, player)) handedOver = true;
     site = nextSite(s, player);
     const own = handedOver ? mine.think(s) : first;
@@ -124,5 +135,6 @@ export function playChoiceOn(
     lostCells,
     margin: s.counts[player] - s.counts[opp] - startMargin,
     exposedAfter: exposed(s, player).length,
+    meanGap: gapSamples ? Math.round((10 * gapTotal) / gapSamples) / 10 : 0,
   };
 }

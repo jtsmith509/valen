@@ -141,6 +141,7 @@ export class LessonController {
       forecasts: forecastOptions(s, 0, {
         horizonTicks: FORECAST_TICKS,
         opponent: lessonProfile(this.run.lesson.prelude.amber.profile),
+        opponentAi: this.run.opponent,
         seed: s.tick,
       }),
       reach: reachMap(s),

@@ -186,3 +186,20 @@ describe("interceptor style", () => {
     expect(meanGap(styleProfile("interceptor"))).toBeLessThan(meanGap(styleProfile("raider")) - 0.5);
   });
 });
+
+describe("ArcadeAi.clone", () => {
+  it("continues exactly as the original would", () => {
+    const s = createMatch(MICRO_RULES_V0_1, generateBoard(9), { durationTicks: 1200 });
+    const a = new ArcadeAi(0, aiProfile("intermediate"), 3);
+    const b = new ArcadeAi(1, aiProfile("intermediate"), 4);
+    for (let i = 0; i < 300; i++) stepMatch(s, [a.think(s), b.think(s)] as [Command[], Command[]]);
+    const s2 = JSON.parse(JSON.stringify(s));
+    const a2 = a.clone();
+    const b2 = b.clone();
+    while (!s.result) {
+      stepMatch(s, [a.think(s), b.think(s)] as [Command[], Command[]]);
+      stepMatch(s2, [a2.think(s2), b2.think(s2)] as [Command[], Command[]]);
+    }
+    expect(stateHash(s2)).toBe(stateHash(s));
+  });
+});

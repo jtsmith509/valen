@@ -89,9 +89,16 @@ for (let seed = first; seed < first + count; seed++) {
     const lostRecently = recent.get(tick) ?? new Set<number>();
     const won = best.retakenCells.filter((c) => lostRecently.has(c)).length;
     if (won >= 3 && gap >= 3) tags.push(`both(${won})`);
+    // Marking: the best choice stays closest to Amber's piece, and a choice that runs off to claim more does worse.
+    const closest = Math.min(...outs.map((o) => o.meanGap));
+    const runner = rest.find(
+      (o) => o.gained + o.retaken > best.gained + best.retaken && o.meanGap > best.meanGap + 1.5,
+    );
+    if (best.meanGap === closest && best.meanGap <= 3 && runner && best.margin - runner.margin >= 3) tags.push("mark");
+    if (tags.includes("mark") && best.retaken >= 3) tags.push("raid-mark");
     if (tags.length === 0) continue;
     const fmt = (o: (typeof outs)[number]) =>
-      `${o.choice}: +${o.gained}n +${o.retaken}r -${o.lost} m${o.margin >= 0 ? "+" : ""}${o.margin}`;
+      `${o.choice}: +${o.gained}n +${o.retaken}r -${o.lost} m${o.margin >= 0 ? "+" : ""}${o.margin} g${o.meanGap}`;
     console.log(`${tags.join(",")}\tseed ${seed} tick ${tick}\t${outs.map(fmt).join(" | ")}`);
   }
 }

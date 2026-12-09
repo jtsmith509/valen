@@ -76,15 +76,26 @@ export const LESSONS: readonly Lesson[] = [
     "581:9379827ff48f3452",
   ),
   lesson(
+    "mark",
+    "Mark the raider",
+    "Defence that pays is marking Amber's piece: stay close, block its corridors and retake right behind it. Guarding your own squares from afar does not.",
+    "Improve your lead by at least 4 in the next 3 seconds.",
+    "A long run of empty squares is tempting. Where will Amber's piece be while you run?",
+    151,
+    436,
+    { kind: "gainMargin", ticks: 150, atLeast: 4 },
+    "436:a9bc8d6497fb4af9",
+  ),
+  lesson(
     "both",
     "Doing both",
-    "The best answer to a raid is often a raid of your own that also wins back what you lost.",
-    "Improve your lead by at least 7 in the next 3 seconds.",
-    "Amber has just taken squares from you. Which route wins them back while it raids?",
-    105,
-    1424,
-    { kind: "gainMargin", ticks: 150, atLeast: 7 },
-    "1424:ede739124ad1bf28",
+    "Strong players attack and defend at once: raid Amber's squares on a route that keeps your piece close to Amber's.",
+    "Improve your lead by at least 4 in the next 3 seconds.",
+    "Look for the route that retakes squares and stays near Amber's piece.",
+    149,
+    496,
+    { kind: "gainMargin", ticks: 150, atLeast: 4 },
+    "496:93342c52769f98aa",
   ),
 ];
 
@@ -101,6 +112,7 @@ export interface Demo {
 }
 
 /** The same defender on the same board, first against a weak player, then against a raider (seed from a search). */
+const DEMO_MARK_SEED = 300;
 export const DEMOS: readonly Demo[] = [
   {
     id: "defender-vs-beginner",
@@ -120,6 +132,16 @@ export const DEMOS: readonly Demo[] = [
     board: { seed: 207, complexity: "advanced" },
     cyan: { profile: "defender", seed: 208 },
     amber: { profile: "raider", seed: 209 },
+    ticks: 3000,
+  },
+  {
+    id: "marker-vs-raider",
+    title: "Raider + marking vs Raider",
+    caption: "Cyan raids too, but keeps its piece close to Amber's: it blocks Amber and retakes right behind it.",
+    rules: "micro-slow@0.1.0",
+    board: { seed: DEMO_MARK_SEED, complexity: "advanced" },
+    cyan: { profile: "raider-chase", seed: DEMO_MARK_SEED + 1 },
+    amber: { profile: "raider", seed: DEMO_MARK_SEED + 2 },
     ticks: 3000,
   },
 ];

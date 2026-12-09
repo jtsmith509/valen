@@ -168,6 +168,16 @@ export class ArcadeAi {
     this.rng = createRng(seed);
   }
 
+  /** An independent copy that will make exactly the same decisions from here (for coach forecasts). */
+  clone(): ArcadeAi {
+    const c = new ArcadeAi(this.player, this.profile, this.rng.state());
+    c.decision = this.decision && { ...this.decision };
+    c.next = this.next && { ...this.next };
+    c.avoid = this.avoid && { ...this.avoid };
+    c.leadTicks = this.leadTicks;
+    return c;
+  }
+
   /** Commands to issue for the coming tick. Never mutates `s`. */
   think(s: ArcadeState): Command[] {
     if (s.result) return [];

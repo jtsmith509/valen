@@ -57,7 +57,9 @@ export interface LessonRun {
 
 /** Profile by id: style ids (defender, raider, balanced) or menu ids (beginner … expert). */
 export function lessonProfile(id: string): AiProfile {
-  return ["defender", "raider", "balanced"].includes(id) ? styleProfile(id) : aiProfile(id);
+  // The raider that also marks the opposing piece (decision 0013's finding): the raider with chase 0.6.
+  if (id === "raider-chase") return { ...styleProfile("raider"), id, label: "Raider + marking", chaseWeight: 0.6 };
+  return ["defender", "raider", "balanced", "interceptor"].includes(id) ? styleProfile(id) : aiProfile(id);
 }
 
 /** Plays the prelude and returns the lesson position with Amber's AI ready to continue. */

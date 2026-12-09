@@ -210,14 +210,15 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
                 <li key={String(o.choice)}>
                   <button type="button" onClick={() => choose(o)}>
                     <strong>{o.choice === "stop" ? "■ Hold" : ARROWS[o.choice]}</strong> {optionLine(o)}
-                    {o.exposedAfter > 0 ? ` · ${o.exposedAfter} of yours exposed after` : ""}
+                    {` · ${o.meanGap} steps from Amber on average`}
                   </button>
                 </li>
               ))}
             </ul>
             <p className="legend">
               Dots: who reaches each square first (white: too close to call). Dashed amber: your squares Amber gets to
-              first. Dashed cyan: Amber's squares you get to first.
+              first. Dashed cyan: Amber's squares you get to first. Few steps from Amber means you are marking its
+              piece.
             </p>
           </>
         )}
