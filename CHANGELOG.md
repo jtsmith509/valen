@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Player name: Blue
+
+- The player's side is called **Blue** everywhere it is named: game, How to play, lessons, agent CLI, sim output
+  and the living docs (Josh, 2026-12-09). The colour is unchanged. Historical experiment reports and reviews keep
+  the old name.
+
 ### Lessons step by step (decision 0017)
 
 - Lessons now start with a Basics chapter: six one-idea steps on tiny boards (your piece, claim squares,

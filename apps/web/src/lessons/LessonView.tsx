@@ -345,7 +345,7 @@ function TacticsPanel({
       {demo && s.result && (
         <p className="result">
           {s.result.winner === 0
-            ? `Cyan (${role(demo.cyan.profile)}) wins`
+            ? `Blue (${role(demo.cyan.profile)}) wins`
             : s.result.winner === 1
               ? `Amber (${role(demo.amber.profile)}) wins`
               : "Draw"}

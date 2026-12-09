@@ -198,7 +198,7 @@ function otherDegree(masks: number[], group: Edge[], cell: number): number {
   return (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1);
 }
 
-/** Cyan starts in the southern half; Amber at the 180-degree image. */
+/** Blue starts in the southern half; Amber at the 180-degree image. */
 function chooseStarts(rng: Rng, b: Board, minDistance: number): [number, number] | null {
   const candidates: number[] = [];
   for (let c = 0; c < cellCount(b); c++) {
@@ -252,7 +252,7 @@ function carveSymmetricDfs(
  * Hub board (experimental): each quadrant is carved on its own (symmetric DFS, extra loops, braided), then the
  * quadrants are joined by exactly one gate edge between north-west and north-east, one between north-west and
  * south-west, and their 180-degree images. Every quadrant therefore has two gates, and holding a gate guards a
- * whole side of a quadrant. Cyan starts in a southern quadrant, Amber in the opposite one.
+ * whole side of a quadrant. Blue starts in a southern quadrant, Amber in the opposite one.
  */
 function buildHubCandidate(rng: Rng, seed: number, width: number, height: number, profile: ComplexityProfile) {
   const dims = { width, height };

@@ -112,7 +112,7 @@ export function IntroView({
           Claim more of the board than <span className="amber">Amber</span>.
         </h1>
         <p>
-          You are the <span className="cyan">cyan</span> piece. Slide along the paths, claim squares and take back
+          You are the <span className="cyan">blue</span> piece. Slide along the paths, claim squares and take back
           Amber's. {length}.
         </p>
       </section>

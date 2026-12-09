@@ -3,10 +3,10 @@ import { type Direction, opposite } from "./directions.js";
 import { type ArcadeRules, type JunctionDefault, plateauIndex } from "./rules.js";
 import { enclosedCells, unsuppliedCells } from "./territory.js";
 
-/** 0 = Cyan, 1 = Amber. */
+/** 0 = Blue, 1 = Amber. */
 export type PlayerId = 0 | 1;
 export const NEUTRAL = -1;
-export const PLAYER_NAMES = ["Cyan", "Amber"] as const;
+export const PLAYER_NAMES = ["Blue", "Amber"] as const;
 
 export type Command =
   | { readonly type: "move"; readonly dir: Direction }

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 /**
- * Lesson curator (decision 0014): plays AI games on candidate boards and, at Cyan's decision points, plays every
- * choice out for real (Amber by the lesson opponent, Cyan continued by the advanced AI). It prints positions where
+ * Lesson curator (decision 0014): plays AI games on candidate boards and, at Blue's decision points, plays every
+ * choice out for real (Amber by the lesson opponent, Blue continued by the advanced AI). It prints positions where
  * one kind of choice clearly beats the others, for each lesson theme. A person picks from the list; the chosen
  * position is frozen in packages/coach/src/lessons-data.ts.
  *
@@ -45,14 +45,14 @@ const first = Number(process.argv[2] ?? 100);
 const count = Number(process.argv[3] ?? 20);
 const complexity = (process.argv[4] ?? "advanced") as BoardComplexity;
 for (let seed = first; seed < first + count; seed++) {
-  // Find Cyan's decision points in the prelude game itself.
+  // Find Blue's decision points in the prelude game itself.
   const l0 = lessonAt(seed, complexity, 0);
   const s = createMatch(getRuleset(RULES) as never, generateBoard(seed, { complexity }), { durationTicks: null });
   const cyan = new ArcadeAi(0, lessonProfile(l0.prelude.cyan.profile), l0.prelude.cyan.seed);
   const amber = new ArcadeAi(1, lessonProfile(l0.prelude.amber.profile), l0.prelude.amber.seed);
   let site = -1;
   const points: number[] = [];
-  const takenFromCyan = new Map<number, number>(); // cell -> tick Amber took it from Cyan
+  const takenFromCyan = new Map<number, number>(); // cell -> tick Amber took it from Blue
   const recent = new Map<number, Set<number>>();
   while (s.tick < 1500 && !s.result) {
     if (s.tick >= 300 && isDecisionPoint(s, site, 0) && legalChoices(s, 0).length >= 3) {
@@ -85,7 +85,7 @@ for (let seed = first; seed < first + count; seed++) {
     if (stop && mover && mover.lost >= 3 && stop.lost === 0) tags.push("walls");
     if (stop && best.choice !== "stop" && best.retaken >= 2 && best.margin - stop.margin >= 5)
       tags.push("raid-or-guard");
-    // Doing both: the best choice wins back squares Amber took from Cyan in the last 5 s.
+    // Doing both: the best choice wins back squares Amber took from Blue in the last 5 s.
     const lostRecently = recent.get(tick) ?? new Set<number>();
     const won = best.retakenCells.filter((c) => lostRecently.has(c)).length;
     if (won >= 3 && gap >= 3) tags.push(`both(${won})`);

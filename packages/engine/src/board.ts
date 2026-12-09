@@ -8,7 +8,7 @@ export interface Board {
   readonly width: number;
   readonly height: number;
   readonly masks: readonly number[];
-  /** Symmetric starting cells: index 0 = Cyan, 1 = Amber. */
+  /** Symmetric starting cells: index 0 = Blue, 1 = Amber. */
   readonly starts: readonly [number, number];
   /** Provenance for replay compatibility (spec 10.3). */
   readonly seed: number;

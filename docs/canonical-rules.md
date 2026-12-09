@@ -8,7 +8,7 @@ This file describes the rules the code actually enforces. The machine-readable s
 | Setting | Value |
 | --- | --- |
 | Panel | 8×8, one panel |
-| Pieces | 1 per player (Cyan = player 0, Amber = player 1) |
+| Pieces | 1 per player (Blue = player 0, Amber = player 1) |
 | Simulation tick | 20 ms |
 | Square traversal | 6 ticks (120 ms) |
 | Match length | 6,000 ticks (120 s) by default; each match can choose its own limit or none (see "Time limit") |
