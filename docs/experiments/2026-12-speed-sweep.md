@@ -53,14 +53,45 @@ Games get longer as pieces slow: 90 s on average under the standard rules, 106 s
    of games. The edge collapses only at 240 ms, where a square takes about as long as the slower bot's reaction.
    For bots the threshold is "square time at least the slower player's reaction time"; for people that suggests
    something near 240 ms, but where exactly is a hands-on question.
-2. **Slower pieces with the two-turn queue are the most robust option found so far.** The reflex edge is gone on
-   every board type and, unlike slower pieces alone, it stays gone with latency jitter (49% vs 84%). Planning value
-   is kept.
+2. **Slower pieces with the two-turn queue are the most robust option found so far, within the tested bots and
+   boards.** With fixed latencies the queue adds little to slower pieces; it matters once latencies vary. The
+   follow-up below compares the two directly: the queue reduces the edge on advanced boards with either jitter
+   model and on beginner boards with centered jitter, but it does not remove it everywhere (the faster planner
+   still wins 60% on beginner boards with 0–60 ms jitter).
 3. **The speed ramp brings the reflex race back.** Most of a game is played in the faster plateaus, so the ramp
    behaves like the 160–200 ms rules. A ramp would have to stay at or below about 240 ms per square to keep the
    benefit, which leaves little room to speed up.
 4. Bots cannot say which speed feels best. The trade is excitement against fairness between players of different
    reaction speeds.
+
+## Follow-up after full review 3: slower pieces with and without the queue
+
+Full review 3 pointed out that the jitter model (an extra 0–60 ms per decision) also raises both bots' mean latency
+toward the 240 ms square time, and that only advanced boards had been tested with jitter. This follow-up compares
+`micro-slowqueue` directly against `micro-slow` (paired, same seeds), adds **centered** jitter (±40 ms around each
+bot's nominal latency, so means are unchanged; `--centered`), and covers beginner and expert boards. 100 seeds on
+advanced boards, 40 on beginner and expert. Raw tables: [advanced, 0–60 ms](slow-vs-slowqueue-advanced-j60.md),
+[advanced, ±40 ms](slow-vs-slowqueue-advanced-c80.md), [beginner, 0–60 ms](slow-vs-slowqueue-beginner-j60.md),
+[beginner, ±40 ms](slow-vs-slowqueue-beginner-c80.md), [expert, ±40 ms](slow-vs-slowqueue-expert-c80.md).
+
+Faster planner (100 ms) against the slower one (240 ms): win rate under slow / slow + queue, and the paired change
+in its score share from adding the queue.
+
+| Board, latency model | Slow | Slow + queue | Paired change from the queue |
+| --- | ---: | ---: | --- |
+| Advanced, 0–60 ms jitter | 84% | 49% | −28.0 pts [−39.0, −17.0] |
+| Advanced, ±40 ms (same mean) | 74% | 47% | −18.5 pts [−28.5, −9.0] |
+| Beginner, 0–60 ms jitter | 75% | 60% | −8.8 pts [−22.5, +6.3] |
+| Beginner, ±40 ms (same mean) | 75% | 38% | −26.3 pts [−38.8, −12.5] |
+| Expert, ±40 ms (same mean) | 60% | 45% | −5.0 pts [−25.0, +15.0] |
+
+Planning value (planner against greedy, both 240 ms) does not change significantly with the queue in any of these
+runs (paired changes from −8.5 to +5.0 points, all intervals include zero).
+
+So the queue's benefit is real on advanced boards and survives matched-mean jitter, but its size depends on the
+board and the latency model, and on beginner boards with the original jitter model the change is not
+significant. "Removes the reflex edge" was too broad; "reduces it, most clearly on advanced boards" is what the
+runs support.
 
 ## Next (not decided)
 
