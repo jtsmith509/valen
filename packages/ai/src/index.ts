@@ -306,7 +306,9 @@ export class ArcadeAi {
    */
   private squareValue(s: ArcadeState, c: number, etaTicks: number): number {
     const w = this.profile.enemyWeight;
-    switch (squareStatus(s, this.player, c, s.tick + etaTicks)) {
+    // The engine resolves an entry on the step that ends at the arrival tick, judging the square at the tick
+    // before it (the step's own tick), so forecast for that tick.
+    switch (squareStatus(s, this.player, c, s.tick + etaTicks - 1)) {
       case "neutral":
         return 1;
       case "own":
@@ -369,7 +371,7 @@ export class ArcadeAi {
       const v = this.squareValue(s, c, eta);
       if (v <= 0) continue;
       gain += v;
-      const fortified = squareStatus(s, this.player, c, s.tick + eta) === "fortified";
+      const fortified = squareStatus(s, this.player, c, s.tick + eta - 1) === "fortified";
       if (fortified && !breached.has(c)) {
         breached.add(c); // first pass breaches it; a later pass in this plan can still take it
         addedBreach.push(c);
@@ -381,7 +383,7 @@ export class ArcadeAi {
     time += 1;
     const end = path[path.length - 1] as number;
     // When nothing is left to claim nearby, steer toward the closest unclaimed territory.
-    const territory = s.rules.territory ? this.territoryGain(s, claimed, opponentCell, secured) : 0;
+    const territory = s.rules.territory ? this.territoryGain(s, claimed, opponentCell, secured, end) : 0;
     let best = (gain + territory + 0.5 / (1 + (targetDist[end] ?? 64))) / time;
     if (depth > 1 && blockedAt < 0) {
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : from;
@@ -400,12 +402,21 @@ export class ArcadeAi {
   }
 
   /**
-   * Extra value a plan earns under a territory-weakness rule, beyond the squares it passes through: opposing
-   * squares it would cut off from supply, squares it would enclose, an opposing trail it would cut, and (under
-   * open trails) the value of banking its own provisional trail. Judged on the board as it would be after the
-   * plan's claims, with nothing else changing.
+   * Extra value a plan earns under a territory-weakness rule, beyond the squares it passes through, following the
+   * engine's transitions for the board as it would be after the plan (nothing else changing):
+   * - supply lines: opposing squares the plan cuts off, minus this player's own squares (claims included) that
+   *   would be cut off where the plan ends, plus squares of its own it relinks;
+   * - open trails: cutting the opponent's trail (each square valued by where the rule sends it, with the plan's
+   *   claims of those squares counted at their post-cut value), and banking its own trail;
+   * - enclosure: squares the plan would enclose.
    */
-  private territoryGain(s: ArcadeState, claimed: ReadonlySet<number>, opponentCell: number, secured: number): number {
+  private territoryGain(
+    s: ArcadeState,
+    claimed: ReadonlySet<number>,
+    opponentCell: number,
+    secured: number,
+    endCell: number,
+  ): number {
     const rule = s.rules.territory;
     if (!rule) return 0;
     const me = this.player;
@@ -413,18 +424,35 @@ export class ArcadeAi {
     const w = this.profile.enemyWeight;
     if (rule.kind === "trail") {
       let gain = 0;
-      const oppTrail = s.provisional.filter((p) => p === opp).length;
-      if (oppTrail > 0 && [...claimed].some((c) => s.provisional[c] === opp))
-        gain += oppTrail * (rule.lost === "cutter" ? 1 + w : 1);
+      const oppTrail: number[] = [];
+      s.provisional.forEach((p, c) => {
+        if (p === opp) oppTrail.push(c);
+      });
+      if (oppTrail.length > 0 && [...claimed].some((c) => s.provisional[c] === opp)) {
+        for (const c of oppTrail) {
+          // neutral: the opponent loses it; cutter: it becomes ours; revert: ours again if it was ours before.
+          const ours = rule.lost === "cutter" || (rule.lost === "revert" && s.prevOwner[c] === me);
+          gain += ours ? 1 + w : 1;
+          // The plan valued claiming this square as an enemy square, but the cut resolves first.
+          if (claimed.has(c)) gain -= w;
+        }
+      }
       gain += 0.5 * secured; // securing the trail is worth part of what it would cost to lose it
       return gain;
     }
     const owner = s.owner.slice();
     for (const c of claimed) owner[c] = me; // the plan never claims a protected home (see evaluate)
     if (rule.kind === "supply") {
-      const anchors = rule.anchor === "home" ? [s.board.starts[opp]] : [s.board.starts[opp], opponentCell];
-      const cut = unsuppliedCells(s.board, owner, opp, anchors).length;
-      return cut * (rule.delayTicks > 0 ? 0.5 : 1);
+      const factor = rule.delayTicks > 0 ? 0.5 : 1;
+      const anchorsOf = (p: PlayerId, piece: number) =>
+        rule.anchor === "home" ? [s.board.starts[p]] : [s.board.starts[p], piece];
+      const cut = unsuppliedCells(s.board, owner, opp, anchorsOf(opp, opponentCell)).length;
+      // Our own squares cut off where the plan ends: claims made there are erased, so they earn nothing.
+      let ownLoss = 0;
+      for (const c of unsuppliedCells(s.board, owner, me, anchorsOf(me, endCell)))
+        ownLoss += claimed.has(c) ? (s.owner[c] === opp ? w : 1) : 1;
+      const cutNow = unsuppliedCells(s.board, s.owner, me, anchorsOf(me, pieceOf(s, me).cell)).length;
+      return (cut + cutNow - ownLoss) * factor;
     }
     let gain = 0;
     for (const c of enclosedCells(s.board, owner, me, rule, [opponentCell])) gain += owner[c] === opp ? w : 1;

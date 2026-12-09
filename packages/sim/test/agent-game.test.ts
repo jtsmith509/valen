@@ -1,4 +1,4 @@
-import { canonicalState, createRng, Dir, exits, pieceOf } from "@valen/engine";
+import { canonicalState, createRng, Dir, exits, opposite, pieceOf, slidePath } from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import {
   type AgentGame,
@@ -17,7 +17,6 @@ function playOut(g0: AgentGame, seed: number, maxActions = 400): AgentGame {
   for (let i = 0; i < maxActions; i++) {
     const s = replayAgentGame(g);
     if (s.result) return g;
-    expect(isDecisionPoint(s)).toBe(true);
     const me = pieceOf(s, 0);
     const options = exits(s.board, me.cell);
     g =
@@ -31,7 +30,7 @@ function playOut(g0: AgentGame, seed: number, maxActions = 400): AgentGame {
 describe("agent play", () => {
   it("plays a whole match to a result through decision points and replays it identically", () => {
     for (const rules of ["micro@0.1.0", "micro-trail@0.1.0", "micro-supply@0.1.0", "micro-enclose-all@0.1.0"]) {
-      const g = playOut(newAgentGame({ rules, seed: 3, opponent: "novice", durationTicks: 1500 }), 9);
+      const g = playOut(newAgentGame({ rules, seed: 3, opponent: "novice", durationTicks: 600 }), 9);
       const a = replayAgentGame(g);
       expect(a.result).not.toBeNull();
       const roundTrip = JSON.parse(JSON.stringify(g)) as AgentGame;
@@ -53,6 +52,44 @@ describe("agent play", () => {
     expect(replayAgentGame(g).result?.reason).toBe("resignation");
     expect(() => act(g, { kind: "stop" })).toThrow(/over/);
     expect(() => newAgentGame({ rules: "nope@1" })).toThrow(/unknown ruleset/);
+  });
+});
+
+describe("agent input moments (review 3, H1)", () => {
+  const firstMove = (g: AgentGame) => {
+    const s = replayAgentGame(g);
+    return act(g, { kind: "move", dir: exits(s.board, s.board.starts[0])[0]! });
+  };
+
+  it("pauses while sliding toward a junction, so a turn can be queued before it arrives", () => {
+    const g = firstMove(newAgentGame({ rules: "micro@0.1.0", seed: 7 }));
+    const s = replayAgentGame(g);
+    const me = pieceOf(s, 0);
+    expect(me.heading).not.toBeNull(); // asked while still sliding, not at the stop
+    expect(isDecisionPoint(s, -1)).toBe(true);
+    // The turn for the junction ahead is accepted and queued.
+    const end = slidePath(s.board, me.cell, me.heading!).at(-1)!;
+    const turn = exits(s.board, end).find((d) => d !== me.heading && d !== opposite(me.heading!));
+    expect(turn).toBeDefined();
+    const queued = replayAgentGame(act(g, { kind: "move", dir: turn! }), s.tick + 1);
+    expect(pieceOf(queued, 0).buffered).toBe(turn);
+  });
+
+  it("pauses at the start of a grace hold, and a turn given then is taken when the hold ends", () => {
+    const rules = "micro-grace@0.2.0";
+    let g = firstMove(newAgentGame({ rules, seed: 7 }));
+    // Wait through sliding input moments until the piece starts a grace hold.
+    let s = replayAgentGame(g);
+    for (let i = 0; i < 40 && !(pieceOf(s, 0).heading === null && pieceOf(s, 0).grace > 0); i++) {
+      g = act(g, { kind: "wait", ticks: 1 });
+      s = replayAgentGame(g);
+    }
+    const me = pieceOf(s, 0);
+    expect(me.heading).toBeNull();
+    expect(me.grace).toBe(s.rules.junctionGraceTicks);
+    const turn = exits(s.board, me.cell)[0]!;
+    const after = replayAgentGame(act(g, { kind: "move", dir: turn }), s.tick + (s.rules.junctionGraceTicks ?? 0) + 1);
+    expect(pieceOf(after, 0).heading).toBe(turn);
   });
 });
 

@@ -21,8 +21,12 @@ words. You are always Cyan (`@`, squares `c`); the AI is Amber (`%`, squares `a`
 
 - **Stopped** (at the start, at a junction without a queued turn, or after a collision): give the direction to
   start moving.
-- **Just entered a junction while sliding**: the output names the next junction ahead. A direction now is the turn
-  to take there (it is queued). The opposite of your heading reverses at once. `wait` lets the piece carry on.
+- **A grace hold has just begun** (rulesets with a junction grace pause): the piece waits at the junction for the
+  hold; a direction now is taken when the hold ends.
+- **Sliding toward a new junction or stop**: right after you start moving, pass a junction or take a turn, the
+  output names the next junction ahead. A direction now is the turn to take there (it is queued); this is the
+  earliest moment that turn can be given. The opposite of your heading reverses at once. `wait` lets the piece
+  carry on.
 
 `wait [ticks]` lets time pass (50 ticks = 1 s; default 25) and then asks again at the next decision point.
 

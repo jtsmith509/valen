@@ -15,7 +15,9 @@ import {
   pieceOf,
   RULESETS,
   slidePath,
+  squareStatus,
   stepMatch,
+  ticksToEnter,
 } from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import { AI_PROFILES, type AiProfile, ArcadeAi, aiProfile, resolveAiProfileId } from "../src/index.js";
@@ -366,4 +368,78 @@ describe("AI planning under territory rules (Codex review of PR 11)", () => {
     };
     expect(value(RULESETS["micro-trail@0.1.0"]!)).toBeCloseTo(value(MICRO_RULES_V0_1), 9);
   });
+});
+
+describe("territory forecasts follow the engine (review 3, H2)", () => {
+  const corridor = (n: number, starts: [number, number]): Board => ({
+    width: n,
+    height: 1,
+    masks: Array.from({ length: n }, (_, i) => (i > 0 ? Dir.W : 0) | (i < n - 1 ? Dir.E : 0)),
+    starts,
+    seed: 0,
+    generatorVersion: "test",
+    complexity: "beginner",
+  });
+  const profile: AiProfile = { ...aiProfile("advanced"), reactionTicks: 0, horizon: 1, blunderRate: 0 };
+  const evaluate = (ai: ArcadeAi, ...args: unknown[]) =>
+    (ai as unknown as { evaluate: (...a: unknown[]) => number }).evaluate(...args);
+
+  it("supply lines: claims made while cut off from home are worth nothing unless the piece anchors them", () => {
+    // Corridor 0..5: Cyan's home 0, neutral square 1 between it and Cyan's piece at 2, Amber at home 5.
+    const value = (key: string) => {
+      const s = createMatch({ ...RULESETS[key]!, dominanceCells: 6 }, corridor(6, [0, 5]));
+      pieceOf(s, 0).cell = 2;
+      return evaluate(new ArcadeAi(0, profile, 1), s, 2, Dir.E, 1, new Set(), new Set(), 5, new Array(6).fill(64), 0, 0, 0);
+    };
+    const instant = value("micro-supply@0.1.0");
+    const piece = value("micro-supply-piece@0.1.0");
+    expect(instant).toBeLessThan(0.1);
+    expect(piece).toBeGreaterThan(0.5);
+  });
+
+  it("open trails: cutting a trail under revert values the squares that come back", () => {
+    // Corridor 0..5, Cyan at 1, Amber's provisional trail on 3 and 4 (3 was Cyan's before), Amber at 5.
+    const value = (key: string) => {
+      const s = createMatch({ ...RULESETS[key]!, dominanceCells: 6 }, corridor(6, [1, 5]));
+      for (const c of [3, 4]) {
+        s.owner[c] = 1;
+        s.provisional[c] = 1;
+      }
+      s.prevOwner[3] = 0;
+      s.counts = [1, 3];
+      return evaluate(new ArcadeAi(0, profile, 1), s, 1, Dir.E, 1, new Set(), new Set(), 5, new Array(6).fill(64), 0, 0, 0);
+    };
+    expect(value("micro-trail-revert@0.1.0")).toBeGreaterThan(value("micro-trail@0.1.0"));
+    expect(value("micro-trail-steal@0.1.0")).toBeGreaterThan(value("micro-trail-revert@0.1.0"));
+  });
+});
+
+describe("arrival forecasts match the engine at shield and fortify boundaries (review 3, M5)", () => {
+  const masks = [Dir.E, Dir.E | Dir.W, Dir.E | Dir.W, Dir.W];
+  const board: Board = { width: 4, height: 1, masks, starts: [1, 3], seed: 0, generatorVersion: "test", complexity: "beginner" };
+  for (const key of ["micro-shield@0.1.0", "micro-fortify@0.1.0"]) {
+    it(`${key}: the AI's forecast for an adjacent enemy square agrees with what the engine does`, () => {
+      const rules = { ...RULESETS[key]!, dominanceCells: 4 };
+      const boundary = rules.shieldTicks ?? rules.fortify!.afterTicks;
+      for (let start = boundary - 10; start <= boundary + 2; start++) {
+        const s = createMatch(rules, board);
+        s.tick = start;
+        s.owner[2] = 1;
+        s.claimedAt[2] = 0;
+        s.counts = [1, 2];
+        const ai = new ArcadeAi(0, { ...aiProfile("advanced"), reactionTicks: 0 }, 1) as unknown as {
+          squareValue: (s: ArcadeState, c: number, eta: number) => number;
+        };
+        const eta = ticksToEnter(s, 0, 2);
+        const forecast = ai.squareValue(s, 2, eta);
+        stepMatch(s, [[{ type: "move", dir: Dir.E }], []]);
+        while (pieceOf(s, 0).cell !== 2 && pieceOf(s, 0).heading !== null) stepMatch(s, [[], []]);
+        const status = squareStatus(s, 0, 2);
+        // Shielded: the engine leaves it Amber's and the AI should see no value. Fortified: the first pass only
+        // breaches it, which the AI values at half.
+        if (key.includes("shield")) expect(forecast > 0, `start ${start}`).toBe(s.owner[2] === 0);
+        else expect(forecast < (aiProfile("advanced").enemyWeight ?? 1), `start ${start}`).toBe(status === "breached-by-me");
+      }
+    });
+  }
 });

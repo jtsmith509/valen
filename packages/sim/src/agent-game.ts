@@ -89,13 +89,27 @@ export function liveTick(g: AgentGame, nowMs: number): number {
   return Math.max(0, Math.floor((nowMs - g.live.startedAtMs) / (tickMs * g.live.slowdown)));
 }
 
-/** Whether the agent should be asked for a decision now: its piece is stopped, or just entered a junction. */
-export function isDecisionPoint(s: ArcadeState): boolean {
+/**
+ * Where the agent's piece will next have to decide: the junction or stop ahead while sliding (-1 when stopped).
+ * A change in it while sliding is a fresh input moment: the agent can give the turn for that junction in advance.
+ */
+function nextSite(s: ArcadeState): number {
+  const me = pieceOf(s, 0);
+  if (me.heading === null) return -1;
+  return slidePath(s.board, me.cell, me.heading).at(-1) ?? me.cell;
+}
+
+/**
+ * Whether the agent should be asked for a decision now, given where its piece was heading on the tick before:
+ * - it is stopped (no grace hold), or a grace hold has just begun (a turn given now is taken when it ends);
+ * - it is sliding toward a junction or stop it was not heading for a tick ago: just after starting from a stop,
+ *   passing a junction, or taking a turn. This is the earliest tick a turn for that junction can be given.
+ */
+export function isDecisionPoint(s: ArcadeState, previousSite?: number): boolean {
   if (s.result) return true;
   const me = pieceOf(s, 0);
-  if (me.heading === null) return me.grace === 0;
-  // Just entered a junction (three or more exits): the next junction ahead is a new decision.
-  return me.progress === 0 && exits(s.board, me.cell).length >= 3;
+  if (me.heading === null) return me.grace === 0 || me.grace === (s.rules.junctionGraceTicks ?? 0);
+  return previousSite !== undefined && nextSite(s) !== previousSite;
 }
 
 const toCommand = (a: AgentAction): Command | null =>
@@ -121,9 +135,11 @@ export function replayAgentGame(g: AgentGame, untilTick?: number): ArcadeState {
   const last = g.actions[g.actions.length - 1];
   const resumeAt = last ? last.tick + (last.kind === "wait" ? Math.max(1, last.ticks) : 1) : 0;
   const hardStop = untilTick ?? resumeAt + 60_000;
+  let previousSite: number | undefined;
   while (!s.result && s.tick < hardStop) {
-    if (untilTick === undefined && s.tick >= resumeAt && isDecisionPoint(s)) break;
+    if (untilTick === undefined && s.tick >= resumeAt && isDecisionPoint(s, previousSite)) break;
     const mine = (byTick.get(s.tick) ?? []).map(toCommand).filter((c): c is Command => c !== null);
+    previousSite = nextSite(s);
     stepMatch(s, [mine, ai.think(s)]);
   }
   return s;
