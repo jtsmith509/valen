@@ -16,7 +16,7 @@ Last updated: 2026-12-08 (Milestone 1).
 | Simulation harness: paired seeds, swapped sides, parallel workers with failure handling, tick budget with unfinished games reported apart, seed-clustered bootstrap intervals (one-sided bounds for sweeps), win/draw/loss, paired effects between rulesets, missed-decision and queue-use counts, latency jitter | `packages/sim` | `harness.test.ts` |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 135 passing (`pnpm test`), plus 20 browser checks (`pnpm e2e`).
+Test count: 135 passing (`pnpm test`), plus 22 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density).
 

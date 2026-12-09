@@ -52,6 +52,7 @@ function readInitialSetup(): MatchSetup {
     complexity: complexity && ["beginner", "advanced", "expert"].includes(complexity) ? complexity : "beginner",
     difficulty,
     rules: q.get("rules") ?? (q.get("junctions") === "straight" ? "micro-straight@0.1.0" : defaultRulesFor(difficulty)),
+    rulesChosen: q.has("rules") || q.get("junctions") === "straight",
     timeLimit: (parseTimeLimit(q.get("time")) ?? { value: DEFAULT_TIME_LIMIT }).value,
   };
 }
@@ -197,9 +198,10 @@ export function App() {
         seed: String(used.seed),
         board: used.complexity,
         ai: used.difficulty,
-        rules: used.rules,
         time: timeLimitParam(used.timeLimit),
       });
+      // Rules the player picked go in the link; otherwise the opponent's default applies when it is opened.
+      if (used.rulesChosen) q.set("rules", used.rules);
       try {
         window.history.replaceState(null, "", `?${q}`);
       } catch {
@@ -503,9 +505,8 @@ export function App() {
             {...settingProps}
             value={setup.difficulty}
             onChange={(e) => {
-              // Follow the opponent's default rules unless the player picked other rules themselves.
-              const followDefault = setup.rules === defaultRulesFor(setup.difficulty);
-              const rules = followDefault ? defaultRulesFor(e.target.value) : setup.rules;
+              // Follow the opponent's default rules unless the player picked rules themselves.
+              const rules = setup.rulesChosen ? setup.rules : defaultRulesFor(e.target.value);
               startMatch({ ...setup, difficulty: e.target.value, rules });
               afterSetting();
             }}
@@ -538,7 +539,7 @@ export function App() {
             {...settingProps}
             value={setup.rules}
             onChange={(e) => {
-              startMatch({ ...setup, rules: e.target.value });
+              startMatch({ ...setup, rules: e.target.value, rulesChosen: true });
               afterSetting();
             }}
           >

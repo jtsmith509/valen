@@ -19,8 +19,9 @@ difficulties, and chose to make them the default against the Beginner and Novice
 2. **Presets in the client:** 1, 2 (default), 3 and 5 minutes, and no limit. Untimed matches still end by
    dominance or resignation.
 3. **Easier defaults:** against Beginner and Novice the default rules are `micro-slow@0.1.0`; other opponents
-   default to `micro@0.1.0`. The Rules menu still offers every ruleset, and a choice the player made is kept
-   when the opponent changes. `micro-slow` stays labelled experimental: the default is a product choice for
+   default to `micro@0.1.0`. The Rules menu still offers every ruleset, and a choice the player made (in the menu or the link)
+   is kept when the opponent changes, even when it equals some opponent's default. The client tracks that
+   choice explicitly and only puts `rules=` in the link when the player picked them. `micro-slow` stays labelled experimental: the default is a product choice for
    easy play, not a ruling on competitive balance.
 
 ## Consequences

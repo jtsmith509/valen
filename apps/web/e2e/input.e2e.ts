@@ -176,6 +176,16 @@ async function run(browser: Browser) {
       (await rules.inputValue()) === "micro-queue2@0.1.0",
       "rules the player chose are kept when the opponent changes",
     );
+    // An explicit choice that equals some opponent's default is still a choice (Codex review, PR 9).
+    await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice`);
+    await rules.selectOption("micro@0.1.0");
+    for (const ai of ["expert", "novice"]) {
+      await menu(page, "Opponent").selectOption(ai);
+      await page.waitForTimeout(250);
+    }
+    check((await rules.inputValue()) === "micro@0.1.0", "a chosen standard ruleset survives Novice, Expert, Novice");
+    await page.reload();
+    check((await rules.inputValue()) === "micro@0.1.0", "a chosen ruleset is kept in the link across a reload");
     await page.close();
   }
 

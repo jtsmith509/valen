@@ -23,6 +23,8 @@ export interface MatchSetup {
   rules: string;
   /** Match time limit in seconds, or null for no limit. A match option: the ruleset is unchanged. */
   timeLimit: number | null;
+  /** Whether the player picked the rules (menu or URL). If not, the rules follow the opponent's default. */
+  rulesChosen: boolean;
 }
 
 /** Time-limit presets offered in the menu, in seconds (null = no limit). */
