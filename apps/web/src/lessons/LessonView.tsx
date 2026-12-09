@@ -205,70 +205,74 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
 
   return (
     <div className="app lessons">
-      <header className="topbar">
-        <div className="brand">
-          <span className="wordmark">LESSONS</span>
-          <span className="tagline">{chapter}</span>
+      <div className="lesson-side">
+        <header className="topbar">
+          <div className="brand">
+            <span className="wordmark">LESSONS</span>
+            <span className="tagline">{chapter}</span>
+          </div>
+          <button type="button" onClick={onExit}>
+            Back to play
+          </button>
+        </header>
+
+        <div className="lesson-nav">
+          <nav className="chapters" aria-label="Chapters">
+            {CHAPTERS.map((c) => (
+              <button
+                type="button"
+                key={c.kind}
+                className={c.kind === item.kind ? "current" : ""}
+                onClick={() => setIndex(ITEMS.findIndex((it) => it.kind === c.kind))}
+              >
+                {c.name}
+              </button>
+            ))}
+          </nav>
+          <nav className="steps" aria-label={`${chapter} steps`}>
+            {chapterItems.map(({ it, i }, n) => (
+              <button
+                type="button"
+                key={`${it.kind}-${itemTitle(it)}`}
+                className={i === index ? "current" : i < index ? "seen" : ""}
+                onClick={() => setIndex(i)}
+                aria-label={`${n + 1}. ${itemTitle(it)}`}
+                title={itemTitle(it)}
+              >
+                {n + 1}
+              </button>
+            ))}
+          </nav>
         </div>
-        <button type="button" onClick={onExit}>
-          Back to play
-        </button>
-      </header>
 
-      <nav className="chapters" aria-label="Chapters">
-        {CHAPTERS.map((c) => (
-          <button
-            type="button"
-            key={c.kind}
-            className={c.kind === item.kind ? "current" : ""}
-            onClick={() => setIndex(ITEMS.findIndex((it) => it.kind === c.kind))}
-          >
-            {c.name}
-          </button>
-        ))}
-      </nav>
-      <nav className="steps" aria-label={`${chapter} steps`}>
-        {chapterItems.map(({ it, i }, n) => (
-          <button
-            type="button"
-            key={`${it.kind}-${itemTitle(it)}`}
-            className={i === index ? "current" : i < index ? "seen" : ""}
-            onClick={() => setIndex(i)}
-            aria-label={`${n + 1}. ${itemTitle(it)}`}
-            title={itemTitle(it)}
-          >
-            {n + 1}
-          </button>
-        ))}
-      </nav>
+        {item.kind === "basic" ? (
+          <BasicPanel basics={basics} stepNo={stepNo} total={chapterItems.length} />
+        ) : (
+          <TacticsPanel ctl={ctl} item={item} details={details} setDetails={setDetails} input={input} />
+        )}
 
-      {item.kind === "basic" ? (
-        <BasicPanel basics={basics} stepNo={stepNo} total={chapterItems.length} />
-      ) : (
-        <TacticsPanel ctl={ctl} item={item} details={details} setDetails={setDetails} input={input} />
-      )}
-
-      <div className="coach buttons-row">
-        {status === "met" && hasNext && (
-          <button type="button" className="next" ref={nextRef} onClick={goNext}>
-            {nextLabel} →
-          </button>
-        )}
-        {status === "failed" && (
-          <button type="button" className="next" onClick={restart}>
-            Try again
-          </button>
-        )}
-        {status !== "failed" && (
-          <button type="button" onClick={restart}>
-            Start over (R)
-          </button>
-        )}
-        {item.kind !== "basic" && status === "pending" && hasNext && (
-          <button type="button" onClick={goNext}>
-            Skip
-          </button>
-        )}
+        <div className="coach buttons-row">
+          {status === "met" && hasNext && (
+            <button type="button" className="next" ref={nextRef} onClick={goNext}>
+              {nextLabel} →
+            </button>
+          )}
+          {status === "failed" && (
+            <button type="button" className="next" onClick={restart}>
+              Try again
+            </button>
+          )}
+          {status !== "failed" && (
+            <button type="button" onClick={restart}>
+              Start over (R)
+            </button>
+          )}
+          {item.kind !== "basic" && status === "pending" && hasNext && (
+            <button type="button" onClick={goNext}>
+              Skip
+            </button>
+          )}
+        </div>
       </div>
 
       <main className="board-wrap" ref={wrapRef} tabIndex={-1} {...gesture}>
@@ -298,8 +302,10 @@ function BasicPanel({ basics, stepNo, total }: { basics: BasicsController; stepN
       {timed && (
         <div className="race">
           <p className="race-label">
-            <span className="cyan">You: {s.counts[0]} squares</span> ·{" "}
-            <span className="amber">Amber: {s.counts[1]}</span>
+            <span className="cyan">
+              You: {s.counts[0]} {s.counts[0] === 1 ? "square" : "squares"}
+            </span>{" "}
+            · <span className="amber">Amber: {s.counts[1]}</span>
           </p>
           <div className="race-bar" aria-hidden="true">
             <div className="you" style={{ width: `${(100 * s.counts[0]) / all}%` }} />

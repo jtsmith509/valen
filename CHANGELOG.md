@@ -9,6 +9,11 @@
   Rules menu offers only the ramp, standard speed and slower pieces; links to other rulesets still open them.
 - How to play mentions that pieces start slow and speed up.
 
+### Lessons fit on one screen
+
+- Every lesson step fits the display without scrolling, on computers and phones; on wide screens the text sits
+  beside the board.
+
 ### Lessons step by step (decision 0017)
 
 - Lessons now start with a Basics chapter: six one-idea steps on tiny boards (your piece, claim squares,
