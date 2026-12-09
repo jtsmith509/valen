@@ -22,8 +22,15 @@ game into noise or into a race of reflexes?
 | `micro-enclose-all@0.1.0` | As above, for any squares, the opponent's included. |
 
 All eight pass the engine's mirrored-fairness property and the AI's mirrored-decision test. The AI was taught each
-rule: it values squares it would cut off from the opponent's supply, squares it would enclose, cutting the
-opponent's trail, and banking its own trail. It does not defend its own weak points deliberately.
+rule: it values squares it would cut off from the opponent's supply (and, since full review 3, discounts claims of
+its own that would be cut off where its plan ends, and credits relinking), squares it would enclose, cutting the
+opponent's trail (valuing each square by where the rule sends it), and banking its own trail. It does not defend
+its own weak points deliberately.
+
+**Revision (full review 3, 2026-12-09).** The first version of this report used an AI that credited claims the
+engine erases at once under supply lines and valued every trail-cut rule alike. With those forecasts corrected
+the ranking changed: piece-anchored supply now comes out ahead of open trails on advanced boards. The comeback
+measure was also tightened (below). All figures here are from the corrected run.
 
 ## Method
 
@@ -31,8 +38,10 @@ opponent's trail, and banking its own trail. It does not defend its own weak poi
   earlier experiments: planners at 0, 100, 240 and 500 ms reaction time, greedy and random players, sides swapped,
   intervals by bootstrap over seeds. 40 seeds per pairing on advanced boards, 30 on beginner and expert (fewer than
   earlier experiments because nine rulesets were compared; intervals are correspondingly wider).
-- New measures: squares lost to cuts and gained by enclosure per game, and **comebacks**: decided games won by the
-  side that was behind at half time.
+- New measures: squares lost to cuts and gained by enclosure per game; **comebacks**: of the decided games that
+  reached half time with one side ahead, the share won by the side behind then (games that ended before half
+  time are reported separately, not counted as non-comebacks); and of decided games with any cut, the share lost
+  by the side that suffered the first cut.
 - Raw tables: [advanced](territory-weakness-advanced.md), [beginner](territory-weakness-beginner.md),
   [expert](territory-weakness-expert.md).
 
@@ -44,63 +53,61 @@ greedy against random, both 240 ms.
 
 **Advanced boards (40 seeds)**
 
-| Ruleset | Reflex edge | Judgement | Route sense | Draws | Comebacks | Ended by dominance | Swing per game |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| standard | 759 | 70 | 920 | 3.2% | 6.9% | 43% | – |
-| supply | 9 | 70 | 26 | 52.6% | 25.0% | 2% | 1,383 lost |
-| supply-delay | 436 | -44 | 80 | 5.4% | 21.3% | 4% | 861 lost |
-| supply-piece | 255 | 80 | 564 | 3.4% | 20.0% | 8% | 471 lost |
-| **trail** | **89** | 127 | 319 | 2.8% | **22.0%** | 12% | 910 lost |
-| trail-revert | 382 | 89 | 407 | 0.3% | 3.3% | 75% | 325 lost |
-| trail-steal | 382 | 301 | 301 | 0.2% | 2.5% | 78% | 263 lost |
-| enclose | 920 | 137 | 920 | 1.6% | 7.2% | 44% | 24 enclosed |
-| enclose-all | 636 | 179 | 920 | 1.1% | 6.2% | 62% | 283 enclosed |
+| Ruleset | Reflex edge | Judgement | Route sense | Draws | Comebacks (of games led at half time) | Ended by dominance | Ended before half time | Cut first, then lost | Swing per game |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| standard | 759 | 70 | 920 | 3.2% | 10.3% (416 of 4022) | 43% | 32% | n/a | – |
+| supply | 117 | 179 | 108 | 20.8% | 24.5% (968 of 3952) | 5% | 3% | 58.7% | 1,025 lost |
+| supply-delay | 108 | -26 | 127 | 3.8% | 24.3% (1364 of 5612) | 6% | 3% | 58.7% | 736 lost |
+| supply-piece | 147 | 179 | 191 | 2.5% | 27.6% (1552 of 5618) | 10% | 6% | 57.5% | 480 lost |
+| trail | 269 | 35 | 228 | 2.5% | 24.9% (1360 of 5452) | 12% | 8% | 64.6% | 907 lost |
+| trail-revert | 301 | 215 | 407 | 0.3% | 8.1% (216 of 2666) | 76% | 56% | 69.0% | 324 lost |
+| trail-steal | 382 | 301 | 301 | 0.3% | 7.3% (162 of 2222) | 78% | 64% | 77.9% | 265 lost |
+| enclose | 920 | 137 | 920 | 1.6% | 11.2% (436 of 3878) | 44% | 35% | n/a | 24 enclosed |
+| enclose-all | 636 | 179 | 920 | 1.1% | 14.1% (378 of 2690) | 62% | 55% | n/a | 283 enclosed |
 
 **Beginner and expert boards (30 seeds each)**
 
 | Ruleset | Reflex edge (beg. / exp.) | Judgement | Route sense | Draws | Comebacks |
 | --- | --- | --- | --- | --- | --- |
-| standard | 382 / 920 | 0 / 207 | 920 / 920 | 4.0% / 1.7% | 8.0% / 7.9% |
-| supply | -12 / 58 | 0 / 0 | -47 / -12 | 56.7% / 40.0% | 23.6% / 22.8% |
-| supply-delay | 134 / 382 | 83 / -95 | 70 / 301 | 7.9% / 4.1% | 27.6% / 19.3% |
-| supply-piece | 280 / 301 | 120 / 241 | 280 / 585 | 3.2% / 2.9% | 23.1% / 16.7% |
-| **trail** | **47 / 191** | 108 / 147 | 147 / 458 | 3.8% / 2.0% | **31.3% / 16.9%** |
-| trail-revert | 280 / 920 | 70 / 207 | 325 / 920 | 0.6% / 0.4% | 3.2% / 3.4% |
-| trail-steal | 585 / 458 | 161 / 458 | 280 / 585 | 0.3% / 0.3% | 3.0% / 3.3% |
-| enclose | 585 / 920 | 58 / 120 | 585 / 920 | 2.1% / 1.4% | 6.8% / 7.5% |
-| enclose-all | 301 / 920 | 58 / 301 | 920 / 920 | 3.1% / 0.6% | 7.0% / 5.1% |
+| standard | 382 / 920 | 0 / 207 | 920 / 920 | 4.0% / 1.7% | 9.7% / 13.9% |
+| supply | 12 / 260 | 47 / 207 | 70 / 134 | 26.3% / 15.3% | 28.7% / 22.8% |
+| supply-delay | 191 / 458 | -120 / -12 | 134 / 35 | 4.2% / 3.7% | 29.1% / 20.8% |
+| supply-piece | 12 / 241 | 95 / 382 | 325 / 207 | 2.7% / 1.8% | 30.8% / 24.7% |
+| trail | 35 / 108 | 134 / 120 | 108 / 382 | 3.6% / 2.1% | 33.4% / 18.0% |
+| trail-revert | 207 / 920 | 161 / 241 | 325 / 920 | 0.3% / 0.5% | 5.6% / 9.0% |
+| trail-steal | 301 / 585 | 134 / 458 | 280 / 585 | 0.3% / 0.3% | 5.4% / 10.9% |
+| enclose | 585 / 920 | 58 / 120 | 585 / 920 | 2.1% / 1.4% | 8.5% / 14.5% |
+| enclose-all | 301 / 920 | 58 / 301 | 920 / 920 | 3.1% / 0.6% | 11.4% / 16.1% |
 
-Paired per-seed changes against the standard rules (advanced): open trails cut the 100 ms planner's score against
-the 240 ms planner by 36.3 points [−51.2, −22.5]; steal raises the planner's score against the greedy player by
-25.0 points [+8.8, +41.3] (revert +2.5, not significant). Full paired tables are in the raw files.
-
-These figures are from the re-run after the Codex review of PR 11, which fixed two AI planner errors: under open
-trails it credited banking value to claims made after returning to a banked square, and under supply lines it
-valued taking the opponent's protected home. The conclusions did not change; the main shifts were open trails'
-reflex edge 108 → 89 with judgement 80 → 127, supply-piece's reflex edge 407 → 255, and fewer draws under instant
-supply (65% → 53% on advanced boards).
+Paired per-seed changes against the standard rules (advanced), in the 100 ms planner's score against the 240 ms
+planner: supply −32.5 pts [−46.3, −20.0], supply-delay −33.8 [−48.8, −20.0], supply-piece −28.7 [−42.5, −15.0],
+open trails −16.3 [−28.7, −5.0], revert −13.8 [−25.0, −3.8], steal −8.8 [−18.8, +0.0]. Steal raises the planner's
+score against the greedy player by 25.0 points [+10.0, +40.0]. Full paired tables are in the raw files.
 
 ## Interpretation
 
-1. **Open trails (cut trail goes neutral) is the best fit.** On every board type it cuts the reflex edge sharply
-   (759 → 89 on advanced boards), roughly triples comebacks (7% → 22%, 31% on beginner boards), keeps draws low,
-   and keeps judgement and route sense meaningful. It produces exactly the tension Josh described: a long run grabs
-   more but is exposed until you get home, and crossing the opponent's open trail is a real opening.
-2. **Revert and steal make cuts too decisive.** Steal rewards judgement the most (planning value 161–458), but one
-   successful cut usually wins: three quarters of games end by dominance and comebacks drop below the standard
-   rules. Tension, but no recovery.
-3. **Instant supply lines break the game.** A cut-off piece loses each new square the moment it claims it, so cut
-   players are helpless: 40–57% draws and route sense near zero. The 1 s delay keeps comebacks but still flattens
-   route sense. **Supply to home or piece** is the healthy supply variant: comebacks ×2–3 and route sense kept,
-   though the reflex edge is still 255–301.
-4. **Enclosure adds a goal, not a weakness.** Neutral-only enclosure barely changes play; enclosing any squares
-   makes games shorter and more decisive without more comebacks.
-5. These are bots with simple, attack-minded heuristics and no deliberate defence, at 30–40 seeds. They show which
+1. **Supply to home or piece is now the strongest candidate.** It cuts the reflex edge on every board type
+   (759 → 147 on advanced boards, 382 → 12 on beginner, 920 → 241 on expert), keeps judgement and route sense
+   meaningful (179 and 191 on advanced), keeps draws low and roughly triples comebacks (10% → 28% of games led at
+   half time). The weakness it creates is a long branch: once its link back to your home or your piece is cut, it
+   is gone.
+2. **Open trails still help, but less than the first run showed.** With the corrected AI the reflex edge on
+   advanced boards is 269 (paired change −16 points), comebacks 25%, and judgement drops to 35. On beginner and
+   expert boards it does better (35 and 108). The earlier 108 on advanced boards came partly from the AI
+   misvaluing trail cuts.
+3. **Instant and delayed supply cut the edge too, at a cost.** Instant supply leaves 21% draws (down from about
+   half before the AI stopped making claims it would lose at once) and weak route sense (108); with the 1 s delay
+   the planner is no better than the greedy player (judgement −26). Piece-anchored supply keeps more of both.
+4. **Revert and steal make cuts too decisive.** Most games end by dominance (76–78%), over half before half time,
+   and the side cut first loses 69–78% of games with a cut (against 57–65% under the other cut rules). Steal
+   rewards judgement most, but comebacks fall below the standard rules.
+5. **Enclosure adds a goal, not a weakness.** It barely moves the reflex edge.
+6. These are bots with simple, attack-minded heuristics and no deliberate defence, at 30–40 seeds. They show which
    rules create swings and whether skill still decides games; they cannot say whether the tension feels good.
 
 ## Next (not decided)
 
-- Hands-on play of `micro-trail` and `micro-supply-piece` (all variants are in the playable build's Rules menu),
+- Hands-on play of `micro-supply-piece` and `micro-trail` (all variants are in the playable build's Rules menu),
   and Codex playtests through `pnpm agent` (`docs/agents/play-valen.md`).
 - Trail variations: lose only the part of the trail beyond the cut; bank only on home or on squares held for a few
   seconds; open trails combined with slower pieces.
