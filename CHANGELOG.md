@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fast speed ramp
+
+- Engine: experimental `micro-rush` (200 ms per square, 20 ms faster each plateau, full speed from plateau V)
+  and `micro-rushqueue` (the same with the two-turn queue). Experiment: docs/experiments/2026-12-fast-ramp.md.
+
 ### Slower pieces with neutral enclosure
 
 - Engine: two experimental rulesets, `micro-slow-enclose` (240 ms per square + enclosure of neutral squares) and
