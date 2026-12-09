@@ -5,6 +5,7 @@ import {
   createRng,
   type Direction,
   directionBetween,
+  distancesFrom,
   enclosedCells,
   exits,
   opposite,
@@ -43,6 +44,11 @@ export interface AiProfile {
   readonly buffersTurns: boolean;
   /** Value of reclaiming an enemy square relative to a neutral one. */
   readonly enemyWeight: number;
+  /**
+   * Defence (default 0, off): each plan is charged `defendWeight / 8` per own square (claims included) that the
+   * opponent's piece would be strictly closer to, in path steps, than this piece at the plan's end.
+   */
+  readonly defendWeight?: number;
 }
 
 export const AI_PROFILES: readonly AiProfile[] = [
@@ -87,6 +93,25 @@ export const AI_PROFILES: readonly AiProfile[] = [
 
 export const DEFAULT_AI_PROFILE_ID = "intermediate";
 
+/**
+ * Playing styles for the attack-and-defence lessons and experiments (decision 0013), all at the intermediate
+ * skill level so that comparing them measures style, not speed. Not offered as menu opponents.
+ */
+export const STYLE_PROFILES: readonly AiProfile[] = [
+  { id: "defender", label: "Defender", enemyWeight: 1.0, defendWeight: 1.5 },
+  { id: "raider", label: "Raider", enemyWeight: 2.5, defendWeight: 0 },
+  { id: "balanced", label: "Balanced", enemyWeight: 1.4, defendWeight: 0.6 },
+].map((p) => ({ ...p, reactionTicks: 8, horizon: 3, blunderRate: 0.03, buffersTurns: true }));
+
+/** A style profile, optionally at another skill level's timing. Unknown ids resolve to balanced. */
+export function styleProfile(
+  id: string,
+  timing: Partial<Pick<AiProfile, "reactionTicks" | "reactionJitterTicks" | "blunderRate" | "horizon">> = {},
+): AiProfile {
+  const base = STYLE_PROFILES.find((p) => p.id === id) ?? (STYLE_PROFILES[2] as AiProfile);
+  return { ...base, ...timing };
+}
+
 /** The profile id actually used for `id`: unknown ids resolve to the default, so callers can show the truth. */
 export function resolveAiProfileId(id: string | null | undefined): string {
   return AI_PROFILES.some((p) => p.id === id) ? (id as string) : DEFAULT_AI_PROFILE_ID;
@@ -123,6 +148,8 @@ export class ArcadeAi {
   private avoid: { cell: number; dir: Direction; untilTick: number } | null = null;
   /** Ticks from now until a plan being evaluated can start moving from its site. */
   private leadTicks = 0;
+  /** Path steps from the opponent's piece to every cell, while a choice is evaluated with a defence term. */
+  private opponentDist: number[] | null = null;
 
   constructor(
     readonly player: PlayerId,
@@ -271,6 +298,7 @@ export class ArcadeAi {
 
     const opponentCell = pieceOf(s, (1 - this.player) as PlayerId).cell;
     const targetDist = distanceToUnowned(s, this.player);
+    this.opponentDist = (this.profile.defendWeight ?? 0) > 0 ? distancesFrom(s.board, opponentCell) : null;
     let best: Plan | null = null;
     for (const d of options) {
       const v = this.evaluate(
@@ -384,7 +412,7 @@ export class ArcadeAi {
     const end = path[path.length - 1] as number;
     // When nothing is left to claim nearby, steer toward the closest unclaimed territory.
     const territory = s.rules.territory ? this.territoryGain(s, claimed, opponentCell, secured, end) : 0;
-    let best = (gain + territory + 0.5 / (1 + (targetDist[end] ?? 64))) / time;
+    let best = (gain + territory + 0.5 / (1 + (targetDist[end] ?? 64))) / time - this.exposure(s, claimed, end);
     if (depth > 1 && blockedAt < 0) {
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : from;
       const arriving = directionBetween(s.board, prev, end);
@@ -399,6 +427,18 @@ export class ArcadeAi {
     for (const c of added) claimed.delete(c);
     for (const c of addedBreach) breached.delete(c);
     return best;
+  }
+
+  /** Defence charge for ending a plan at `end`: own squares (claims included) the opponent is strictly closer to. */
+  private exposure(s: ArcadeState, claimed: ReadonlySet<number>, end: number): number {
+    const opp = this.opponentDist;
+    if (opp === null) return 0;
+    const mine = distancesFrom(s.board, end);
+    let exposed = 0;
+    s.owner.forEach((o, c) => {
+      if ((o === this.player || claimed.has(c)) && (opp[c] as number) < (mine[c] as number)) exposed++;
+    });
+    return ((this.profile.defendWeight ?? 0) * exposed) / 8;
   }
 
   /**

@@ -1,0 +1,127 @@
+import {
+  type ArcadeState,
+  type Command,
+  canonicalState,
+  createMatch,
+  exits,
+  generateBoard,
+  MICRO_RULES_V0_1,
+  mirrorState,
+  type PlayerId,
+  pieceOf,
+  stateHash,
+  stepMatch,
+} from "@valen/engine";
+import { describe, expect, it } from "vitest";
+import { AI_PROFILES, type AiProfile, ArcadeAi, aiProfile, STYLE_PROFILES, styleProfile } from "../src/index.js";
+
+/** Final-state digests recorded before the defence term existed: existing profiles must play exactly as before. */
+const GOLDEN: readonly (readonly [string, number, string])[] = [
+  ["beginner", 1, "1500:f7eca9b26d57a227"],
+  ["beginner", 2, "1177:099a10c4bf317c32"],
+  ["beginner", 3, "1500:987d58702050a89b"],
+  ["beginner", 4, "1271:5a789d8591e7d064"],
+  ["novice", 1, "1500:42503d47642a2aad"],
+  ["novice", 2, "1500:cf6021fb15cc7d63"],
+  ["novice", 3, "1500:88ac75d281555277"],
+  ["novice", 4, "1375:e2dc63493ec05459"],
+  ["intermediate", 1, "1500:b9f5a2c2d5c6918a"],
+  ["intermediate", 2, "1500:aef4c9d6a21c90c6"],
+  ["intermediate", 3, "1500:a10aaa99dfa9b677"],
+  ["intermediate", 4, "1500:4f6016904bee1570"],
+  ["advanced", 1, "1087:d402e3ec1b3bb636"],
+  ["advanced", 2, "1500:ba75d888d6b904fb"],
+  ["advanced", 3, "1500:6fde221178b2b458"],
+  ["advanced", 4, "1500:5b44ac21e9d81c9f"],
+  ["expert", 1, "1095:ed205eef7634ed5b"],
+  ["expert", 2, "1500:f774ffc123dea153"],
+  ["expert", 3, "1500:90f442225d30c09b"],
+  ["expert", 4, "1500:8f309f4daa16f642"],
+];
+
+function play(seed: number, a: AiProfile, b: AiProfile, ticks: number, sa = seed * 3 + 1, sb = seed * 3 + 2) {
+  const s = createMatch(MICRO_RULES_V0_1, generateBoard(seed), { durationTicks: ticks });
+  const x = new ArcadeAi(0, a, sa);
+  const y = new ArcadeAi(1, b, sb);
+  while (!s.result) stepMatch(s, [x.think(s), y.think(s)] as [Command[], Command[]]);
+  return s;
+}
+
+/** BFS steps from a cell along paths. */
+function steps(s: ArcadeState, from: number): number[] {
+  const d = new Array<number>(s.owner.length).fill(99);
+  d[from] = 0;
+  const q = [from];
+  for (let i = 0; i < q.length; i++) {
+    const c = q[i] as number;
+    for (const dir of exits(s.board, c)) {
+      const n = dir === 1 ? c - s.board.width : dir === 4 ? c + s.board.width : dir === 2 ? c + 1 : c - 1;
+      if ((d[n] as number) > (d[c] as number) + 1) {
+        d[n] = (d[c] as number) + 1;
+        q.push(n);
+      }
+    }
+  }
+  return d;
+}
+
+/** Average number of the player's squares the opponent is strictly closer to, sampled every 25 ticks. */
+function meanExposure(seed: number, me: AiProfile, opp: AiProfile): number {
+  const s = createMatch(MICRO_RULES_V0_1, generateBoard(seed), { durationTicks: 3000 });
+  const x = new ArcadeAi(0, me, seed * 3 + 1);
+  const y = new ArcadeAi(1, opp, seed * 3 + 2);
+  let total = 0;
+  let samples = 0;
+  while (!s.result) {
+    stepMatch(s, [x.think(s), y.think(s)] as [Command[], Command[]]);
+    if (s.tick % 25 === 0) {
+      const mine = steps(s, pieceOf(s, 0 as PlayerId).cell);
+      const theirs = steps(s, pieceOf(s, 1 as PlayerId).cell);
+      s.owner.forEach((o, c) => {
+        if (o === 0 && (theirs[c] as number) < (mine[c] as number)) total++;
+      });
+      samples++;
+    }
+  }
+  return total / samples;
+}
+
+describe("AI styles", () => {
+  it("leaves the existing profiles' play unchanged", () => {
+    for (const [id, seed, hash] of GOLDEN) {
+      const s = play(seed, aiProfile(id), AI_PROFILES[seed % 5] as AiProfile, 1500);
+      expect(`${id} ${seed} ${stateHash(s)}`).toBe(`${id} ${seed} ${hash}`);
+    }
+  });
+
+  it("offers defender, raider and balanced at one shared skill level", () => {
+    expect(STYLE_PROFILES.map((p) => p.id)).toEqual(["defender", "raider", "balanced"]);
+    for (const p of STYLE_PROFILES) {
+      expect(p.reactionTicks).toBe(8);
+      expect(p.horizon).toBe(3);
+      expect(p.blunderRate).toBe(0.03);
+    }
+    expect(styleProfile("defender").defendWeight).toBeGreaterThan(styleProfile("balanced").defendWeight ?? 0);
+    expect(styleProfile("raider").defendWeight ?? 0).toBe(0);
+    expect(styleProfile("raider", { reactionTicks: 14 }).reactionTicks).toBe(14);
+  });
+
+  it.each(["defender", "raider", "balanced"])("%s makes mirrored decisions in mirrored positions", (id) => {
+    const p = styleProfile(id);
+    for (const seed of [5, 6]) {
+      const x = play(seed, p, aiProfile("intermediate"), 1500, 11, 12);
+      const s = createMatch(MICRO_RULES_V0_1, generateBoard(seed), { durationTicks: 1500 });
+      const a = new ArcadeAi(0, aiProfile("intermediate"), 12);
+      const b = new ArcadeAi(1, p, 11);
+      while (!s.result) stepMatch(s, [a.think(s), b.think(s)] as [Command[], Command[]]);
+      expect(canonicalState(mirrorState(x))).toBe(canonicalState(s));
+    }
+  });
+
+  it("the defender leaves fewer of its squares exposed than the raider", () => {
+    const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+    const opp = aiProfile("intermediate");
+    const avg = (p: AiProfile) => seeds.reduce((t, sd) => t + meanExposure(sd, p, opp), 0) / seeds.length;
+    expect(avg(styleProfile("defender"))).toBeLessThan(avg(styleProfile("raider")));
+  });
+});
