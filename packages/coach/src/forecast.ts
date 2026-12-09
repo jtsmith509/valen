@@ -73,16 +73,32 @@ export function forecastOptions(s: ArcadeState, player: PlayerId, o: ForecastOpt
 
 function playOut(s0: ArcadeState, player: PlayerId, choice: Choice, o: ForecastOptions): OptionForecast {
   const s = cloneState(s0);
-  const opp = other(player);
   const mine = new ArcadeAi(player, o.continuation ?? aiProfile("advanced"), deriveSeed(o.seed, 1));
-  const theirs = new ArcadeAi(opp, o.opponent, deriveSeed(o.seed, 2));
+  const theirs = new ArcadeAi(other(player), o.opponent, deriveSeed(o.seed, 2));
+  return playChoiceOn(s, player, choice, o.horizonTicks, mine, theirs);
+}
+
+/**
+ * Applies `choice` for `player` now and plays on for `ticks` (mutating `s`): `player` is left alone until its next
+ * decision point and continued by `mine` from there (or, for "stop", holds still throughout); the opponent plays
+ * by `theirs`. Returns what happened, counted from the engine's events.
+ */
+export function playChoiceOn(
+  s: ArcadeState,
+  player: PlayerId,
+  choice: Choice,
+  ticks: number,
+  mine: ArcadeAi,
+  theirs: ArcadeAi,
+): OptionForecast & { readonly lostCells: readonly number[]; readonly retakenCells: readonly number[] } {
+  const opp = other(player);
   const startMargin = s.counts[player] - s.counts[opp];
   let gained = 0;
-  let retaken = 0;
-  let lost = 0;
+  const retakenCells: number[] = [];
+  const lostCells: number[] = [];
   let handedOver = false;
   let site = nextSite(s, player);
-  const end = s.tick + o.horizonTicks;
+  const end = s.tick + ticks;
   let first: Command[] = choice === "stop" ? [{ type: "stop" }] : [{ type: "move", dir: choice }];
   while (!s.result && s.tick < end) {
     if (!handedOver && choice !== "stop" && first.length === 0 && isDecisionPoint(s, site, player)) handedOver = true;
@@ -94,16 +110,18 @@ function playOut(s0: ArcadeState, player: PlayerId, choice: Choice, o: ForecastO
     for (const e of s.events) {
       if (e.type === "claim" && e.player === player) {
         if (e.previous === NEUTRAL) gained++;
-        else if (e.previous === opp) retaken++;
-      } else if (e.type === "claim" && e.player === opp && e.previous === player) lost++;
-      else if (e.type === "cut" && e.player === player) lost++;
+        else if (e.previous === opp) retakenCells.push(e.cell);
+      } else if (e.type === "claim" && e.player === opp && e.previous === player) lostCells.push(e.cell);
+      else if (e.type === "cut" && e.player === player) lostCells.push(e.cell);
     }
   }
   return {
     choice,
     gained,
-    retaken,
-    lost,
+    retaken: retakenCells.length,
+    retakenCells,
+    lost: lostCells.length,
+    lostCells,
     margin: s.counts[player] - s.counts[opp] - startMargin,
     exposedAfter: exposed(s, player).length,
   };
