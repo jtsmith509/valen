@@ -42,3 +42,12 @@ the display without scrolling. It now opens on every visit (shared match links w
 box is ticked (`localStorage` `valen.hideIntro`; the old first-visit flag is no longer read). The page is exactly
 one screen tall: the step cards share the space left by the headline and buttons, and below 760 px wide the steps
 are shown one at a time, advancing after two loops, with arrows and dots to move between them.
+
+## Addendum (2026-12-10): a simpler first page
+
+Josh found the five-step page too much as a first contact and asked for a simpler first page: that it is a game and
+the very basics, with one main diagram and one main animation. How to play is now two pages. Page 1 (welcome) says
+in two sentences what Valen is and how it is won, and shows a labelled board diagram (SVG, `Overview.tsx`) and one
+looping scripted match (`MATCH_SCENE` in `overview.ts`, checked against the rules like the other scenes). Page 2 is
+the five steps. Each page fits the screen without scrolling; "Don't show this again" and Skip to Play / Back to the
+match are on both.

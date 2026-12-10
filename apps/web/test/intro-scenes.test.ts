@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MATCH_SCENE } from "../src/intro/overview";
 import {
   arrowBetween,
   type Cell,
@@ -27,7 +28,7 @@ const neighbours = (s: Scene, c: Cell, edges: Set<string>): Cell[] =>
 const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 
 describe("how-to-play scenes follow the rules they illustrate", () => {
-  for (const s of SCENES) {
+  for (const s of [...SCENES, MATCH_SCENE]) {
     const edges = edgeSet(s);
     for (const [ai, a] of s.actors.entries()) {
       it(`${s.id}: piece ${ai} moves only along drawn paths, inside the board`, () => {
@@ -98,6 +99,13 @@ describe("how-to-play scenes follow the rules they illustrate", () => {
     expect(end.counts[0] - end.counts[1] - (start.counts[0] - start.counts[1])).toBe(2 * stolen);
     expect(start.counts[0] - start.counts[1]).toBeLessThan(0);
     expect(end.counts[0] - end.counts[1]).toBeGreaterThan(0);
+  });
+
+  it("match (page 1): Blue ends with more squares and the winner shown is Blue", () => {
+    const result = MATCH_SCENE.marks.find((m) => m.kind === "result");
+    const f = frameAt(MATCH_SCENE, result?.fromMs ?? 0);
+    expect(f.counts[0]).toBeGreaterThan(f.counts[1]);
+    expect(frameAt(MATCH_SCENE, MATCH_SCENE.durationMs - 1).counts).toEqual(f.counts);
   });
 
   it("win: the bigger territory when the clock runs out is the winner shown", () => {
