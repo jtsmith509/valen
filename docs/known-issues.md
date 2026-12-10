@@ -1,5 +1,12 @@
 # Known issues and limitations
 
+## Two-panel prototype (plan step 3.3)
+
+- Not yet built: gamepad, swap hands / remappable keys, a split territory bar per panel, a How to play step for two
+  panels, hand labels under each panel (the countdown and rules text name the keys instead). Planned for step 3.4.
+- The opponent's attention model (one focus, 200 ms switches) is uncalibrated; Josh's replays will tune it.
+- Portrait phones don't play two panels: they ask to turn the phone, or switch to one panel.
+
 ## Balance (Milestone 1 observations from AI-vs-AI runs)
 
 - **Guarding territory does not pay (measured, decision 0014).** No tested rule (guard zones, time-held scoring,

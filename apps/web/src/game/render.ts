@@ -7,6 +7,8 @@ import {
   delta,
   exits,
   NEUTRAL,
+  panelCount,
+  panelOf,
   shieldTicksLeft,
   squareStatus,
   step,
@@ -15,7 +17,7 @@ import {
 } from "@valen/engine";
 import { THEME } from "../theme.js";
 import type { GameController } from "./controller.js";
-import { turnPreviews } from "./turn-preview.js";
+import { turnPreviewsFor } from "./turn-preview.js";
 
 export interface RenderOptions {
   reducedMotion: boolean;
@@ -23,6 +25,20 @@ export interface RenderOptions {
   overlay?: BoardOverlay;
   /** Pieces not drawn (a lesson step without an opponent). */
   hidePieces?: readonly number[];
+  /**
+   * Your pieces that have stood still long enough to need you (two-panel mode): the piece pulses and its panel's
+   * edge lights up, so a piece left stopped on the panel you are not watching is easy to spot.
+   */
+  waiting?: readonly number[];
+}
+
+/** Space between two panels, in squares. */
+const PANEL_GAP = 0.7;
+
+/** Width over height of the drawn board: 1 for one panel, about 2.1 for two side by side. */
+export function boardAspect(board: { width: number; height: number; panelWidth?: number }): number {
+  const panels = panelCount(board);
+  return (board.width + PANEL_GAP * (panels - 1)) / board.height;
 }
 
 export interface BoardOverlay {
@@ -50,29 +66,47 @@ export type BoardSource = Pick<
 export function renderBoard(
   ctx: CanvasRenderingContext2D,
   game: BoardSource,
-  sizePx: number,
+  size: number | { readonly w: number; readonly h: number },
   opts: RenderOptions,
 ): void {
   const s = game.state;
   const { width, height } = s.board;
-  const pad = sizePx * 0.035;
-  const cell = (sizePx - pad * 2) / Math.max(width, height);
-  const ox = pad + (sizePx - pad * 2 - cell * width) / 2;
-  const oy = pad + (sizePx - pad * 2 - cell * height) / 2;
+  const W = typeof size === "number" ? size : size.w;
+  const H = typeof size === "number" ? size : size.h;
+  const panels = panelCount(s.board);
+  const panelW = s.board.panelWidth ?? width;
+  const cols = width + PANEL_GAP * (panels - 1);
+  const pad = Math.min(W, H) * 0.035;
+  const cell = Math.min((W - pad * 2) / cols, (H - pad * 2) / height);
+  const ox = pad + (W - pad * 2 - cell * cols) / 2;
+  const oy = pad + (H - pad * 2 - cell * height) / 2;
+  /** Left edge of column x: panels sit side by side with a gap between them. */
+  const colX = (x: number) => ox + (x + Math.floor(x / panelW) * PANEL_GAP) * cell;
   const center = (c: number) => {
     const p = xy(s.board, c);
-    return { x: ox + (p.x + 0.5) * cell, y: oy + (p.y + 0.5) * cell };
+    return { x: colX(p.x) + 0.5 * cell, y: oy + (p.y + 0.5) * cell };
   };
 
-  ctx.clearRect(0, 0, sizePx, sizePx);
+  ctx.clearRect(0, 0, W, H);
 
-  // Panel surface.
-  roundRect(ctx, ox - pad * 0.6, oy - pad * 0.6, cell * width + pad * 1.2, cell * height + pad * 1.2, pad);
-  ctx.fillStyle = THEME.panel;
-  ctx.fill();
-  ctx.strokeStyle = THEME.panelEdge;
-  ctx.lineWidth = 1;
-  ctx.stroke();
+  // Panel surfaces. A panel whose piece of yours is waiting gets a lit edge in your colour.
+  const waitingPanels = new Set((opts.waiting ?? []).map((id) => panelOf(s.board, s.pieces[id]?.cell ?? 0)));
+  for (let p = 0; p < panels; p++) {
+    roundRect(
+      ctx,
+      colX(p * panelW) - pad * 0.6,
+      oy - pad * 0.6,
+      cell * panelW + pad * 1.2,
+      cell * height + pad * 1.2,
+      pad,
+    );
+    ctx.fillStyle = THEME.panel;
+    ctx.fill();
+    const lit = waitingPanels.has(p);
+    ctx.strokeStyle = lit ? THEME.player[0] : THEME.panelEdge;
+    ctx.lineWidth = lit ? Math.max(2, cell * 0.08) : 1;
+    ctx.stroke();
+  }
 
   // Territory tiles.
   const inset = cell * 0.06;
@@ -82,25 +116,17 @@ export function renderBoard(
     if (pathless(c)) continue;
     const { x, y } = xy(s.board, c);
     const o = s.owner[c] as number;
-    roundRect(ctx, ox + x * cell + inset, oy + y * cell + inset, cell - inset * 2, cell - inset * 2, cell * 0.12);
+    roundRect(ctx, colX(x) + inset, oy + y * cell + inset, cell - inset * 2, cell - inset * 2, cell * 0.12);
     ctx.fillStyle = o === NEUTRAL ? THEME.cellNeutral : THEME.playerSoft[o as 0 | 1];
     ctx.fill();
-    if (o !== NEUTRAL)
-      drawSquareState(ctx, s, c, o as 0 | 1, ox + x * cell + inset, oy + y * cell + inset, cell - inset * 2);
+    if (o !== NEUTRAL) drawSquareState(ctx, s, c, o as 0 | 1, colX(x) + inset, oy + y * cell + inset, cell - inset * 2);
     if (s.rules.territory?.kind === "supply" && (c === s.board.starts[0] || c === s.board.starts[1])) {
       // Supply lines: home squares (the anchors) are ringed in their owner's colour.
       const home = c === s.board.starts[0] ? 0 : 1;
       ctx.save();
       ctx.strokeStyle = THEME.player[home];
       ctx.lineWidth = Math.max(1.5, cell * 0.06);
-      roundRect(
-        ctx,
-        ox + x * cell + inset * 2,
-        oy + y * cell + inset * 2,
-        cell - inset * 4,
-        cell - inset * 4,
-        cell * 0.12,
-      );
+      roundRect(ctx, colX(x) + inset * 2, oy + y * cell + inset * 2, cell - inset * 4, cell - inset * 4, cell * 0.12);
       ctx.stroke();
       ctx.restore();
     }
@@ -207,22 +233,34 @@ export function renderBoard(
 
   // Your queued turns, drawn on the junction where each will be tried: a bright exit arrow, or a red crossed arrow
   // when that junction has no path that way (the piece will stop there).
-  if (!opts.hidePieces?.includes(0) && game.countdownMs === 0) {
-    turnPreviews(s, 0).forEach((t, i) => {
-      const at = center(t.site);
-      const alpha = i === 0 ? 1 : 0.5;
-      // Keep-straight rules: a turn that cannot be taken lets the piece carry straight on, so show that way too.
-      if (t.instead !== null) drawTurnArrow(ctx, at.x, at.y, t.instead, cell, true, alpha * 0.45, opts.reducedMotion);
-      drawTurnArrow(ctx, at.x, at.y, t.dir, cell, t.ok, alpha, opts.reducedMotion, t.instead === null);
-    });
-  }
+  const mine = s.pieces.filter((pc) => pc.owner === 0 && !opts.hidePieces?.includes(pc.id));
+  if (game.countdownMs === 0)
+    for (const pc of mine) {
+      turnPreviewsFor(s, pc).forEach((t, i) => {
+        const at = center(t.site);
+        const alpha = i === 0 ? 1 : 0.5;
+        // Keep-straight rules: a turn that cannot be taken lets the piece carry straight on, so show that way too.
+        if (t.instead !== null) drawTurnArrow(ctx, at.x, at.y, t.instead, cell, true, alpha * 0.45, opts.reducedMotion);
+        drawTurnArrow(ctx, at.x, at.y, t.dir, cell, t.ok, alpha, opts.reducedMotion, t.instead === null);
+      });
+    }
 
-  // Exit hints for the stopped human piece.
-  const me = s.pieces[0];
-  if (me && me.heading === null && !s.result && game.countdownMs === 0) {
+  // Exit hints for your stopped pieces; a waiting piece (two-panel mode) also pulses.
+  for (const me of mine) {
+    if (me.heading !== null || s.result || game.countdownMs > 0) continue;
     const p = center(me.cell);
     for (const d of exits(s.board, me.cell)) {
       drawChevron(ctx, p.x, p.y, d, cell * 0.62, cell * 0.12, THEME.player[0], 0.85);
+    }
+    if (opts.waiting?.includes(me.id)) {
+      const t = opts.reducedMotion ? 0.5 : (game.clock % 700) / 700;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, cell * (0.36 + 0.2 * t), 0, Math.PI * 2);
+      ctx.strokeStyle = THEME.player[0];
+      ctx.globalAlpha = opts.reducedMotion ? 0.8 : 0.9 * (1 - t);
+      ctx.lineWidth = Math.max(2, cell * 0.07);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
   }
 }

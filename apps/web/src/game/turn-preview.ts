@@ -4,6 +4,7 @@ import {
   directionBetween,
   exits,
   opposite,
+  type Piece,
   type PlayerId,
   pieceOf,
   slidePath,
@@ -29,7 +30,11 @@ export interface TurnPreview {
  * at the junction after that. Display only: it reads authoritative state and decides nothing.
  */
 export function turnPreviews(s: ArcadeState, player: PlayerId): TurnPreview[] {
-  const pc = pieceOf(s, player);
+  return turnPreviewsFor(s, pieceOf(s, player));
+}
+
+/** The same for one piece (two-panel mode: each of your pieces carries its own turns). */
+export function turnPreviewsFor(s: ArcadeState, pc: Piece): TurnPreview[] {
   if (pc.buffered === null || s.result) return [];
   const out: TurnPreview[] = [];
   let site: number;

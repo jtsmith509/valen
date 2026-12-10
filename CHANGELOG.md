@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Two panels: web prototype (plan step 3.3)
+
+- Engine: experimental `duo@0.2.0`, `duo@0.1.0` at half speed (600 to 120 ms per square).
+- Web: Settings > Panels plays two panels side by side against an opponent with one focus (`FieldAi`). Left hand:
+  WASD, Space or Left Shift stops. Right hand: arrows, Right Shift or Enter stops. Touch: one thumb per half of the
+  board, multi-touch, one pad per piece. A piece of yours left stopped pulses and lights its panel's edge. Landscape
+  phones get a compact layout; upright phones ask to turn the phone or play one panel.
+
 ### Two panels: AI attention model and first sims (plan step 3.2)
 
 - AI: `FieldAi` plays any number of panels: one `ArcadeAi` per panel and one shared focus (decisions one at a

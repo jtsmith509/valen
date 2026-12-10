@@ -386,7 +386,7 @@ select {
   inset: 0;
   margin: auto;
   width: var(--board, 100%);
-  height: var(--board, 100%);
+  height: var(--board-h, var(--board, 100%));
 }
 .overlay.soft {
   background: rgba(8, 11, 15, 0.35);
@@ -1470,4 +1470,79 @@ button.link.coach-more {
 .intro.overview.single .legend .key {
   width: 11px;
   height: 11px;
+}
+
+/* Two panels (plan step 3.3): the board is about twice as wide as tall, so the play screen may be wider, and the
+   pad row holds one pad per piece, left and right. */
+.app.play.duo {
+  max-width: 1500px;
+}
+.app.play > .pads {
+  grid-area: pad;
+}
+.pads.two {
+  justify-self: center;
+  width: min(100%, var(--board, 100%));
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+.pads.two .swipepad {
+  flex: 1;
+  width: auto;
+}
+/* Landscape phones: the board halves are the thumbs' swipe zones, so the pads go, and the top bar shares a row
+   with the match buttons to leave the height to the panels. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app.play.duo {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "top actions" "hud hud" "board board";
+    gap: 6px 12px;
+    padding: 6px max(12px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+  .app.play.duo > .pads {
+    display: none;
+  }
+  .app.play.duo > .actions {
+    justify-self: end;
+    width: auto;
+  }
+  .app.play.duo .wordmark {
+    display: none;
+  }
+  .app.play.duo .topnav {
+    gap: 10px;
+  }
+  .app.play.duo .topnav button.link,
+  .app.play.duo .actions button {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .app.play.duo .actions button {
+    padding: 6px 8px;
+  }
+  .app.play.duo .strip .count {
+    font-size: 26px;
+  }
+  .app.play.duo .clock .time {
+    font-size: 20px;
+  }
+}
+/* Portrait phones: two panels need the phone turned sideways (or one panel instead). */
+.rotate-note {
+  display: none;
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .app.play.duo .rotate-note {
+    display: flex;
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: var(--bg, #0b0f14);
+  }
 }

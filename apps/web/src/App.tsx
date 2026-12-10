@@ -8,6 +8,8 @@ import {
   exits,
   getRuleset,
   PLATEAU_NAMES,
+  panelCount,
+  panelOf,
   pieceOf,
   plateau,
   plateauCount,
@@ -23,15 +25,18 @@ import {
   DEFAULT_TIME_LIMIT,
   defaultRulesFor,
   GameController,
+  MAX_WEB_PANELS,
   type MatchSetup,
   MENU_RULES,
   parseSeed,
   parseTimeLimit,
   randomSeed,
   TIME_LIMITS,
+  TWO_PANEL_RULES,
   timeLimitParam,
+  WAITING_CUE_MS,
 } from "./game/controller.js";
-import { renderBoard } from "./game/render.js";
+import { boardAspect, renderBoard } from "./game/render.js";
 import { resultScoreText } from "./game/score";
 import { IntroView } from "./intro/IntroView.js";
 import { LessonView } from "./lessons/LessonView.js";
@@ -50,6 +55,19 @@ const KEY_DIRS: Record<string, Direction> = {
   S: Dir.S,
   A: Dir.W,
 };
+
+/**
+ * Two-panel mode: each hand steers one piece. Left hand: WASD, Space or Left Shift stops. Right hand: arrows,
+ * Right Shift, Enter or Numpad 0 stops (plan 2026-12-multi-panel-arcade.md, "Keyboard").
+ */
+const LEFT_HAND_KEYS = new Set(["w", "a", "s", "d", "W", "A", "S", "D"]);
+function stopSlotForKey(e: KeyboardEvent): number | null {
+  if (e.key === " ") return 0;
+  if (e.key === "Shift") return e.location === 2 ? 1 : 0;
+  if (e.key === "Enter" || e.code === "Numpad0") return 1;
+  return null;
+}
+const SLOT_NAMES = ["left", "right"];
 
 /** "two minutes", "90 seconds": a time limit in words. */
 function formatLimit(seconds: number): string {
@@ -114,9 +132,8 @@ function readInitialSetup(): MatchSetup {
   const complexity = q.get("board") as BoardComplexity | null;
   const difficulty = q.has("ai") ? resolveAiProfileId(q.get("ai")) : "novice";
   let rules = q.get("rules") ?? (q.get("junctions") === "straight" ? "micro-straight@0.1.0" : null);
-  if (rules !== null && (getRuleset(rules)?.panels ?? 1) !== 1) {
-    // Two-panel rules exist in the engine but the web client does not play them yet (decision 0024).
-    linkNotice = `The link's rules ${rules} need two panels, which this version can't show yet. Playing the default rules.`;
+  if (rules !== null && (getRuleset(rules)?.panels ?? 1) > MAX_WEB_PANELS) {
+    linkNotice = `The link's rules ${rules} need more panels than this version can show. Playing the default rules.`;
     rules = null;
   }
   if (rules !== null && !getRuleset(rules)) {
@@ -138,6 +155,8 @@ function readInitialSetup(): MatchSetup {
 }
 
 const RULE_LABELS: Record<string, string> = {
+  "duo@0.2.0": "Two panels at half speed, ten plateaus + fortified squares",
+  "duo@0.1.0": "Two panels, ten plateaus + fortified squares",
   "micro-ramp-fortify@0.1.0": "Ten plateaus + fortified squares",
   "micro-ramp@0.3.0": "Ten plateaus, faster every tenth of the game (no fortify)",
   "micro-ramp@0.2.0": "Slow start, speeding up to standard",
@@ -229,6 +248,8 @@ function usePrefersReducedMotion(): boolean {
 
 /** Wide landscape screens put the pad, the match stats and the rules beside the board. */
 const WIDE_LAYOUT = "(min-width: 1000px) and (min-aspect-ratio: 5/4)";
+/** Phones held upright: two panels ask to be turned sideways (matches the .rotate-note rule in styles.css). */
+const PORTRAIT_PHONE = "(orientation: portrait) and (max-width: 700px)";
 /** How long the "Speed up" cue stays under the clock. */
 const SPEED_CUE_MS = 1600;
 
@@ -297,6 +318,7 @@ export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
   const wide = useMediaQuery(WIDE_LAYOUT);
+  const portraitPhone = useMediaQuery(PORTRAIT_PHONE);
   /** Until when (performance.now) the "Speed up" cue shows, and the piece speed it last saw. */
   const speedCueUntil = useRef(0);
   const lastPace = useRef<{ tick: number; ticks: number } | null>(null);
@@ -323,20 +345,31 @@ export function App() {
       const canvas = canvasRef.current;
       const wrap = wrapRef.current;
       if (canvas && wrap) {
-        const size = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight));
+        // One panel is square; two panels side by side are about twice as wide as tall.
+        const aspect = boardAspect(game.state.board);
+        const w = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight * aspect));
+        const h = Math.floor(w / aspect);
         const dpr = window.devicePixelRatio || 1;
-        if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
-          canvas.width = size * dpr;
-          canvas.height = size * dpr;
-          canvas.style.width = `${size}px`;
-          canvas.style.height = `${size}px`;
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+          canvas.style.width = `${w}px`;
+          canvas.style.height = `${h}px`;
           // The score strip and the match buttons line up with the board's edges.
-          appRef.current?.style.setProperty("--board", `${size}px`);
+          appRef.current?.style.setProperty("--board", `${w}px`);
+          appRef.current?.style.setProperty("--board-h", `${h}px`);
         }
         const ctx = canvas.getContext("2d");
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          renderBoard(ctx, game, size, { reducedMotion: reducedRef.current });
+          const st = game.state;
+          const live = !st.result && !game.paused && game.countdownMs === 0;
+          // Two panels: a piece of yours left standing still needs you (pulse and lit panel edge).
+          const waiting =
+            live && panelCount(st.board) > 1
+              ? st.pieces.filter((pc) => pc.owner === 0 && game.stoppedMs(pc.id) >= WAITING_CUE_MS).map((pc) => pc.id)
+              : [];
+          renderBoard(ctx, game, { w, h }, { reducedMotion: reducedRef.current, waiting });
         }
       }
       // "Speed up": the pieces just got faster (a new plateau under a speed ramp), in a running match.
@@ -356,6 +389,12 @@ export function App() {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [game]);
+
+  // Two panels on an upright phone: hold the match while the "turn your phone" note covers it.
+  const duoBoard = panelCount(game.state.board) > 1;
+  useEffect(() => {
+    if (duoBoard && portraitPhone) game.pauseForBackground();
+  }, [game, duoBoard, portraitPhone]);
 
   // Pause when the page is hidden instead of letting the clock skew (tab switch, phone lock).
   useEffect(() => {
@@ -377,7 +416,7 @@ export function App() {
         console.error("could not start that board", e);
         return;
       }
-      swipe.current = null;
+      swipes.current.clear();
       const used = game.setup; // the board and opponent actually in play
       setSetup(used);
       // The address keeps the player's settings but not the board, so reloading the page deals a fresh random
@@ -457,17 +496,21 @@ export function App() {
       }
       // Movement is edge-triggered: operating-system key repeat must not re-queue turns or toggle
       // pause/restart/new board, so repeats are swallowed.
+      const twoPanels = panelCount(game.state.board) > 1;
       if (e.repeat) {
-        if (KEY_DIRS[e.key] !== undefined || e.key === " ") e.preventDefault();
+        if (KEY_DIRS[e.key] !== undefined || e.key === " " || (twoPanels && stopSlotForKey(e) !== null))
+          e.preventDefault();
         return;
       }
       const dir = KEY_DIRS[e.key];
+      const stopSlot = twoPanels ? stopSlotForKey(e) : e.key === " " ? 0 : null;
       if (dir !== undefined) {
         e.preventDefault();
-        send({ type: "move", dir });
-      } else if (e.key === " ") {
+        // Two panels: WASD steers the left piece, the arrows the right one. One panel: both steer the one piece.
+        send(twoPanels ? { type: "move", dir, piece: LEFT_HAND_KEYS.has(e.key) ? 0 : 1 } : { type: "move", dir });
+      } else if (stopSlot !== null) {
         e.preventDefault();
-        send({ type: "stop" });
+        send(twoPanels ? { type: "stop", piece: stopSlot } : { type: "stop" });
       } else if (e.key === "p" || e.key === "P" || e.key === "Escape") {
         game.togglePause();
       } else if (e.key === "r" || e.key === "R") {
@@ -486,12 +529,28 @@ export function App() {
   // while still holding sends that one; coming back near the centre re-arms, so the same direction can be
   // flicked again without lifting. One pointer owns the gesture; other fingers are ignored. A tap on the
   // swipe pad (no flick) is a stop.
-  const swipe = useRef<{ x: number; y: number; id: number; dir: Direction | null; moved: boolean } | null>(null);
+  //
+  // Two panels: one gesture per thumb. Each finger is tracked by its pointer id and steers the piece of the half
+  // where it landed (left or right of the board's middle, or the pad it is on), even if it drifts across.
+  const swipes = useRef(
+    new Map<number, { x: number; y: number; dir: Direction | null; moved: boolean; slot: number | null }>(),
+  );
+  const slotFor = (e: React.PointerEvent<HTMLElement>): number | null => {
+    if (panelCount(game.state.board) < 2) return null;
+    const fixed = e.currentTarget.dataset.slot;
+    if (fixed !== undefined) return Number(fixed);
+    const r = (canvasRef.current ?? e.currentTarget).getBoundingClientRect();
+    return e.clientX < r.left + r.width / 2 ? 0 : 1;
+  };
+  const withSlot = (cmd: Command, slot: number | null): Command =>
+    slot === null || cmd.type === "resign" ? cmd : { ...cmd, piece: slot };
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (swipe.current !== null) return; // another finger already owns the gesture
+    const slot = slotFor(e);
+    // One panel: one finger owns the gesture, other fingers are ignored. Two panels: one finger per piece.
+    for (const st of swipes.current.values()) if (slot === null || st.slot === slot) return;
     if ((e.target as HTMLElement).closest("button")) return; // overlay buttons keep normal clicks
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId, dir: null, moved: false };
+    swipes.current.set(e.pointerId, { x: e.clientX, y: e.clientY, dir: null, moved: false, slot });
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -499,8 +558,8 @@ export function App() {
     }
   };
   const onPointerMove = (e: React.PointerEvent) => {
-    const st = swipe.current;
-    if (!st || st.id !== e.pointerId) return;
+    const st = swipes.current.get(e.pointerId);
+    if (!st) return;
     const dx = e.clientX - st.x;
     const dy = e.clientY - st.y;
     const r = Math.hypot(dx, dy);
@@ -516,14 +575,14 @@ export function App() {
     if (dir === st.dir) return;
     if (st.dir !== null && Math.max(ax, ay) < STICK_HYSTERESIS * Math.min(ax, ay)) return;
     st.dir = dir;
-    send({ type: "move", dir });
+    send(withSlot({ type: "move", dir }, st.slot));
   };
   const onPointerEnd = (e: React.PointerEvent) => {
-    if (swipe.current?.id === e.pointerId) swipe.current = null;
+    swipes.current.delete(e.pointerId);
   };
   const onPadPointerUp = (e: React.PointerEvent) => {
-    const st = swipe.current;
-    if (st?.id === e.pointerId && !st.moved && e.type === "pointerup") send({ type: "stop" });
+    const st = swipes.current.get(e.pointerId);
+    if (st && !st.moved && e.type === "pointerup") send(withSlot({ type: "stop" }, st.slot));
     onPointerEnd(e);
   };
   const gestureProps = {
@@ -560,13 +619,24 @@ export function App() {
   const result = s.result;
   /** A match has started and not finished: leaving for How to play or Lessons must not throw it away. */
   const matchInProgress = s.tick > 0 && !result;
+  const twoPanels = panelCount(s.board) > 1;
+  const describePiece = (cell: number, heading: Direction | null) => {
+    const pw = s.board.panelWidth ?? s.board.width;
+    const pos = `column ${(cell % pw) + 1}, row ${Math.floor(cell / s.board.width) + 1}`;
+    return (
+      `at ${pos}, ${heading === null ? "stopped" : `moving ${DIR_NAMES[heading]}`}. ` +
+      `Paths from here: ${exits(s.board, cell)
+        .map((d) => DIR_NAMES[d])
+        .join(", ")}.`
+    );
+  };
   const me = pieceOf(s, 0);
-  const pos = `column ${(me.cell % s.board.width) + 1}, row ${Math.floor(me.cell / s.board.width) + 1}`;
-  const boardLabel =
-    `Game board. Your piece is at ${pos}, ${me.heading === null ? "stopped" : `moving ${DIR_NAMES[me.heading]}`}. ` +
-    `Paths from here: ${exits(s.board, me.cell)
-      .map((d) => DIR_NAMES[d])
-      .join(", ")}.`;
+  const boardLabel = twoPanels
+    ? `Game board, two panels. ${s.pieces
+        .filter((pc) => pc.owner === 0)
+        .map((pc) => `Your ${SLOT_NAMES[panelOf(s.board, pc.cell)]} piece is ${describePiece(pc.cell, pc.heading)}`)
+        .join(" ")}`
+    : `Game board. Your piece is ${describePiece(me.cell, me.heading)}`;
   const announcement = result
     ? `${result.winner === null ? "Draw" : result.winner === 0 ? "Victory" : "Defeat"}.`
     : game.paused
@@ -577,39 +647,76 @@ export function App() {
           ? "Speed up."
           : "";
 
-  const pad = (
-    <>
-      {touchControls === "swipe" && (
-        <div
-          className="swipepad"
-          role="application"
-          aria-label="Swipe pad: hold a finger down and flick up, down, left or right; tap to stop"
-          {...gestureProps}
-          onPointerUp={onPadPointerUp}
-        >
-          <span aria-hidden="true">Hold and flick ▲ ▼ ◀ ▶ · tap to stop</span>
-        </div>
-      )}
-      {touchControls === "buttons" && (
-        <nav className="dpad" aria-label="Touch pad">
-          <button type="button" className="up" aria-label="Move north" {...padPress({ type: "move", dir: Dir.N })}>
-            ▲
-          </button>
-          <button type="button" className="left" aria-label="Move west" {...padPress({ type: "move", dir: Dir.W })}>
-            ◀
-          </button>
-          <button type="button" className="stop" aria-label="Stop" {...padPress({ type: "stop" })}>
-            ■
-          </button>
-          <button type="button" className="right" aria-label="Move east" {...padPress({ type: "move", dir: Dir.E })}>
-            ▶
-          </button>
-          <button type="button" className="down" aria-label="Move south" {...padPress({ type: "move", dir: Dir.S })}>
-            ▼
-          </button>
-        </nav>
-      )}
-    </>
+  /** One swipe pad or button pad; in two-panel mode one per piece (`slot`), left and right. */
+  const onePad = (slot: number | null) => {
+    const who = slot === null ? "" : `${SLOT_NAMES[slot]} piece: `;
+    const Who = slot === null ? "" : `${slot === 0 ? "Left" : "Right"} · `;
+    const cmd = (c: Command) => withSlot(c, slot);
+    return (
+      <>
+        {touchControls === "swipe" && (
+          <div
+            className="swipepad"
+            role="application"
+            aria-label={`Swipe pad, ${who}hold a finger down and flick up, down, left or right; tap to stop`}
+            data-slot={slot ?? undefined}
+            {...gestureProps}
+            onPointerUp={onPadPointerUp}
+          >
+            <span aria-hidden="true">{Who}Hold and flick ▲ ▼ ◀ ▶ · tap to stop</span>
+          </div>
+        )}
+        {touchControls === "buttons" && (
+          <nav className="dpad" aria-label={slot === null ? "Touch pad" : `Touch pad, ${SLOT_NAMES[slot]} piece`}>
+            <button
+              type="button"
+              className="up"
+              aria-label="Move north"
+              {...padPress(cmd({ type: "move", dir: Dir.N }))}
+            >
+              ▲
+            </button>
+            <button
+              type="button"
+              className="left"
+              aria-label="Move west"
+              {...padPress(cmd({ type: "move", dir: Dir.W }))}
+            >
+              ◀
+            </button>
+            <button type="button" className="stop" aria-label="Stop" {...padPress(cmd({ type: "stop" }))}>
+              ■
+            </button>
+            <button
+              type="button"
+              className="right"
+              aria-label="Move east"
+              {...padPress(cmd({ type: "move", dir: Dir.E }))}
+            >
+              ▶
+            </button>
+            <button
+              type="button"
+              className="down"
+              aria-label="Move south"
+              {...padPress(cmd({ type: "move", dir: Dir.S }))}
+            >
+              ▼
+            </button>
+          </nav>
+        )}
+      </>
+    );
+  };
+  const pad = twoPanels ? (
+    touchControls === "off" ? null : (
+      <div className="pads two">
+        {onePad(0)}
+        {onePad(1)}
+      </div>
+    )
+  ) : (
+    onePad(null)
   );
   const stats = (
     <section className="telemetry" aria-label="This match">
@@ -679,6 +786,14 @@ export function App() {
         <> While sliding you can queue turns for the next two junctions: the second press sets the second turn.</>
       )}
       {s.rules.plateauTraversalTicks && <> Pieces speed up as the match goes on.</>}
+      {twoPanels && (
+        <>
+          {" "}
+          Two panels: you have a piece on each, one hand each (left: WASD, Space or Left Shift stops; right: arrows,
+          Right Shift or Enter stops; on a touch screen, one thumb on each half). Your score is your squares on both. A
+          stopped piece of yours pulses and lights its panel's edge.
+        </>
+      )}
       {s.rules.territory?.kind === "supply" && (
         <>
           {" "}
@@ -742,7 +857,11 @@ export function App() {
     );
 
   return (
-    <div className={`app play${wide ? " wide" : ""}`} inert={settingsOpen} ref={appRef}>
+    <div
+      className={`app play${wide && !twoPanels ? " wide" : ""}${twoPanels ? " duo" : ""}`}
+      inert={settingsOpen}
+      ref={appRef}
+    >
       <header className="topbar">
         <span className="brand">
           <Mark />
@@ -847,10 +966,17 @@ export function App() {
         {countdown > 0 && !result && (
           <div className="overlay soft">
             <div className="count">{countdown}</div>
-            <div className="hint">
-              Hold and flick on the board or the pad
-              <span className="keys"> · Arrows / WASD · Space stops</span>
-            </div>
+            {twoPanels ? (
+              <div className="hint">
+                One thumb on each half: hold and flick
+                <span className="keys"> · Left: WASD, Space stops · Right: arrows, Right Shift stops</span>
+              </div>
+            ) : (
+              <div className="hint">
+                Hold and flick on the board or the pad
+                <span className="keys"> · Arrows / WASD · Space stops</span>
+              </div>
+            )}
           </div>
         )}
         {game.paused && !result && (
@@ -900,7 +1026,20 @@ export function App() {
         )}
       </main>
 
-      {wide ? (
+      {twoPanels && (
+        <div className="overlay rotate-note" role="dialog" aria-label="Turn your phone">
+          <div className="title">Turn your phone sideways</div>
+          <div className="detail">Two panels need the phone on its side, one thumb on each half.</div>
+          <button
+            type="button"
+            className="solid"
+            onClick={() => startMatch({ ...setup, rules: defaultRulesFor(setup.difficulty), rulesChosen: false })}
+          >
+            Play one panel instead
+          </button>
+        </div>
+      )}
+      {wide && !twoPanels ? (
         <aside className="side-panel">
           {pad}
           {stats}
@@ -980,23 +1119,43 @@ export function App() {
                 </select>
               </label>
               <label>
-                Rules
+                Panels
                 <select
                   {...settingProps}
-                  value={setup.rules}
+                  value={twoPanels ? "2" : "1"}
                   onChange={(e) => {
-                    startMatch({ ...setup, rules: e.target.value, rulesChosen: true });
+                    startMatch(
+                      e.target.value === "2"
+                        ? { ...setup, rules: TWO_PANEL_RULES, rulesChosen: true }
+                        : { ...setup, rules: defaultRulesFor(setup.difficulty), rulesChosen: false },
+                    );
                     afterSetting();
                   }}
                 >
-                  {(MENU_RULES.includes(setup.rules) ? MENU_RULES : [...MENU_RULES, setup.rules]).map((key) => (
-                    <option key={key} value={key}>
-                      {RULE_LABELS[key] ?? RULESETS[key]?.name}
-                      {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}
-                    </option>
-                  ))}
+                  <option value="1">One panel</option>
+                  <option value="2">Two panels, one hand each (prototype)</option>
                 </select>
               </label>
+              {!twoPanels && (
+                <label>
+                  Rules
+                  <select
+                    {...settingProps}
+                    value={setup.rules}
+                    onChange={(e) => {
+                      startMatch({ ...setup, rules: e.target.value, rulesChosen: true });
+                      afterSetting();
+                    }}
+                  >
+                    {(MENU_RULES.includes(setup.rules) ? MENU_RULES : [...MENU_RULES, setup.rules]).map((key) => (
+                      <option key={key} value={key}>
+                        {RULE_LABELS[key] ?? RULESETS[key]?.name}
+                        {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 Time
                 <select

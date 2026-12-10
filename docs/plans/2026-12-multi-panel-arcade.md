@@ -226,7 +226,8 @@ From [the two-panel experiment](../experiments/2026-12-two-panels.md), with one 
 - Two panels do not remove the reflex race; they turn it into decision throughput (reaction time plus focus
   switches). At half speed an 80 ms bot beats a 160 ms bot 96% (one panel: 90%).
 - Panel size (6x6 or 8x8) and a two-turn queue make little difference.
-- Recommended prototype ruleset: half-speed curve, 8x8 panels, one-turn queue.
+- Recommended prototype ruleset: half-speed curve, 8x8 panels, one-turn queue. Josh chose half speed
+  (2026-12-10): `duo@0.2.0`, played by the step 3.3 prototype (Settings > Panels).
 
 ## Milestone order
 

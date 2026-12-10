@@ -268,9 +268,11 @@ each of them.
   and their 180-degree images, so every quadrant has two gates. Players start in opposite quadrants. Other
   complexities generate exactly the boards they did before.
 
-## Experimental ruleset `duo@0.1.0`: two panels (decision 0024)
+## Experimental rulesets `duo@0.1.0` and `duo@0.2.0`: two panels (decision 0024)
 
-Engine only so far: the web client and the AI do not play it yet (the web app falls back to its default rules).
+`duo@0.2.0` is the web client's two-panel mode (Settings > Panels, plan step 3.3). It is `duo@0.1.0` with every
+speed plateau twice as slow: 600, 520, 440, 360, 320, 280, 240, 200, 160, 120 ms per square (Josh's pick after the
+two-panel sims, 2026-12-10). Everything else below applies to both.
 
 - **Field:** two panels side by side, each a legal 8x8 board (board standard 2) drawn from its own seed, derived
   from the field seed (`generateField`). Squares are numbered across the whole 16x8 field; no path crosses the
@@ -282,8 +284,8 @@ Engine only so far: the web client and the AI do not play it yet (the web app fa
   different panels never meet. Collision rules are unchanged.
 - **Score and end:** squares owned across both panels; at the time limit the larger total wins. Dominance keeps
   Micro's share: 116 of 128 squares for 3 s.
-- **Speeds and squares:** as `micro-ramp@0.3.0` (ten timed plateaus, 300 to 60 ms per square), with fortify
-  (squares held for 2 s take two passes).
+- **Speeds and squares:** `duo@0.1.0` as `micro-ramp@0.3.0` (ten timed plateaus, 300 to 60 ms per square);
+  `duo@0.2.0` half that speed (600 to 120 ms). Both fortify squares held for 2 s (two passes to take).
 - **Statistics:** a player's current chain is the longest current chain of their pieces, so it doesn't depend
   on the order pieces are processed in.
 - **Replays:** format 2 unchanged; the replay's board carries the panels and its commands carry the slots.
