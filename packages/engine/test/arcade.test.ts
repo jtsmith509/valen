@@ -791,6 +791,62 @@ describe("experimental speed ramp by plateau", () => {
   });
 });
 
+describe("ten timed plateaus (decision 0022)", () => {
+  const TIMED = RULESETS["micro-ramp@0.3.0"]!;
+
+  it("splits a timed match into ten equal plateaus, each with its own speed", () => {
+    const s = createMatchStrict(TIMED, generateBoard(5), { durationTicks: 3000 }); // one minute
+    const at = (tick: number) => {
+      s.tick = tick;
+      return [plateau(s), traversalTicksNow(s)];
+    };
+    expect(at(0)).toEqual([0, 15]);
+    expect(at(299)).toEqual([0, 15]);
+    expect(at(300)).toEqual([1, 13]);
+    expect(at(1500)).toEqual([5, 7]);
+    expect(at(2700)).toEqual([9, 3]);
+    expect(at(2999)).toEqual([9, 3]);
+    // Traversals do not move a timed plateau.
+    s.tick = 0;
+    s.stats[0].traversals = 5000;
+    expect(plateau(s)).toBe(0);
+  });
+
+  it("scales with the time limit and climbs every 6 min when untimed", () => {
+    const five = createMatchStrict(TIMED, generateBoard(5), { durationTicks: 15000 });
+    five.tick = 1499;
+    expect(plateau(five)).toBe(0);
+    five.tick = 1500;
+    expect(plateau(five)).toBe(1);
+    const untimed = createMatchStrict(TIMED, generateBoard(5), { durationTicks: null });
+    untimed.tick = 17999;
+    expect(plateau(untimed)).toBe(0);
+    untimed.tick = 18000;
+    expect(plateau(untimed)).toBe(1);
+    untimed.tick = 1_000_000;
+    expect(plateau(untimed)).toBe(9);
+  });
+
+  it("moves both pieces at the new speed once the plateau changes", () => {
+    const s = createMatchStrict({ ...TIMED, dominanceCells: 10 }, corridor(12, [0, 11]), { durationTicks: 3000 });
+    s.tick = 2700; // plateau X: 3 ticks per square
+    run(s, 3, [[move(Dir.E)], [move(Dir.W)]]);
+    expect(s.pieces[0]!.cell).toBe(1);
+    expect(s.pieces[1]!.cell).toBe(10);
+  });
+
+  it("needs one speed per timed plateau and records the timing in the canonical state", () => {
+    const board = generateBoard(5);
+    expect(compatibilityProblems({ ...TIMED, plateauTraversalTicks: [15, 13, 11, 9, 8, 7, 6, 5] }, board)).toContain(
+      "plateauTraversalTicks needs one positive integer per plateau",
+    );
+    expect(compatibilityProblems({ ...TIMED, timedPlateaus: { count: 11, untimedTicks: 600 } }, board)).not.toEqual([]);
+    expect(compatibilityProblems(TIMED, board)).toEqual([]);
+    expect(canonicalState(createMatch(TIMED, board))).toContain("timed10,18000");
+    expect(canonicalState(createMatch(MICRO_RULES_V0_1, board))).not.toContain("timed");
+  });
+});
+
 describe("terminal ordering (review addendum regression)", () => {
   it("dominance that qualifies on the final timed tick wins by dominance, not on time", () => {
     const rules = { ...MICRO_RULES_V0_1, dominanceCells: 5, dominanceTicks: 3 };

@@ -169,7 +169,7 @@ export const SCENES: readonly Scene[] = [
   {
     id: "slide",
     title: "Your piece slides by itself",
-    text: "Tap a direction once and your piece keeps going, round corners too. It stops at a junction, where paths split, and waits for you. Pieces start slow and speed up as the game goes on.",
+    text: "Tap a direction once and your piece keeps going, round corners too. It stops at a junction, where paths split, and waits for you. Pieces start slow and get faster every tenth of the game.",
     width: 5,
     height: 3,
     paths: CROSSING_PATHS,

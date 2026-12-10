@@ -13,6 +13,7 @@ import {
   RULESETS,
   remainingTicks,
   score,
+  traversalTicksNow,
   WITHDRAWN_RULESETS,
 } from "@valen/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -132,6 +133,7 @@ function readInitialSetup(): MatchSetup {
 }
 
 const RULE_LABELS: Record<string, string> = {
+  "micro-ramp@0.3.0": "Ten plateaus, faster every tenth of the game",
   "micro-ramp@0.2.0": "Slow start, speeding up to standard",
   "micro@0.1.0": "Standard speed throughout",
   "micro-slow-enclose@0.1.0": "Slower pieces + enclosure of neutral squares",
@@ -585,7 +587,9 @@ export function App() {
         <div className="clock">
           <div className="time">{secondsLeft === null ? "∞" : formatTime(secondsLeft)}</div>
           <div className="sub">
-            Plateau {PLATEAU_NAMES[plateau(s)]} · {combinedTraversals(s).toLocaleString()} traversals
+            {s.rules.timedPlateaus
+              ? `Plateau ${PLATEAU_NAMES[plateau(s)]} of ${PLATEAU_NAMES[s.rules.timedPlateaus.count - 1]} · ${traversalTicksNow(s) * s.rules.tickMs} ms per square`
+              : `Plateau ${PLATEAU_NAMES[plateau(s)]} · ${combinedTraversals(s).toLocaleString()} traversals`}
           </div>
         </div>
         <div className="side amber">

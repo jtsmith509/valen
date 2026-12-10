@@ -288,7 +288,7 @@ async function run(browser: Browser) {
   }
 
   {
-    // Time limit: the menu sets the clock, "No limit" shows an open clock, and the URL keeps the choice.
+    // Time limit: the menu sets the clock, the longest game is 60 minutes, and the URL keeps the choice.
     const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
     await page.goto(url("micro@0.1.0"));
     check((await page.locator(".time").textContent())?.trim() === "1:00", "default time limit is 1 minute");
@@ -296,12 +296,18 @@ async function run(browser: Browser) {
     await page.waitForTimeout(250);
     check((await page.locator(".time").textContent())?.trim() === "5:00", "choosing 5 min sets the clock to 5:00");
     check(page.url().includes("time=300"), "the chosen time limit is kept in the URL");
-    await menu(page, "Time").selectOption("none");
+    check(
+      !(await menu(page, "Time").optionValues()).includes("none"),
+      "the Time menu has no No limit (60 minutes is the longest)",
+    );
+    await menu(page, "Time").selectOption("3600");
     await page.waitForTimeout(250);
-    check((await page.locator(".time").textContent())?.trim() === "∞", "No limit shows an open clock");
+    check((await page.locator(".time").textContent())?.trim() === "60:00", "choosing 60 min sets the clock to 60:00");
     check(!new URL(page.url()).searchParams.has("seed"), "the address keeps settings but not the board");
     await page.reload();
-    check((await menu(page, "Time").inputValue()) === "none", "No limit survives a reload (not reset to the default)");
+    check((await menu(page, "Time").inputValue()) === "3600", "60 min survives a reload (not reset to the default)");
+    await page.goto(`${url("micro@0.1.0")}&time=none`);
+    check((await menu(page, "Time").inputValue()) === "3600", "an old No limit link opens a 60-minute game");
     await page.close();
   }
 
@@ -343,15 +349,15 @@ async function run(browser: Browser) {
     const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
     const rules = menu(page, "Rules");
     await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice`);
-    check((await rules.inputValue()) === "micro-ramp@0.2.0", "Novice opponent defaults to the slow-start ramp");
+    check((await rules.inputValue()) === "micro-ramp@0.3.0", "Novice opponent defaults to the slow-start ramp");
     check(
       JSON.stringify(await rules.optionValues()) ===
-        JSON.stringify(["micro-ramp@0.2.0", "micro@0.1.0", "micro-slow@0.1.0"]),
+        JSON.stringify(["micro-ramp@0.3.0", "micro@0.1.0", "micro-slow@0.1.0"]),
       "the Rules menu offers only the ramp, standard and slower pieces",
     );
     await menu(page, "Opponent").selectOption("expert");
     await page.waitForTimeout(250);
-    check((await rules.inputValue()) === "micro-ramp@0.2.0", "Expert opponent uses the same ramp");
+    check((await rules.inputValue()) === "micro-ramp@0.3.0", "Expert opponent uses the same ramp");
     await rules.selectOption("micro-slow@0.1.0");
     await menu(page, "Opponent").selectOption("beginner");
     await page.waitForTimeout(250);
@@ -409,15 +415,15 @@ async function run(browser: Browser) {
     await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=novice&rules=micro-grace@0.1.0`);
     const rules = menu(page, "Rules");
     check((await page.locator(".lag", { hasText: "withdrawn" }).count()) === 1, "a withdrawn link says why");
-    check((await rules.inputValue()) === "micro-ramp@0.2.0", "a withdrawn link falls back to the default rules");
+    check((await rules.inputValue()) === "micro-ramp@0.3.0", "a withdrawn link falls back to the default rules");
     await menu(page, "Opponent").selectOption("expert");
     await page.waitForTimeout(250);
-    check((await rules.inputValue()) === "micro-ramp@0.2.0", "after a withdrawn link, the rules stay on the default");
+    check((await rules.inputValue()) === "micro-ramp@0.3.0", "after a withdrawn link, the rules stay on the default");
     // The footer describes the actual time limit.
-    await menu(page, "Time").selectOption("none");
+    await menu(page, "Time").selectOption("3600");
     await page.waitForTimeout(250);
     const help = (await page.locator("footer.help").textContent()) ?? "";
-    check(help.includes("no time limit") && !help.includes("two minutes"), "the help text follows the time limit");
+    check(help.includes("60 minutes") && !help.includes("two minutes"), "the help text follows the time limit");
     await page.close();
   }
 
@@ -464,7 +470,7 @@ async function run(browser: Browser) {
 
   {
     // Play-test (Codex, 2026-12-09): reopening How to play during a match and pressing its button goes back to the
-    // same match, paused, instead of dealing a new board. With no time limit, step 5 does not talk about time.
+    // same match, paused, instead of dealing a new board. How to play gives the chosen game length.
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await page.goto(url("micro@0.1.0"));
     await afterCountdown(page);
@@ -477,10 +483,10 @@ async function run(browser: Browser) {
     await back.click();
     check((await page.locator(".time").textContent()) === before, `the match is kept (clock ${before})`);
     check((await page.locator(".overlay .title", { hasText: "Paused" }).count()) === 1, "the match waits, paused");
-    await menu(page, "Time").selectOption("none");
+    await menu(page, "Time").selectOption("3600");
     await page.getByRole("button", { name: "How to play" }).click();
-    const win = (await page.locator(".intro-step").nth(4).textContent()) ?? "";
-    check(!win.includes("time runs out"), `No limit: step 5 does not mention time running out (${win})`);
+    const intro = (await page.locator(".intro").textContent()) ?? "";
+    check(intro.includes("Each match lasts 60 minutes"), "How to play gives the 60-minute length");
     await page.close();
   }
 
