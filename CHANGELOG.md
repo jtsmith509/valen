@@ -13,17 +13,6 @@
 - Web: locks and damage drawn as corner wedges that keep paths clear; rule text in the help footer.
 - Result: no version makes lockdown or quick passes a clear choice (docs/experiments/2026-12-time-weighted-control.md).
 
-### Ten timed plateaus (decision 0022)
-
-- Engine: optional `timedPlateaus` ruleset field: plateaus follow the match clock (each a tenth of a timed game,
-  a fixed time each with no limit) instead of combined traversals.
-- Engine: `micro-ramp@0.3.0`: ten plateaus at 300, 260, 220, 180, 160, 140, 120, 100, 80, 60 ms per square;
-  untimed games step every 6 minutes (as if 60 minutes long).
-- Web: the longest game is 60 minutes: the Time menu offers 1, 2, 3, 5 and 60 min ("No limit" removed; old
-  `time=none` links open a 60-minute game).
-- Web: it is the default against every opponent and replaces `micro-ramp@0.2.0` in the Rules menu. The clock line
-  shows the plateau out of X and the current speed. How to play says pieces get faster every tenth of the game.
-
 ### Advanced strategies experiment (decision 0021)
 
 - AI: experiment-only strategy terms and a human-limits model (decision rate, fatigue, attention, misclicks); off
@@ -34,6 +23,21 @@
   with the ramp, simulation only).
 - Result: none of the strategies beats a plain player of the same skill on any board style under the default
   rules; under fortify, the fortress that marks the opposing piece does (docs/experiments/2026-12-advanced-strategies.md).
+- Engine/web: new default ruleset `micro-ramp-fortify@0.1.0` (the ten timed plateaus of `micro-ramp@0.3.0` +
+  fortified squares) against every opponent; the plateaus without fortify stay in the Rules menu. How to play mentions fortified squares.
+  Fortified squares now show a brighter fill and corner marks instead of a frame, so paths and exits stay readable;
+  a stopped piece's exit arrows are larger and brighter.
+
+### Ten timed plateaus (decision 0022)
+
+- Engine: optional `timedPlateaus` ruleset field: plateaus follow the match clock (each a tenth of a timed game,
+  a fixed time each with no limit) instead of combined traversals.
+- Engine: `micro-ramp@0.3.0`: ten plateaus at 300, 260, 220, 180, 160, 140, 120, 100, 80, 60 ms per square;
+  untimed games step every 6 minutes (as if 60 minutes long).
+- Web: the longest game is 60 minutes: the Time menu offers 1, 2, 3, 5 and 60 min ("No limit" removed; old
+  `time=none` links open a 60-minute game).
+- Web: it is the default against every opponent and replaces `micro-ramp@0.2.0` in the Rules menu. The clock line
+  shows the plateau out of X and the current speed. How to play says pieces get faster every tenth of the game.
 
 ### Two opponent levels between Novice and Intermediate (decision 0020)
 

@@ -300,6 +300,22 @@ export const MICRO_RAMP_RULES_V0_3 = experimental(
   "0.3.0",
 );
 /**
+ * The ten timed plateaus of micro-ramp@0.3.0 with fortified squares (decision 0021): the strategy experiment found
+ * that under fortify, a player who repairs held ground and marks the opposing piece beats a plain attacker. Josh
+ * tried it and made it the web app's default (2026-12-09).
+ */
+export const MICRO_RAMP_FORTIFY_RULES_V0_1 = experimental(
+  "micro-ramp-fortify",
+  "Valen Micro, ten timed plateaus with fortified squares",
+  {
+    traversalTicks: 15,
+    plateauTraversalTicks: [15, 13, 11, 9, 8, 7, 6, 5, 4, 3],
+    timedPlateaus: { count: 10, untimedTicks: 18000 },
+    fortify: { afterTicks: 100 },
+    maturity: "stable",
+  },
+);
+/**
  * Time-weighted control (Josh, 2026-12-10: "control of a square is based not only on did you pass it most recently,
  * but a time-weighted control score … you could spend a bunch of time locking down certain squares securely, or do
  * quick passes … a decay function where early control loses its value over time"). Decision 0023. All three use the
@@ -421,6 +437,7 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_RAMP_RULES_V0_3,
       MICRO_RAMP_RULES_V0_2,
       MICRO_RULES_V0_1,
+      MICRO_RAMP_FORTIFY_RULES_V0_1,
       MICRO_SLOW_ENCLOSE_RULES_V0_1,
       MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1,
       MICRO_RUSH_RULES_V0_1,

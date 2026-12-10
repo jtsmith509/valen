@@ -24,5 +24,15 @@ rely on human limits (processing bandwidth, misclicks, stamina) that the AI's fi
 
 Result (docs/experiments/2026-12-advanced-strategies.md): no strategy beats the control on any board style under
 the default rules. Under fortify combined with the ramp (simulation only, not a registered ruleset), the fortress
-with marking does (+6 to +9 points). Making that playable would need a new registered ruleset (Josh's call). The
+with marking does (+6 to +9 points). Josh tried fortify by hand: "it has potential", but the framed squares made paths and possible moves hard to see.
+So:
+
+4. New ruleset `micro-ramp-fortify@0.1.0`: the ten timed plateaus of `micro-ramp@0.3.0` (decision 0022, merged
+   meanwhile) plus fortify. Josh: "Let's make fortress mode the default after we fix the path visibility." It is the
+   web app's default against every opponent; `micro-ramp@0.3.0` stays in the Rules menu as the plateaus without
+   fortify. How to play mentions fortified squares. Re-run under the ten plateaus: fortify still lifts the
+   marking fortress by about 7 points, to level or slightly ahead of the plain player (−0.5 to +3.1).
+5. Fortified squares are drawn with a stronger fill and corner marks instead of an inner frame, so nothing covers
+   the paths (which cross each tile at its edge midpoints) or junctions (at its centre). A breach turns the corner
+   marks the breaker's colour. The exit arrows of a stopped piece are a little larger and brighter in every mode. The
 human-limits model is uncalibrated; conclusions that depend on it are stated with sensitivity runs.

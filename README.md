@@ -34,14 +34,16 @@ Open http://localhost:5173.
 Every game deals a new random board (see docs/canonical-rules.md, "Legal boards"). Useful URL parameters:
 `?seed=1234` (replay that exact board), `&board=beginner|advanced|expert&ai=beginner|novice|intermediate|advanced|expert`,
 `&rules=<ruleset key>` and `&time=60|120|180|300|none` (seconds, or no limit). The Time menu sets the limit;
-the default rules against every opponent are ten plateaus, each a tenth of the game, going from 300 to 60 ms per square (`micro-ramp@0.3.0`).
+the default rules against every opponent are ten plateaus, each a tenth of the game, going from 300 to 60 ms per square,
+with fortified squares (`micro-ramp-fortify@0.1.0`).
 
 ## How a match works
 
 - The board is an 8×8 network of paths. You are Blue; the AI is Amber. Both move at the same time and speed.
 - Pieces slide along a path automatically and stop at junctions. Press a direction early to take that turn at the
   next junction; press the opposite direction to reverse.
-- Every square you pass through becomes yours, including squares the opponent owned.
+- Every square you pass through becomes yours, including squares the opponent owned. Under the default rules a
+  square held for 2 seconds is fortified: it takes two passes to take it.
 - Hold 58 of 64 squares for 3 seconds to win outright; otherwise the larger territory when time runs out (1 minute by default in the web client) wins.
 
 Full rules: [docs/canonical-rules.md](docs/canonical-rules.md).

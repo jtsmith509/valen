@@ -211,7 +211,7 @@ export function renderBoard(
   if (me && me.heading === null && !s.result && game.countdownMs === 0) {
     const p = center(me.cell);
     for (const d of exits(s.board, me.cell)) {
-      drawChevron(ctx, p.x, p.y, d, cell * 0.62, cell * 0.1, THEME.player[0], 0.5);
+      drawChevron(ctx, p.x, p.y, d, cell * 0.62, cell * 0.12, THEME.player[0], 0.85);
     }
   }
 }
@@ -251,7 +251,7 @@ export type { ArcadeState };
 
 /**
  * Experimental anti-snowball states (only drawn when the ruleset enables them):
- * fortified = solid inner frame; breached = dashed frame in the breaker's colour;
+ * fortified = stronger fill and corner brackets in the owner's colour; breached = brackets in the breaker's colour;
  * freshly claimed and shielded = a thin ring that fades as the shield runs out.
  */
 function drawSquareState(
@@ -269,18 +269,34 @@ function drawSquareState(
   }
   // How the square looks to the owner's opponent, as the engine defines it.
   const status = squareStatus(s, (1 - o) as 0 | 1, c);
-  const m = size * 0.14;
   if (status === "fortified" || status === "breached-by-me") {
+    // Corner brackets only: paths cross each tile at its edge midpoints and junctions sit at its centre, so marks
+    // in the corners never cover a path or an exit. Fortified squares also get a stronger fill, so a held block
+    // reads as one solid shape at a glance. A breach turns the brackets the breaker's colour.
     ctx.save();
-    ctx.lineWidth = Math.max(1.5, size * 0.07);
-    if (status === "breached-by-me") {
-      ctx.setLineDash([size * 0.12, size * 0.1]);
-      ctx.strokeStyle = THEME.playerPath[(1 - o) as 0 | 1];
-    } else {
-      ctx.strokeStyle = THEME.playerPath[o];
+    if (status === "fortified") {
+      roundRect(ctx, x, y, size, size, size * 0.12);
+      ctx.fillStyle = THEME.playerSoft[o];
+      ctx.fill();
     }
-    roundRect(ctx, x + m, y + m, size - 2 * m, size - 2 * m, size * 0.1);
-    ctx.stroke();
+    ctx.strokeStyle = THEME.player[status === "fortified" ? o : ((1 - o) as 0 | 1)];
+    ctx.lineWidth = Math.max(1.25, size * 0.05);
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.8;
+    const k = size * 0.1; // inset from the tile edge
+    const l = size * 0.15; // bracket arm length
+    for (const [cx, cy, sx, sy] of [
+      [x + k, y + k, 1, 1],
+      [x + size - k, y + k, -1, 1],
+      [x + k, y + size - k, 1, -1],
+      [x + size - k, y + size - k, -1, -1],
+    ] as const) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * l, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + sy * l);
+      ctx.stroke();
+    }
     ctx.restore();
   }
   if (s.provisional[c] === o) {

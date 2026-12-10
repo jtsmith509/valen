@@ -24,7 +24,7 @@ a lock only matters if the opponent comes back to that exact square before it fa
 opposing piece, that rarely happens soon enough. Fortify works better because it protects every held square at
 once for free, rather than asking you to pay for each one.
 
-**Recommendation:** keep `micro-ramp@0.3.0` (plain) or fortify as the default. If you want to feel it by hand,
+**Recommendation:** keep fortify on the ten plateaus (`micro-ramp-fortify`, the new default in PR 30) rather than this. If you want to feel it by hand,
 `micro-control-pass` is the one to try: it keeps the game moving and the corner wedges show the locks without
 hiding paths. If time-weighted control is to become a real choice, the next thing to test is cheaper locks
 (standing still on a square locks it, or one lock covers a whole corridor) so locking costs less than a pass per
