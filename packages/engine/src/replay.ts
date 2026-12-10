@@ -78,9 +78,11 @@ const DIRECTIONS: ReadonlySet<unknown> = new Set([1, 2, 4, 8]);
 /** Whether a recorded command is one the engine defines (a move needs a single compass direction). */
 function isCommand(c: unknown): c is Command {
   if (typeof c !== "object" || c === null) return false;
-  const cmd = c as { type?: unknown; dir?: unknown };
-  if (cmd.type === "move") return DIRECTIONS.has(cmd.dir);
-  return cmd.type === "stop" || cmd.type === "resign";
+  const cmd = c as { type?: unknown; dir?: unknown; piece?: unknown };
+  const slotOk = cmd.piece === undefined || (Number.isInteger(cmd.piece) && (cmd.piece as number) >= 0);
+  if (cmd.type === "move") return DIRECTIONS.has(cmd.dir) && slotOk;
+  if (cmd.type === "stop") return slotOk;
+  return cmd.type === "resign";
 }
 
 /** Checks a replay's header and records before anything is simulated. Throws on the first problem. */

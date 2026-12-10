@@ -259,7 +259,27 @@ each of them.
   and their 180-degree images, so every quadrant has two gates. Players start in opposite quadrants. Other
   complexities generate exactly the boards they did before.
 
+## Experimental ruleset `duo@0.1.0`: two panels (decision 0024)
+
+Engine only so far: the web client and the AI do not play it yet (the web app falls back to its default rules).
+
+- **Field:** two panels side by side, each a legal 8x8 board (board standard 2) drawn from its own seed, derived
+  from the field seed (`generateField`). Squares are numbered across the whole 16x8 field; no path crosses the
+  seam. Each panel is 180-degree symmetric on its own, and the mirror used by fairness tests rotates each panel in
+  place.
+- **Pieces:** each player has one piece per panel, starting on that panel's start square. A piece's slot is its
+  panel (0 = left). `move` and `stop` take an optional `piece` slot; no slot means slot 0; a slot the player
+  doesn't have is ignored like any other illegal command. Pieces never leave their panel, so pieces on
+  different panels never meet. Collision rules are unchanged.
+- **Score and end:** squares owned across both panels; at the time limit the larger total wins. Dominance keeps
+  Micro's share: 116 of 128 squares for 3 s.
+- **Speeds and squares:** as `micro-ramp@0.3.0` (ten timed plateaus, 300 to 60 ms per square), with fortify
+  (squares held for 2 s take two passes).
+- **Statistics:** a player's current chain is the longest current chain of their pieces, so it doesn't depend
+  on the order pieces are processed in.
+- **Replays:** format 2 unchanged; the replay's board carries the panels and its commands carry the slots.
+
 ## Not yet implemented
 
-Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces, deployment,
+Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces per panel, deployment,
 entrapment/capture, scoring model B, untimed-exhibition UI. See `docs/roadmap.md`.

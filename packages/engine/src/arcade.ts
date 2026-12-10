@@ -1,4 +1,15 @@
-import { autoContinue, type Board, cellCount, distancesFrom, exits, step as pathStep } from "./board.js";
+import {
+  autoContinue,
+  type Board,
+  cellCount,
+  distancesFrom,
+  exits,
+  fieldProblems,
+  homeSquares,
+  panelCount,
+  panelStartsOf,
+  step as pathStep,
+} from "./board.js";
 import { type Direction, opposite } from "./directions.js";
 import { type ArcadeRules, type JunctionDefault, plateauIndex } from "./rules.js";
 import { enclosedCells, unsuppliedCells } from "./territory.js";
@@ -8,12 +19,17 @@ export type PlayerId = 0 | 1;
 export const NEUTRAL = -1;
 export const PLAYER_NAMES = ["Blue", "Amber"] as const;
 
+/**
+ * A player's command. `piece` is the slot of the piece it steers (its panel, 0 = leftmost) on a multi-panel field
+ * (decision 0024); omitted = 0, the only piece on a single panel.
+ */
 export type Command =
-  | { readonly type: "move"; readonly dir: Direction }
-  | { readonly type: "stop" }
+  | { readonly type: "move"; readonly dir: Direction; readonly piece?: number }
+  | { readonly type: "stop"; readonly piece?: number }
   | { readonly type: "resign" };
 
 export interface Piece {
+  /** Index in `ArcadeState.pieces`: slot * 2 + owner, so a piece's opposite number on its panel is `id ^ 1`. */
   readonly id: number;
   readonly owner: PlayerId;
   cell: number;
@@ -27,6 +43,11 @@ export interface Piece {
   queued: Direction | null;
   /** Ticks left of a junction grace hold (stopped piece; 0 = none). */
   grace: number;
+  /**
+   * Squares this piece has entered since it last stopped. A player's `currentChain` is the longest of their
+   * pieces' chains, so the statistic does not depend on the order pieces are processed in (decision 0024).
+   */
+  chain: number;
 }
 
 export interface PlayerStats {
@@ -102,6 +123,11 @@ export function compatibilityProblems(rules: ArcadeRules, board: Board): string[
   const [a, b] = board.starts;
   const cellIndex = (x: number) => Number.isInteger(x) && x >= 0 && x < n;
   if (!cellIndex(a) || !cellIndex(b) || a === b) problems.push("start squares must be two distinct cell indices");
+  problems.push(...fieldProblems(board));
+  const panels = rules.panels ?? 1;
+  if (!(Number.isInteger(panels) && panels >= 1 && panels <= 3)) problems.push("panels must be 1, 2 or 3");
+  else if (panelCount(board) !== panels)
+    problems.push(`ruleset plays on ${panels} panel(s) but the board has ${panelCount(board)}`);
   if (!posInt(rules.tickMs) || !posInt(rules.traversalTicks) || !posInt(rules.dominanceTicks))
     problems.push("tickMs, traversalTicks and dominanceTicks must be positive integers");
   if (rules.durationTicks !== null && !posInt(rules.durationTicks)) problems.push("durationTicks must be positive");
@@ -148,25 +174,37 @@ export function createMatch(rules: ArcadeRules, board: Board, options: MatchOpti
   if (!isValidDuration(durationTicks))
     throw new RangeError(`match time limit must be a positive integer number of ticks or null, got ${durationTicks}`);
   const owner = new Array<number>(cellCount(board)).fill(NEUTRAL);
-  const [s0, s1] = board.starts;
-  owner[s0] = 0;
-  owner[s1] = 1;
+  const startPairs = panelStartsOf(board);
+  const pieces: Piece[] = [];
+  startPairs.forEach((pair, slot) => {
+    for (const p of [0, 1] as const) {
+      owner[pair[p]] = p;
+      pieces.push({
+        id: slot * 2 + p,
+        owner: p,
+        cell: pair[p],
+        heading: null,
+        progress: 0,
+        buffered: null,
+        queued: null,
+        grace: 0,
+        chain: 0,
+      });
+    }
+  });
   return {
     rules,
     board,
     durationTicks,
     tick: 0,
     owner,
-    counts: [1, 1],
+    counts: [startPairs.length, startPairs.length],
     claimedAt: new Array<number>(owner.length).fill(0),
     breach: new Array<number>(owner.length).fill(NEUTRAL),
     provisional: new Array<number>(owner.length).fill(NEUTRAL),
     prevOwner: new Array<number>(owner.length).fill(NEUTRAL),
     cutAt: new Array<number>(owner.length).fill(-1),
-    pieces: [
-      { id: 0, owner: 0, cell: s0, heading: null, progress: 0, buffered: null, queued: null, grace: 0 },
-      { id: 1, owner: 1, cell: s1, heading: null, progress: 0, buffered: null, queued: null, grace: 0 },
-    ],
+    pieces,
     stats: [emptyStats(), emptyStats()],
     dominance: { player: null, ticks: 0 },
     held: [0, 0],
@@ -220,10 +258,23 @@ export function remainingTicks(s: ArcadeState): number | null {
   return s.durationTicks === null ? null : Math.max(0, s.durationTicks - s.tick);
 }
 
-/** The single active piece a player controls (Milestone 1 has one piece per player). */
+/** A player's piece in slot 0: the only piece on a single panel, the leftmost panel's piece on a field. */
 export function pieceOf(s: ArcadeState, p: PlayerId): Piece {
-  return s.pieces.find((pc) => pc.owner === p) as Piece;
+  return s.pieces[p] as Piece;
 }
+
+/** A player's piece in `slot` (its panel), or undefined when there is no such slot. */
+export function pieceInSlot(s: ArcadeState, p: PlayerId, slot: number): Piece | undefined {
+  return Number.isInteger(slot) && slot >= 0 ? s.pieces[slot * 2 + p] : undefined;
+}
+
+/** All of a player's pieces, in slot order. */
+export function piecesOf(s: ArcadeState, p: PlayerId): Piece[] {
+  return s.pieces.filter((pc) => pc.owner === p);
+}
+
+/** The slot (panel) a piece belongs to. */
+export const pieceSlot = (pc: Pick<Piece, "id">): number => pc.id >> 1;
 
 /**
  * Apply one movement command for one player. Commands only ever touch the issuing player's own piece,
@@ -233,7 +284,8 @@ export function pieceOf(s: ArcadeState, p: PlayerId): Piece {
  */
 function applyCommand(s: ArcadeState, player: PlayerId, cmd: Command): void {
   if (cmd.type === "resign") return; // handled in the terminal phase of stepMatch
-  const piece = pieceOf(s, player);
+  const piece = pieceInSlot(s, player, cmd.piece ?? 0);
+  if (piece === undefined) return; // no such piece: ignored like any illegal command
   if (cmd.type === "stop") {
     if (piece.heading === null && piece.grace > 0) {
       // Junction grace hold: stop withdraws a turn given during the hold but does not end the hold.
@@ -295,7 +347,14 @@ function stopPiece(s: ArcadeState, piece: Piece): void {
   piece.buffered = null;
   piece.queued = null;
   piece.grace = 0;
-  s.stats[piece.owner].currentChain = 0;
+  piece.chain = 0;
+  s.stats[piece.owner].currentChain = longestChainNow(s, piece.owner);
+}
+
+function longestChainNow(s: ArcadeState, player: PlayerId): number {
+  let best = 0;
+  for (const pc of s.pieces) if (pc.owner === player && pc.chain > best) best = pc.chain;
+  return best;
 }
 
 /**
@@ -399,8 +458,9 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
     pc.cell = target;
     pc.progress = 0;
     stats.traversals++;
-    stats.currentChain++;
-    stats.longestChain = Math.max(stats.longestChain, stats.currentChain);
+    pc.chain++;
+    stats.currentChain = longestChainNow(s, pc.owner);
+    stats.longestChain = Math.max(stats.longestChain, pc.chain);
     enterSquare(s, pc.owner, target, guards?.[1 - pc.owner]);
     // Assisted sliding (spec 7.4).
     const next = nextHeading(s.board, pc, heading, s.rules.junctionDefault);
@@ -474,7 +534,8 @@ function applyTerritory(s: ArcadeState): void {
   if (rule.kind === "supply") {
     const lose: [number, PlayerId][] = [];
     for (const p of [0, 1] as const) {
-      const anchors = rule.anchor === "home" ? [s.board.starts[p]] : [s.board.starts[p], pieceOf(s, p).cell];
+      const homes = homeSquares(s.board, p);
+      const anchors = rule.anchor === "home" ? homes : [...homes, ...piecesOf(s, p).map((pc) => pc.cell)];
       const cut = new Set(unsuppliedCells(s.board, s.owner, p, anchors));
       for (let c = 0; c < s.owner.length; c++) {
         if (s.owner[c] !== p) continue;
@@ -491,10 +552,15 @@ function applyTerritory(s: ArcadeState): void {
     }
     return;
   }
-  const gains = [0, 1].map((p) => enclosedCells(s.board, s.owner, p, rule, [pieceOf(s, (1 - p) as PlayerId).cell])) as [
-    number[],
-    number[],
-  ];
+  const gains = [0, 1].map((p) =>
+    enclosedCells(
+      s.board,
+      s.owner,
+      p,
+      rule,
+      piecesOf(s, (1 - p) as PlayerId).map((pc) => pc.cell),
+    ),
+  ) as [number[], number[]];
   const contested = new Set(gains[0].filter((c) => gains[1].includes(c)));
   for (const p of [0, 1] as const)
     for (const c of gains[p]) {
@@ -509,11 +575,16 @@ function applyTerritory(s: ArcadeState): void {
 export function guardedCells(s: ArcadeState, player: PlayerId): number[] {
   const r = s.rules.guardRadius ?? 0;
   if (r <= 0) return [];
-  if (s.rules.guardWhileStopped && pieceOf(s, player).heading !== null) return [];
-  const d = distancesFrom(s.board, pieceOf(s, player).cell);
+  const inZone = new Array<boolean>(s.owner.length).fill(false);
+  for (const pc of piecesOf(s, player)) {
+    if (s.rules.guardWhileStopped && pc.heading !== null) continue;
+    distancesFrom(s.board, pc.cell).forEach((x, c) => {
+      if (x >= 0 && x <= r) inZone[c] = true;
+    });
+  }
   const out: number[] = [];
-  d.forEach((x, c) => {
-    if (x >= 0 && x <= r) out.push(c);
+  inZone.forEach((z, c) => {
+    if (z) out.push(c);
   });
   return out;
 }
@@ -571,7 +642,11 @@ function claimSquare(s: ArcadeState, player: PlayerId, cell: number): void {
     }
     return;
   }
-  if (previous !== NEUTRAL && s.rules.territory?.kind === "supply" && cell === s.board.starts[previous]) {
+  if (
+    previous !== NEUTRAL &&
+    s.rules.territory?.kind === "supply" &&
+    homeSquares(s.board, previous as PlayerId).includes(cell)
+  ) {
     s.events.push({ type: "shielded", cell, player }); // supply lines: a home square cannot be taken
     return;
   }
@@ -670,11 +745,18 @@ export function canonicalState(s: ArcadeState): string {
     ...(r.territory ? [`terr${JSON.stringify(r.territory)}`] : []),
     ...(r.guardRadius ? [`guard${r.guardRadius}${r.guardWhileStopped ? "still" : ""}`] : []),
     ...(r.scoring === "held" ? [`held${s.held[0]},${s.held[1]}`] : []),
+    ...(r.panels !== undefined ? [`panels${r.panels}`] : []),
   ].join("/");
-  const board = `${s.board.width}x${s.board.height}:${s.board.masks.map((m) => m.toString(16)).join("")}:${s.board.starts.join(",")}`;
+  const field =
+    s.board.panelWidth !== undefined
+      ? `:pw${s.board.panelWidth}:${(s.board.panelStarts ?? []).map((pair) => pair.join(",")).join("|")}`
+      : "";
+  const board = `${s.board.width}x${s.board.height}:${s.board.masks.map((m) => m.toString(16)).join("")}:${s.board.starts.join(",")}${field}`;
   const pcs = s.pieces.map(
     (p) =>
-      `${p.id}.${p.owner}.${p.cell}.${p.heading ?? 0}.${p.progress}.${p.buffered ?? 0}.${p.queued ?? 0}.${p.grace}`,
+      `${p.id}.${p.owner}.${p.cell}.${p.heading ?? 0}.${p.progress}.${p.buffered ?? 0}.${p.queued ?? 0}.${p.grace}` +
+      // On one panel a piece's chain is its player's currentChain (already below), so it is added only on a field.
+      (s.board.panelWidth !== undefined ? `.${p.chain}` : ""),
   );
   const st = s.stats.map((x) => `${x.traversals}.${x.commands}.${x.currentChain}.${x.longestChain}.${x.collisions}`);
   const res = s.result
