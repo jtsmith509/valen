@@ -37,8 +37,9 @@ Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-str
 `micro-supply-piece`, `micro-trail`, `micro-trail-revert`, `micro-trail-steal`, `micro-enclose`,
 `micro-enclose-all`, `micro-slow-enclose`, `micro-slowqueue-enclose`, `micro-rush`, `micro-rushqueue`, `micro-blitz`,
 `micro-guard`, `micro-guard2`, `micro-guard3`, `micro-guard-still`, `micro-held`, `micro-held-guard2` (all @0.1.0), `micro-grace` and `micro-flow` (@0.2.0; @0.1.0 withdrawn, decision 0009).
-`micro-ramp@0.2.0` (240 ms per square speeding up to the standard 120 ms) is the default against every opponent, and
-the Rules menu offers only it, `micro` and `micro-slow` (decision 0018; replaces the per-opponent default of decision 0010).
+`micro-ramp-fortify@0.1.0` (the 240 → 120 ms speed ramp plus fortified squares) is the default against every
+opponent, and the Rules menu offers it, `micro-ramp@0.2.0` (the ramp without fortify, the default under decision
+0018), `micro` and `micro-slow` (decision 0021).
 
 Play-test 1 (Codex, 2026-12-09) fixes are in: How to play keeps a match under way, untimed and time-held rule text,
 the desktop button pad and the phone lesson layout (`docs/reviews/2026-12-codex-playtest-1-response.md`).

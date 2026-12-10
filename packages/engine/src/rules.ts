@@ -252,6 +252,21 @@ export const MICRO_RAMP_RULES_V0_2 = experimental(
   { traversalTicks: 12, plateauTraversalTicks: [12, 11, 9, 7, 6, 6, 6, 6], maturity: "stable" },
   "0.2.0",
 );
+/**
+ * The default ramp with fortified squares (decision 0021): the strategy experiment found that under fortify, a player
+ * who repairs held ground and marks the opposing piece beats a plain attacker. Josh tried it and made it the web
+ * app's default (2026-12-09).
+ */
+export const MICRO_RAMP_FORTIFY_RULES_V0_1 = experimental(
+  "micro-ramp-fortify",
+  "Valen Micro, slow start with fortified squares",
+  {
+    traversalTicks: 12,
+    plateauTraversalTicks: [12, 11, 9, 7, 6, 6, 6, 6],
+    fortify: { afterTicks: 100 },
+    maturity: "stable",
+  },
+);
 /** Slower pieces with turns queued for the next two junctions. */
 export const MICRO_SLOWQUEUE_RULES_V0_1 = experimental(
   "micro-slowqueue",
@@ -342,6 +357,7 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
     [
       MICRO_RAMP_RULES_V0_2,
       MICRO_RULES_V0_1,
+      MICRO_RAMP_FORTIFY_RULES_V0_1,
       MICRO_SLOW_ENCLOSE_RULES_V0_1,
       MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1,
       MICRO_RUSH_RULES_V0_1,

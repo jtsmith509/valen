@@ -208,10 +208,18 @@ The mirrored-fairness property test covers each of these rulesets.
 (`plateauTraversalTicks` [12, 12, 11, 10, 9, 8, 8, 8]: ticks per square in plateaus I to VIII, shared by both
 pieces because plateaus come from combined traversals).
 
-## Default ruleset (decision 0018)
+## Ramp without fortify (decision 0018; the default until decision 0021)
 
 `micro-ramp@0.2.0` is `micro@0.1.0` with `traversalTicks` 12 and `plateauTraversalTicks` [12, 11, 9, 7, 6, 6, 6, 6]:
 240, 220, 180 and 140 ms per square in plateaus I to IV, then the standard 120 ms from plateau V on.
+
+## Default ruleset since decision 0021: ramp with fortified squares
+
+`micro-ramp-fortify@0.1.0` (stable) is the web app's default against every opponent. It is `micro-ramp@0.2.0` (same speed ramp) plus the fortify rule of `micro-fortify`
+(`fortify.afterTicks` = 100): a square held for 2 s takes two passes to capture, and the owner repairs a breached
+square by entering it. The Rules menu offers it first, then `micro-ramp@0.2.0` (no fortify), `micro` and
+`micro-slow`. Fortified squares are drawn brighter with corner
+marks in the owner's colour; a breached square's corner marks turn the breaker's colour.
 
 ## Experimental territory-weakness rulesets (decision 0012)
 

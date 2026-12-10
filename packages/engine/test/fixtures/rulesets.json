@@ -51,6 +51,40 @@
       3200
     ]
   },
+  "micro-ramp-fortify@0.1.0": {
+    "id": "micro-ramp-fortify",
+    "version": "0.1.0",
+    "name": "Valen Micro, slow start with fortified squares",
+    "maturity": "stable",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 12,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      12,
+      11,
+      9,
+      7,
+      6,
+      6,
+      6,
+      6
+    ],
+    "fortify": {
+      "afterTicks": 100
+    }
+  },
   "micro-slow-enclose@0.1.0": {
     "id": "micro-slow-enclose",
     "version": "0.1.0",

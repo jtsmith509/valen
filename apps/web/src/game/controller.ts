@@ -43,9 +43,10 @@ export const timeLimitParam = (t: number | null): string => (t === null ? "none"
 /**
  * Default rules: a slow start speeding up to the standard speed, the same against every opponent (Josh,
  * 2026-12-09: "the experience of speed should be the same in every game, but the skill and accuracy of your
- * opponent varies"; decision 0014). Difficulty comes only from the opponent.
+ * opponent varies"; decision 0014). Difficulty comes only from the opponent. Since decision 0021 the default
+ * also fortifies held squares (Josh, 2026-12-09: "make fortress mode the default").
  */
-export const DEFAULT_RULES = "micro-ramp@0.2.0";
+export const DEFAULT_RULES = "micro-ramp-fortify@0.1.0";
 export function defaultRulesFor(_difficulty: string): string {
   return DEFAULT_RULES;
 }
@@ -54,7 +55,7 @@ export function defaultRulesFor(_difficulty: string): string {
  * Rulesets offered in the Rules menu (decision 0014). Every other ruleset stays registered for links, replays and
  * simulations, and a link to one still opens it, but the menu does not offer it.
  */
-export const MENU_RULES: readonly string[] = [DEFAULT_RULES, "micro@0.1.0", "micro-slow@0.1.0"];
+export const MENU_RULES: readonly string[] = [DEFAULT_RULES, "micro-ramp@0.2.0", "micro@0.1.0", "micro-slow@0.1.0"];
 
 export interface CellFx {
   cell: number;

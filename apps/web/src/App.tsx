@@ -132,7 +132,8 @@ function readInitialSetup(): MatchSetup {
 }
 
 const RULE_LABELS: Record<string, string> = {
-  "micro-ramp@0.2.0": "Slow start, speeding up to standard",
+  "micro-ramp-fortify@0.1.0": "Slow start + fortified squares",
+  "micro-ramp@0.2.0": "Slow start, speeding up to standard (no fortify)",
   "micro@0.1.0": "Standard speed throughout",
   "micro-slow-enclose@0.1.0": "Slower pieces + enclosure of neutral squares",
   "micro-slowqueue-enclose@0.1.0": "Slower pieces + two-turn queue + enclosure",
@@ -870,8 +871,9 @@ export function App() {
         {s.rules.fortify && (
           <>
             {" "}
-            Squares held for {(s.rules.fortify.afterTicks * s.rules.tickMs) / 1000}s become fortified (framed): it takes
-            two passes to take one, and the owner repairs a dashed, breached frame by passing over it.
+            Squares held for {(s.rules.fortify.afterTicks * s.rules.tickMs) / 1000}s become fortified (brighter, with
+            corner marks): it takes two passes to take one. After the first pass the corner marks turn the attacker's
+            colour, and the owner repairs the square by passing over it.
           </>
         )}
         {(s.rules.shieldTicks ?? 0) > 0 && (

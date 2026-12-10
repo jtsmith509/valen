@@ -12,6 +12,10 @@
   with the ramp, simulation only).
 - Result: none of the strategies beats a plain player of the same skill on any board style under the default
   rules; under fortify, the fortress that marks the opposing piece does (docs/experiments/2026-12-advanced-strategies.md).
+- Engine/web: new default ruleset `micro-ramp-fortify@0.1.0` (the speed ramp + fortified squares) against every
+  opponent; the ramp without fortify stays in the Rules menu. How to play mentions fortified squares.
+  Fortified squares now show a brighter fill and corner marks instead of a frame, so paths and exits stay readable;
+  a stopped piece's exit arrows are larger and brighter.
 
 ### Two opponent levels between Novice and Intermediate (decision 0020)
 
