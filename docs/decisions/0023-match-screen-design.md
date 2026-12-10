@@ -25,7 +25,9 @@ control had the same rounded-box look.
    and the player's crossings, longest run and collisions. The "prototype" label and the tagline are gone.
 4. **Type.** Barlow Semi Condensed SemiBold (self-hosted with `@fontsource`, latin subset only) for the wordmark,
    the scores, the clock and the result title, with tabular numerals. The system sans at 14–16 px for everything
-   else. No tracked uppercase labels.
+   else. No tracked uppercase labels. Bundling the font is the one exception to the no-third-party-assets rule in
+   `AGENTS.md`; Josh approved it on 2026-12-10 after Codex flagged the rule. The font is under the SIL Open Font
+   License.
 5. **Three control styles.** Text links for How to play, Lessons and Settings; solid, tactile keys for the moments
    that start play (Resume, New board, Same board again); dividers for stats and the match button row.
 6. **The mark** is the favicon's drawing (Blue's and Amber's paths meeting at a junction) beside the wordmark.
