@@ -39,7 +39,7 @@ import {
   WAITING_CUE_MS,
 } from "./game/controller.js";
 import { firstPad, type PadMode, PadReader } from "./game/gamepad.js";
-import { HANDOFF_RULES, HANDOFF_SEEN_KEY, handoffSteps, type QueueKeys, queueKeys } from "./game/handoff.js";
+import { HANDOFF_RULES, HANDOFF_SEEN_KEY, handoffSteps } from "./game/handoff.js";
 import {
   isLeftStop,
   LEFT_KEYS_STORAGE,
@@ -377,7 +377,7 @@ export function App() {
   }, [game]);
   const [frame, setFrame] = useState(0);
   /** The handoff drill (game/handoff.ts): its step, and the match to go back to afterwards. */
-  const [drill, setDrill] = useState<{ step: number; back: MatchSetup; start: QueueKeys } | null>(null);
+  const [drill, setDrill] = useState<{ step: number; back: MatchSetup; start: readonly number[] } | null>(null);
   const systemReduced = usePrefersReducedMotion();
   // Follows the system setting, including live changes, until the player sets it here.
   const [reducedOverride, setReducedOverride] = useState<boolean | null>(null);
@@ -563,7 +563,7 @@ export function App() {
     (back: MatchSetup) => {
       startMatch({ ...back, rules: HANDOFF_RULES, rulesChosen: true, timeLimit: 300 });
       game.practice = true;
-      setDrill({ step: 0, back, start: queueKeys(game.state) });
+      setDrill({ step: 0, back, start: [...game.moves] });
     },
     [game, startMatch],
   );
@@ -581,8 +581,12 @@ export function App() {
   const drillSteps = useMemo(() => handoffSteps(leftKeys), [leftKeys]);
   useEffect(() => {
     if (!drill || drill.step >= drillSteps.length) return;
-    if (drillSteps[drill.step]?.done(game.state, drill.start))
-      setDrill({ ...drill, step: drill.step + 1, start: queueKeys(game.state) });
+    const fresh = {
+      left: (game.moves[0] ?? 0) > (drill.start[0] ?? 0),
+      right: (game.moves[1] ?? 0) > (drill.start[1] ?? 0),
+    };
+    if (drillSteps[drill.step]?.done(game.state, fresh))
+      setDrill({ ...drill, step: drill.step + 1, start: [...game.moves] });
   }, [frame, drill, drillSteps, game]);
   const openSettings = () => {
     pausedForSettings.current = !game.paused && !game.state.result;

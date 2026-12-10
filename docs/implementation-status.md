@@ -34,7 +34,7 @@ Last updated: 2026-12-10 (handoff drill, decision 0031).
 | Handoff drill (decision 0031): four steps on a practice match (Amber idle), first two-panel visit and Settings | `apps/web/src/game/handoff.ts`, `App.tsx`, `controller.ts` (`practice`) | `two-panels.test.ts` (practice); browser checks for steps 1–2, Skip, seen once |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 524 passing (`pnpm test`), plus 198 browser checks (`pnpm e2e`).
+Test count: 526 passing (`pnpm test`), plus 198 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;

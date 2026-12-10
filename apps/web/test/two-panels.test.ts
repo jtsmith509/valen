@@ -2,6 +2,7 @@ import { aiProfile, FieldAi } from "@valen/ai";
 import { canonicalState, createMatch, generateMatchBoard, getRuleset, pieceInSlot, stepMatch } from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import { GameController, TWO_PANEL_MENU_RULES, TWO_PANEL_RULES, WAITING_CUE_MS } from "../src/game/controller";
+import { handoffSteps } from "../src/game/handoff";
 import { turnPreviews, turnPreviewsFor } from "../src/game/turn-preview";
 
 const setup = {
@@ -86,6 +87,34 @@ describe("two-panel web mode (plan step 3.3)", () => {
     expect(g.state.counts[1]).toBe(2); // only the start squares
     g.restart();
     expect(g.practice).toBe(false);
+  });
+
+  it("handoff drill steps after the first need a fresh move on the named board (Codex review)", () => {
+    const rules = getRuleset("duo-chain@0.1.0")!;
+    const s = createMatch(rules, generateMatchBoard(rules, 5));
+    for (const slot of [0, 1]) {
+      const pc = pieceInSlot(s, 0, slot)!;
+      pc.heading = 1;
+      pc.buffered = 2;
+      pc.queued = 8;
+      pc.later = [2];
+    }
+    const steps = handoffSteps("wasd");
+    expect(steps[0]!.done(s, { left: false, right: false })).toBe(true);
+    for (const i of [1, 2]) {
+      expect(steps[i]!.done(s, { left: true, right: false })).toBe(false);
+      expect(steps[i]!.done(s, { left: false, right: true })).toBe(true);
+    }
+    expect(steps[3]!.done(s, { left: false, right: true })).toBe(false);
+    expect(steps[3]!.done(s, { left: true, right: false })).toBe(true);
+  });
+
+  it("counts the player's move commands per board", () => {
+    const g = new GameController(setup);
+    run(g, 0);
+    g.input({ type: "move", dir: 1, piece: 1 });
+    g.input({ type: "stop", piece: 0 });
+    expect(g.moves).toEqual([0, 1]);
   });
 
   it("previews each piece's own queued turn", () => {

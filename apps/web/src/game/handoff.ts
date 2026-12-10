@@ -9,18 +9,17 @@ import type { LeftKeys } from "./left-hand.js";
  */
 export interface HandoffStep {
   readonly text: string;
-  /** True once the step is done; `start` is the queues as they were when the step began (see `queueKeys`). */
-  readonly done: (s: ArcadeState, start: QueueKeys) => boolean;
+  /**
+   * True once the step is done. `fresh` says which boards the player has steered since the step began (counted from
+   * their move commands, so a queue moving up at a junction is not mistaken for a new input; Codex review).
+   */
+  readonly done: (s: ArcadeState, fresh: FreshInput) => boolean;
 }
 
-/** Each of your pieces' queued turns as text, so a step can require a fresh input rather than an old queue. */
-export interface QueueKeys {
-  readonly left: string;
-  readonly right: string;
-}
-const key = (pc: Piece | undefined) => (pc ? `${pc.buffered}|${pc.queued}|${pc.later.join(",")}` : "");
-export function queueKeys(s: ArcadeState): QueueKeys {
-  return { left: key(left(s)), right: key(right(s)) };
+/** Which of your boards got a new move since the step began. */
+export interface FreshInput {
+  readonly left: boolean;
+  readonly right: boolean;
 }
 
 /** Turns a piece is carrying, the next junction's first. */
@@ -48,23 +47,23 @@ export function handoffSteps(leftKeys: LeftKeys): readonly HandoffStep[] {
     },
     {
       text: "Now look right: steer the right piece (arrows, or the right half) while the left one follows its route.",
-      done: (s, start) => {
+      done: (s, fresh) => {
         const [l, r] = [left(s), right(s)];
-        return moving(l) && queuedTurns(l) >= 1 && moving(r) && queuedTurns(r) >= 1 && key(r) !== start.right;
+        return fresh.right && moving(l) && queuedTurns(l) >= 1 && moving(r) && queuedTurns(r) >= 1;
       },
     },
     {
       text: "Swap: line up two turns on the right board.",
-      done: (s, start) => {
+      done: (s, fresh) => {
         const r = right(s);
-        return moving(r) && queuedTurns(r) >= 2 && key(r) !== start.right;
+        return fresh.right && moving(r) && queuedTurns(r) >= 2;
       },
     },
     {
       text: "And back: steer the left piece while the right one runs its route.",
-      done: (s, start) => {
+      done: (s, fresh) => {
         const [l, r] = [left(s), right(s)];
-        return moving(r) && queuedTurns(r) >= 1 && moving(l) && queuedTurns(l) >= 1 && key(l) !== start.left;
+        return fresh.left && moving(r) && queuedTurns(r) >= 1 && moving(l) && queuedTurns(l) >= 1;
       },
     },
   ];

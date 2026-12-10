@@ -163,6 +163,8 @@ export class GameController {
   bumps: CellFx[] = [];
   /** Practice (the handoff drill): Amber's pieces stay where they are. Cleared by every restart. */
   practice = false;
+  /** Move commands the player has given this match, per piece slot (the handoff drill's evidence of steering). */
+  moves: number[] = [0, 0];
   /** Turn skipped / Reversed notes for Blue's pieces (the player's side is always player 0). */
   notes: NoteFx[] = [];
   lastReplay: Replay | null = null;
@@ -195,6 +197,7 @@ export class GameController {
     this.bumps = [];
     this.notes = [];
     this.practice = false;
+    this.moves = [0, 0];
     this.lastReplay = null;
   }
 
@@ -205,6 +208,7 @@ export class GameController {
       return;
     }
     if (this.state.result || this.paused || this.countdownMs > 0) return;
+    if (cmd.type === "move") this.moves[cmd.piece ?? 0] = (this.moves[cmd.piece ?? 0] ?? 0) + 1;
     this.pending.push(cmd);
   }
 
