@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Ten timed plateaus (decision 0022)
+
+- Engine: optional `timedPlateaus` ruleset field: plateaus follow the match clock (each a tenth of a timed game,
+  a fixed time each with no limit) instead of combined traversals.
+- Engine: `micro-ramp@0.3.0`: ten plateaus at 300, 260, 220, 180, 160, 140, 120, 100, 80, 60 ms per square;
+  untimed games step every 12 s.
+- Web: it is the default against every opponent and replaces `micro-ramp@0.2.0` in the Rules menu. The clock line
+  shows the plateau out of X and the current speed. How to play says pieces get faster every tenth of the game.
+
 ### Two opponent levels between Novice and Intermediate (decision 0020)
 
 - AI: optional `bufferChance` (plan only some junctions ahead). New menu levels **Improver** and **Club** at Novice

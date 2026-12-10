@@ -24,7 +24,7 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | Hub boards (`hubs-sym180@2`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 390 passing (`pnpm test`), plus 79 browser checks (`pnpm e2e`).
+Test count: 399 passing (`pnpm test`), plus 104 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
@@ -36,8 +36,9 @@ Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-str
 `micro-supply-piece`, `micro-trail`, `micro-trail-revert`, `micro-trail-steal`, `micro-enclose`,
 `micro-enclose-all`, `micro-slow-enclose`, `micro-slowqueue-enclose`, `micro-rush`, `micro-rushqueue`, `micro-blitz`,
 `micro-guard`, `micro-guard2`, `micro-guard3`, `micro-guard-still`, `micro-held`, `micro-held-guard2` (all @0.1.0), `micro-grace` and `micro-flow` (@0.2.0; @0.1.0 withdrawn, decision 0009).
-`micro-ramp@0.2.0` (240 ms per square speeding up to the standard 120 ms) is the default against every opponent, and
-the Rules menu offers only it, `micro` and `micro-slow` (decision 0018; replaces the per-opponent default of decision 0010).
+`micro-ramp@0.3.0` (ten timed plateaus, each a tenth of the game, 300 → 60 ms per square; decision 0022) is the default
+against every opponent, and the Rules menu offers only it, `micro` and `micro-slow` (decision 0018; `micro-ramp@0.2.0`
+stays registered).
 
 Play-test 1 (Codex, 2026-12-09) fixes are in: How to play keeps a match under way, untimed and time-held rule text,
 the desktop button pad and the phone lesson layout (`docs/reviews/2026-12-codex-playtest-1-response.md`).
