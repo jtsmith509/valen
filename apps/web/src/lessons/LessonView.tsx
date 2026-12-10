@@ -58,6 +58,14 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
   const basics = useMemo(() => new BasicsController(), []);
   const [index, setIndex] = useState(0);
   const [details, setDetails] = useState(false);
+  /** Phones: the coach's full text and tools open as a sheet over the lower board (the board keeps its size). */
+  const [coachOpen, setCoachOpenState] = useState(false);
+  /** Open or close the coach sheet. While it is open the board keeps the size it had (the sheet leaves the flow). */
+  const setCoachOpen = (open: boolean) => {
+    const wrap = wrapRef.current;
+    if (wrap) wrap.style.height = open ? `${wrap.clientHeight}px` : "";
+    setCoachOpenState(open);
+  };
   const [, setFrame] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -73,6 +81,7 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
     if (it.kind === "basic") basics.start(it.b);
     else if (it.kind === "lesson") ctl.startLesson(it.l);
     else ctl.startDemo(it.d);
+    setCoachOpen(false);
     setFrame((f) => f + 1);
   }, [ctl, basics, index]);
 
@@ -162,7 +171,10 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
       else if (!basic && (e.key === "h" || e.key === "H")) ctl.showHint = true;
       else if (!basic && (e.key === "l" || e.key === "L")) ctl.setLive(!ctl.live);
       else if (!basic && (e.key === "p" || e.key === "P")) ctl.togglePause();
-      else if (e.key === "Escape") onExit();
+      else if (e.key === "Escape") {
+        if (coachOpen) setCoachOpen(false);
+        else onExit();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -211,7 +223,7 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
             <span className="wordmark">Lessons</span>
             <span className="tagline">{chapter}</span>
           </div>
-          <button type="button" onClick={onExit}>
+          <button type="button" className="link" onClick={onExit}>
             Back to play
           </button>
         </header>
@@ -245,26 +257,56 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
           </nav>
         </div>
 
-        {item.kind === "basic" ? (
-          <BasicPanel basics={basics} stepNo={stepNo} total={chapterItems.length} />
-        ) : (
-          <TacticsPanel ctl={ctl} item={item} details={details} setDetails={setDetails} input={input} />
-        )}
+        <section
+          className={`coach-panel${coachOpen ? " open" : ""}${item.kind === "basic" ? " basic" : ""}`}
+          aria-label="Coach"
+        >
+          {coachOpen && (
+            <div className="coach-sheet-head">
+              <span>Coach</span>
+              <button type="button" className="link" onClick={() => setCoachOpen(false)}>
+                Close
+              </button>
+            </div>
+          )}
+          {item.kind === "basic" ? (
+            <BasicPanel basics={basics} stepNo={stepNo} total={chapterItems.length} />
+          ) : (
+            <TacticsPanel ctl={ctl} item={item} details={details} setDetails={setDetails} input={input} />
+          )}
+          {item.kind !== "basic" && !coachOpen && (
+            <button type="button" className="link coach-more" onClick={() => setCoachOpen(true)}>
+              More from the coach
+            </button>
+          )}
+        </section>
 
         <div className="coach buttons-row">
           {status === "met" && hasNext && (
-            <button type="button" className="next" ref={nextRef} onClick={goNext}>
+            <button type="button" className="next solid primary" ref={nextRef} onClick={goNext}>
               {nextLabel} →
             </button>
           )}
           {status === "failed" && (
-            <button type="button" className="next" onClick={restart}>
+            <button type="button" className="next solid primary" onClick={restart}>
               Try again
+            </button>
+          )}
+          {item.kind === "lesson" && ctl.status === "pending" && (ctl.live || ctl.waiting) && (
+            <button type="button" onClick={() => input({ type: "stop" })}>
+              {ctl.live ? "■ Stop" : "■ Hold"}
+              <span className="key-hint"> (Space)</span>
+            </button>
+          )}
+          {item.kind === "lesson" && (
+            <button type="button" onClick={() => ctl.setLive(!ctl.live)}>
+              {ctl.live ? "Turn by turn" : "Play live"}
+              <span className="key-hint"> (L)</span>
             </button>
           )}
           {status !== "failed" && (
             <button type="button" onClick={restart}>
-              Start over (R)
+              Start over<span className="key-hint"> (R)</span>
             </button>
           )}
           {item.kind !== "basic" && status === "pending" && hasNext && (
@@ -344,7 +386,7 @@ function TacticsPanel({
   return (
     <section className="coach">
       <h2>{lesson?.title ?? demo?.title}</h2>
-      <p className="say">{lesson?.intro ?? demo?.caption}</p>
+      <p className={`say${lesson ? " extra" : ""}`}>{lesson?.intro ?? demo?.caption}</p>
       {lesson && ctl.status === "pending" && <p className="task">{lesson.task}</p>}
       {ctl.status === "met" && <p className="result met">✓ Done. That's the idea.</p>}
       {ctl.status === "failed" && <p className="result failed">Not this time. Try another way.</p>}
@@ -362,11 +404,11 @@ function TacticsPanel({
           <p className="ask">Your turn. Which way?</p>
           {details ? (
             <>
-              <p className="progress">
+              <p className="progress extra">
                 What each way leads to over the next {seconds(FORECAST_TICKS)} s (lead {signed(ctl.marginGained)} so
                 far, {seconds(ctl.ticksLeft)} s left):
               </p>
-              <ul className="options">
+              <ul className="options extra">
                 {ctl.coach.forecasts.map((o) => (
                   <li key={String(o.choice)}>
                     <button type="button" onClick={() => choose(o)}>
@@ -376,9 +418,9 @@ function TacticsPanel({
                   </li>
                 ))}
               </ul>
-              <p className="legend">
+              <p className="legend extra">
                 Dots: who reaches each square first (white: too close to call). Dashed amber: your squares Amber gets to
-                first. Dashed cyan: Amber's squares you get to first.
+                first. Dashed blue: Amber's squares you get to first.
               </p>
             </>
           ) : null}
@@ -386,7 +428,7 @@ function TacticsPanel({
       )}
       {lesson && (ctl.showHint || ctl.status === "failed") && <p className="hint">Hint: {lesson.hint}</p>}
       {lesson && (
-        <div className="buttons">
+        <div className="buttons extra">
           {ctl.status === "pending" && !ctl.showHint && (
             <button type="button" onClick={() => (ctl.showHint = true)}>
               Hint (H)
@@ -395,14 +437,6 @@ function TacticsPanel({
           <button type="button" onClick={() => setDetails(!details)}>
             {details ? "Hide the coach's numbers" : "Show the coach's numbers"}
           </button>
-          <button type="button" onClick={() => ctl.setLive(!ctl.live)}>
-            {ctl.live ? "Turn by turn (L)" : "Play live (L)"}
-          </button>
-          {ctl.status === "pending" && (ctl.live || ctl.waiting) && (
-            <button type="button" onClick={() => input({ type: "stop" })}>
-              {ctl.live ? "■ Stop (Space)" : "■ Hold (Space)"}
-            </button>
-          )}
         </div>
       )}
     </section>

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Lessons on phones: full-width board, coach sheet (decision 0025)
+
+- Web: on phones the lesson board is full width (369 px at 393 × 659, was about 300) and keeps its size. Below it
+  are the title, the task and "Your turn"; "More from the coach" opens the intro, Hint and the coach's numbers as a
+  sheet over the lower board.
+- Web: Hold or Stop, Play live, Start over and Skip are one compact row on every layout; touch screens drop the key
+  names. The coach's legend says "Dashed blue".
+
 ### Plan: multi-panel Arcade, two panels first
 
 - Docs: `docs/plans/2026-12-multi-panel-arcade.md` proposes Milestone 3 in steps: two panels with one piece (and
