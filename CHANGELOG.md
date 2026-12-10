@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Plan: multi-panel Arcade, two panels first
+
+- Docs: `docs/plans/2026-12-multi-panel-arcade.md` proposes Milestone 3 in steps: two panels with one piece (and
+  one hand) each, an attention model for the AI, sims and an early prototype, and three panels only later as three
+  panels with two pieces and gateways. Nothing built yet.
+
 ### How to play: a simpler first page (decision 0016 addendum)
 
 - Web: How to play now opens on a short welcome page: one line on what Valen is, a labelled board diagram (your
