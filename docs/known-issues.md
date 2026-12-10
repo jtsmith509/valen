@@ -17,7 +17,8 @@
   opposing piece does. Lessons teach marking; a two-pieces-each experiment could test territorial guarding again.
 - **Strategy needs something to hold (measured, decision 0021).** Scaffolding, counter-trap, cognitive flooding and
   a fortress lock all lose to a plain greedy player of the same skill: with one piece and equal, retakeable squares,
-  no position is worth more over time. Under fortify the fortress that marks the opposing piece does pay. The
+  no position is worth more over time. Under fortify the fortress that marks the opposing piece pays against a stronger attacker
+  only, and fortify itself didn't work in play (Josh, 2026-12-10), so it is off by default. The
   human-limits model used to test them is uncalibrated.
 - **Locking squares does not pay either (measured, decision 0026).** Under time-weighted control, spending passes to
   lock your own squares gains at most ~3 points; letting held squares build strength by themselves freezes the

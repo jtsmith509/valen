@@ -231,7 +231,7 @@ export const SCENES: readonly Scene[] = [
   {
     id: "steal",
     title: "Take back Amber's squares",
-    text: "Pass over Amber's squares to make them yours. Each one counts double: you gain a square and Amber loses one. A square held for 2 seconds is fortified (brighter, with corner marks) and takes two passes to take.",
+    text: "Pass over Amber's squares to make them yours. Each one counts double: you gain a square and Amber loses one.",
     width: 5,
     height: 3,
     paths: [

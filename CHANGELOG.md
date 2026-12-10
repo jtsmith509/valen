@@ -11,6 +11,13 @@
   board, multi-touch, one pad per piece. A piece of yours left stopped pulses and lights its panel's edge. Landscape
   phones get a compact layout; upright phones ask to turn the phone or play one panel.
 
+### Fortified squares off by default
+
+- Web: the default rules against every opponent are the ten timed plateaus without fortify (`micro-ramp@0.3.0`)
+  again. Josh played fortress mode and turned it off ("does not work in practice"). The Rules menu offers the
+  plateaus, standard and slower pieces; `micro-ramp-fortify@0.1.0` stays registered and opens only from a link.
+  How to play no longer mentions fortified squares.
+
 ### Controls plate and gamepad steering (decision 0027)
 
 - Web: a Controls plate shows every way to steer (keyboard, touch, mouse or trackpad, gamepad) on one screen. It
