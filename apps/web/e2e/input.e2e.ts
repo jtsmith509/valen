@@ -91,6 +91,123 @@ async function afterCountdown(page: Page) {
   await page.locator(".overlay .count").waitFor({ state: "detached", timeout: 10000 });
 }
 
+/** The controls plate (decision 0027): shown before the first match, fits the screen, lights up the method used. */
+async function controlsPlate(newPage: Browser["newPage"]) {
+  const matchUrl = `${BASE}?seed=${SEED}&board=advanced&ai=beginner&rules=micro@0.1.0`;
+  const plateFits = (page: Page) =>
+    page.evaluate(() => {
+      const plate = document.querySelector(".plate");
+      const r = plate?.getBoundingClientRect();
+      return (
+        !!plate &&
+        !!r &&
+        r.top >= 0 &&
+        r.bottom <= innerHeight &&
+        r.right <= innerWidth &&
+        plate.scrollHeight <= plate.clientHeight + 1 &&
+        (document.scrollingElement?.scrollHeight ?? 0) <= innerHeight + 1
+      );
+    });
+
+  {
+    const page = await newPage({ viewport: { width: 1280, height: 800 } });
+    await page.goto(matchUrl);
+    await page.locator(".plate").waitFor({ state: "visible" });
+    check(true, "the controls plate opens before the first match");
+    check(await plateFits(page), "1280x800: the controls plate fits without scrolling");
+    check((await page.locator(".plate-method").count()) === 4, "the plate shows keyboard, touch, mouse and gamepad");
+    check(
+      (await page.locator(".plate-method").first().getAttribute("data-method")) === "keys",
+      "a desktop lists the keyboard first",
+    );
+    check((await page.locator(".plate-method.used").count()) === 0, "nothing is highlighted before any input");
+    const countBefore = await page.locator(".overlay .count").textContent();
+    await page.waitForTimeout(1200);
+    check(
+      (await page.locator(".overlay .count").textContent()) === countBefore,
+      "the countdown waits while the plate is open",
+    );
+    await page.keyboard.down("ArrowUp");
+    check(
+      (await page.locator('.plate-method[data-method="keys"]').getAttribute("class"))?.includes("used") === true,
+      "an arrow key lights up the keyboard tile",
+    );
+    check((await page.locator(".plate kbd.lit", { hasText: "↑" }).count()) === 1, "the pressed key cap lights up");
+    await page.keyboard.up("ArrowUp");
+    await page.waitForTimeout(400); // the ↑ cap goes dark again
+    await page.keyboard.down("a");
+    check(
+      (await page.locator(".plate kbd.lit").allTextContents()).join() === "A" &&
+        (await page.locator('.plate-method[data-method="keys"] kbd.lit').count()) === 1,
+      "A lights the keyboard A cap only, not the gamepad A",
+    );
+    await page.keyboard.up("a");
+    await page.keyboard.press(" ");
+    check(await page.locator(".plate").isVisible(), "trying Space does not close the plate");
+    await page.mouse.click(640, 30);
+    check(
+      (await page.locator('.plate-method[data-method="mouse"]').getAttribute("class"))?.includes("used") === true,
+      "a mouse press lights up the mouse or trackpad tile",
+    );
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    check((await page.locator(".plate").count()) === 0, "Play closes the plate");
+    await afterCountdown(page);
+    check(true, "the match counts down and starts after the plate closes");
+    await page.goto(matchUrl);
+    await page.waitForTimeout(300);
+    check((await page.locator(".plate").count()) === 0, "the plate does not open by itself again");
+    await page.getByRole("button", { name: "Controls", exact: true }).click();
+    check(await page.locator(".plate").isVisible(), "the Controls link opens the plate");
+    await page.keyboard.press("Escape");
+    check((await page.locator(".plate").count()) === 0, "Escape closes the plate");
+    await page.close();
+  }
+
+  for (const [w, h] of [
+    [393, 659],
+    [320, 568],
+  ] as const) {
+    const page = await newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+    await page.goto(matchUrl);
+    await page.locator(".plate").waitFor({ state: "visible" });
+    check(await plateFits(page), `${w}x${h}: the controls plate fits without scrolling`);
+    check(
+      (await page.locator(".plate-method").first().getAttribute("data-method")) === "touch",
+      `${w}x${h}: a phone lists touch first`,
+    );
+    await page.locator(".plate-head").tap();
+    check(
+      (await page.locator('.plate-method[data-method="touch"]').getAttribute("class"))?.includes("used") === true,
+      `${w}x${h}: a tap lights up the touch tile`,
+    );
+    const play = (await page.getByRole("button", { name: "Play", exact: true }).boundingBox())!;
+    check(play.y + play.height <= h, `${w}x${h}: Play is on screen`);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    const nav = (await page.locator(".topnav").boundingBox())!;
+    check(nav.height < 40 && nav.x + nav.width <= w, `${w}x${h}: the top bar stays on one line`);
+    await page.getByRole("button", { name: /Settings/ }).click();
+    await page.getByRole("button", { name: "See all controls" }).click();
+    check(await page.locator(".plate").isVisible(), `${w}x${h}: Settings opens the controls plate`);
+    await page.close();
+  }
+
+  {
+    // How to play links to the plate without starting a match.
+    const page = await newPage({ viewport: { width: 1280, height: 800 } });
+    await page.goto(`${BASE}?view=intro`);
+    await page.getByRole("button", { name: "How to play →" }).click();
+    await page.getByRole("button", { name: "All controls" }).click();
+    check(await page.locator(".plate").isVisible(), "How to play's All controls link opens the plate");
+    check(
+      await page.evaluate(() => !!document.querySelector(".intro")?.closest("[inert]")),
+      "How to play behind the plate takes no focus or clicks",
+    );
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    check((await page.locator(".intro").count()) === 1, "closing it returns to How to play");
+    await page.close();
+  }
+}
+
 async function run(browser: Browser) {
   // The human player's start square and its exits on this board, from the engine itself.
   const board = generateBoard(SEED, { complexity: "advanced" });
@@ -743,7 +860,16 @@ async function run(browser: Browser) {
 
 const preview = await startPreview();
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+// The controls plate opens by itself before the first match on a device. Pages from browser.newPage behave as a
+// device that has already closed it; controlsPlate() uses fresh pages that have not.
+const freshPage = browser.newPage.bind(browser);
+browser.newPage = async (options) => {
+  const page = await freshPage(options);
+  await page.addInitScript(() => window.localStorage.setItem("valen.seenControls", "1"));
+  return page;
+};
 try {
+  await controlsPlate(freshPage);
   await run(browser);
 } finally {
   await browser.close();

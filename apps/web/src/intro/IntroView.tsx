@@ -30,14 +30,18 @@ function useMediaQuery(query: string): boolean {
 export function IntroView({
   onPlay,
   onLessons,
+  onControls,
   reducedMotion,
   matchMinutes,
   matchInProgress = false,
   hidden,
+  inert = false,
   onHiddenChange,
 }: {
   onPlay: () => void;
   onLessons: () => void;
+  /** Open the controls plate. */
+  onControls: () => void;
   reducedMotion: boolean;
   /** The current match length in minutes, or null for no time limit. */
   matchMinutes: number | null;
@@ -45,6 +49,8 @@ export function IntroView({
   matchInProgress?: boolean;
   /** "Don't show this again" is ticked. */
   hidden: boolean;
+  /** A dialog (the controls plate) is open over the page: nothing here takes focus or clicks. */
+  inert?: boolean;
   onHiddenChange: (hidden: boolean) => void;
 }) {
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
@@ -119,7 +125,7 @@ export function IntroView({
 
   if (page === 1)
     return (
-      <div className={`intro overview${single ? " single" : ""}`}>
+      <div className={`intro overview${single ? " single" : ""}`} inert={inert}>
         <header className="intro-top">
           <span className="wordmark">{BRAND.name}</span>
           <span className="tagline">Welcome</span>
@@ -196,7 +202,7 @@ export function IntroView({
     );
 
   return (
-    <div className={`intro${single ? " single" : ""}`}>
+    <div className={`intro${single ? " single" : ""}`} inert={inert}>
       <header className="intro-top">
         <span className="wordmark">{BRAND.name}</span>
         <span className="tagline">How to play · 2 of 2</span>
@@ -275,7 +281,12 @@ export function IntroView({
           </button>
         </div>
         {hideBox}
-        <p className="intro-keys">Arrow keys or WASD steer, Space stops. On a phone, hold a finger down and flick.</p>
+        <p className="intro-keys">
+          Arrow keys or WASD steer, Space stops. On a phone, hold a finger down and flick.{" "}
+          <button type="button" className="link" onClick={onControls}>
+            All controls
+          </button>
+        </p>
       </footer>
     </div>
   );
