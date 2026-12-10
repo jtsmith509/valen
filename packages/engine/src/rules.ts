@@ -85,10 +85,12 @@ export interface ArcadeRules {
    * junctionGraceTicks: a piece that stops at a junction because it has no usable queued turn holds there
    *   for this many ticks without moving. A move given during the hold is taken when it ends; stop withdraws
    *   it but does not end the hold. So any reaction faster than the hold costs the same.
-   * turnQueue: how many upcoming junction turns can be queued while sliding (default 1).
+   * turnQueue: how many upcoming junction turns can be queued while sliding (default 1). With 3 or 4 the player
+   *   chains turns: each move adds the turn for the next junction after the last one given; once full, a move
+   *   replaces the last turn.
    */
   readonly junctionGraceTicks?: number;
-  readonly turnQueue?: 1 | 2;
+  readonly turnQueue?: 1 | 2 | 3 | 4;
   /** Simulation tick length in milliseconds (spec 7.3). */
   readonly tickMs: number;
   /** Ticks needed to traverse one square (120 ms at 20 ms ticks). */
@@ -421,6 +423,23 @@ export const DUO_EASY_RULES_V0_1 = experimental(
     junctionDefault: "straight",
   },
 );
+/**
+ * duo-easy with a chain of turns (Josh, 2026-12-10): up to four junctions' turns queued ahead, so a player can line
+ * up a route on one panel, look after the other, and come back.
+ */
+export const DUO_CHAIN_RULES_V0_1 = experimental(
+  "duo-chain",
+  "Valen Duo, two panels, slower, keep going, chain four turns (experimental)",
+  {
+    traversalTicks: 50,
+    plateauTraversalTicks: [...DUO_SLOW_PLATEAUS],
+    timedPlateaus: { count: 10, untimedTicks: 18000 },
+    panels: 2,
+    dominanceCells: 116,
+    junctionDefault: "straight",
+    turnQueue: 4,
+  },
+);
 /** Slower pieces with turns queued for the next two junctions. */
 export const MICRO_SLOWQUEUE_RULES_V0_1 = experimental(
   "micro-slowqueue",
@@ -554,6 +573,7 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       DUO_SLOW_RULES_V0_1,
       DUO_STRAIGHT_RULES_V0_1,
       DUO_EASY_RULES_V0_1,
+      DUO_CHAIN_RULES_V0_1,
     ].map((r) => [`${r.id}@${r.version}`, r]),
   ),
 );

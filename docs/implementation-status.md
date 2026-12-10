@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-10 (easier two panels, decision 0028).
+Last updated: 2026-12-10 (gamepad switch boards and chains of turns, decision 0029).
 
 ## Implemented and tested
 
@@ -29,9 +29,10 @@ Last updated: 2026-12-10 (easier two panels, decision 0028).
 | Two-panel web prototype (plan step 3.3): Settings > Panels, `duo@0.2.0` (half speed, no fortify), panels side by side with a gap, one hand per piece (WASD + Space / Left Shift, arrows + Right Shift / Enter), one thumb per half with multi-touch (flick steers, tap stops), a pad per piece, waiting cue (pulse + lit panel edge), landscape-phone layout, "turn your phone" note on upright phones, `FieldAi` opponent | `apps/web/src/{App.tsx,game/*}` | `two-panels.test.ts`; browser checks for fit at four sizes, keys, two thumbs, upright phone |
 | Controls plate (keyboard, touch, mouse or trackpad, gamepad; opens before the first match and from Controls; lights up the method used) and gamepad steering (decision 0027) | `apps/web/src/controls`, `apps/web/src/game/gamepad.ts` | `gamepad.test.ts`, `controls-methods.test.ts`, `pnpm e2e` |
 | Easier two panels (decision 0028): `duo-easy` (default), `duo-straight`, `duo-slow`; two-panel Rules menu; Settings > Left hand (WASD or ESDF); gamepad right stick and bumpers in two panels; `pnpm sim:duo easy` | `packages/engine/src/rules.ts`, `apps/web/src/game/{left-hand,gamepad,controller}.ts`, `App.tsx` | `two-panels.test.ts` (each menu ruleset), `gamepad.test.ts`; browser checks for Q, ESDF, the menu |
+| Chains of turns (decision 0029): `turnQueue` 3–4, `duo-chain@0.1.0`, every queued turn drawn; gamepad "switch boards" mode (bumpers pick the board, sticks steer it) | `packages/engine/src/arcade.ts`, `apps/web/src/game/{gamepad,turn-preview,render}.ts`, `App.tsx` | `arcade.test.ts` (chain, clear on stop/reversal; mirror over every ruleset), `turn-preview.test.ts`, `gamepad.test.ts` |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 511 passing (`pnpm test`), plus 186 browser checks (`pnpm e2e`).
+Test count: 520 passing (`pnpm test`), plus 187 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;

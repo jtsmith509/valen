@@ -38,7 +38,7 @@ import {
   timeLimitParam,
   WAITING_CUE_MS,
 } from "./game/controller.js";
-import { firstPad, PadReader } from "./game/gamepad.js";
+import { firstPad, type PadMode, PadReader } from "./game/gamepad.js";
 import {
   isLeftStop,
   LEFT_KEYS_STORAGE,
@@ -177,6 +177,7 @@ function readInitialSetup(): MatchSetup {
 
 const RULE_LABELS: Record<string, string> = {
   "duo-easy@0.1.0": "Easiest: slower, pieces keep going at junctions",
+  "duo-chain@0.1.0": "Easiest + chain up to four turns ahead",
   "duo-straight@0.1.0": "Pieces keep going at junctions, half speed",
   "duo-slow@0.1.0": "Slower (1 s to 240 ms per square)",
   "duo@0.2.0": "Half speed, ten plateaus",
@@ -262,6 +263,27 @@ function useLeftKeysSetting(): [LeftKeys, (v: LeftKeys) => void] {
     }
   };
   return [layout, update];
+}
+
+/** Two-panel gamepad mode (gamepad.ts): one stick per board, or bumpers switch boards. Kept per device. */
+const PAD_MODE_KEY = "valen.padMode";
+function usePadModeSetting(): [PadMode, (v: PadMode) => void] {
+  const [mode, setMode] = useState<PadMode>(() => {
+    try {
+      return window.localStorage.getItem(PAD_MODE_KEY) === "switch" ? "switch" : "split";
+    } catch {
+      return "split";
+    }
+  });
+  const update = (v: PadMode) => {
+    setMode(v);
+    try {
+      window.localStorage.setItem(PAD_MODE_KEY, v);
+    } catch {
+      // Storage may be unavailable in sandboxed frames; the setting then lasts for this visit.
+    }
+  };
+  return [mode, update];
 }
 
 /** Anchored swipe: distance from where the finger landed that counts as a flick, and the re-arm zone. */
@@ -387,6 +409,7 @@ export function App() {
   // Main loop: fixed-step simulation, render every frame, refresh HUD ~15x per second.
   useEffect(() => {
     const padReader = new PadReader();
+    let padConnected = false;
     let raf = 0;
     let last = performance.now();
     let hudAccum = 0;
@@ -401,8 +424,9 @@ export function App() {
         // The pad is read even while a panel is open, so a button still held when it closes (Start closes the
         // controls plate) is not taken as a new press; only its commands are dropped.
         const pad = firstPad();
+        padConnected = pad !== null;
         if (pad) {
-          const input = padReader.read(pad, panelCount(game.state.board) > 1);
+          const input = padReader.read(pad, panelCount(game.state.board) > 1, padModeRef.current);
           if (!settingsRef.current && !controlsRef.current) {
             for (const cmd of input.commands) game.input(cmd);
             if (input.pause) game.togglePause();
@@ -437,7 +461,12 @@ export function App() {
             live && panelCount(st.board) > 1
               ? st.pieces.filter((pc) => pc.owner === 0 && game.stoppedMs(pc.id) >= WAITING_CUE_MS).map((pc) => pc.id)
               : [];
-          renderBoard(ctx, game, { w, h }, { reducedMotion: reducedRef.current, waiting });
+          // Switch-boards gamepad mode: frame the board the sticks steer, while a gamepad is connected.
+          const selectedPanel =
+            padConnected && padModeRef.current === "switch" && panelCount(st.board) > 1
+              ? padReader.selected
+              : undefined;
+          renderBoard(ctx, game, { w, h }, { reducedMotion: reducedRef.current, waiting, selectedPanel });
         }
       }
       // "Speed up": the pieces just got faster (a new plateau under a speed ramp), in a running match.
@@ -472,6 +501,9 @@ export function App() {
   const [leftKeys, setLeftKeys] = useLeftKeysSetting();
   const leftKeysRef = useRef(leftKeys);
   leftKeysRef.current = leftKeys;
+  const [padMode, setPadMode] = usePadModeSetting();
+  const padModeRef = useRef(padMode);
+  padModeRef.current = padMode;
 
   const startMatch = useCallback(
     (next: MatchSetup) => {
@@ -877,8 +909,15 @@ export function App() {
           the hold is taken when it ends.
         </>
       )}
-      {(s.rules.turnQueue ?? 1) >= 2 && (
+      {(s.rules.turnQueue ?? 1) === 2 && (
         <> While sliding you can queue turns for the next two junctions: the second press sets the second turn.</>
+      )}
+      {(s.rules.turnQueue ?? 1) > 2 && (
+        <>
+          {" "}
+          While sliding you can chain turns for the next {s.rules.turnQueue} junctions: each press adds the turn for the
+          junction after the last one; once the chain is full, a press changes the last turn. Stop clears the chain.
+        </>
       )}
       {s.rules.plateauTraversalTicks && <> Pieces speed up as the match goes on.</>}
       {twoPanels && (
@@ -886,8 +925,11 @@ export function App() {
           {" "}
           Two panels: you have a piece on each, one hand each (left: {LEFT_LAYOUTS[leftKeys].hint}, or Left Shift;
           right: arrows, Right Shift or Enter stops; on a touch screen, one thumb on each half, flick to steer and tap
-          to stop; on a gamepad, left stick and right stick, bumpers stop). Your score is your squares on both. A
-          stopped piece of yours pulses and lights its panel's edge.
+          to stop; on a gamepad,{" "}
+          {padMode === "switch"
+            ? "LB or RB picks a board, either stick steers it, A stops"
+            : "left stick and right stick, bumpers stop"}
+          ). Your score is your squares on both. A stopped piece of yours pulses and lights its panel's edge.
         </>
       )}
       {s.rules.territory?.kind === "supply" && (
@@ -1336,6 +1378,20 @@ export function App() {
                       {LEFT_LAYOUTS[k].label}
                     </option>
                   ))}
+                </select>
+              </label>
+              <label>
+                Gamepad, two panels
+                <select
+                  {...settingProps}
+                  value={padMode}
+                  onChange={(e) => {
+                    setPadMode(e.target.value === "switch" ? "switch" : "split");
+                    afterSetting(false);
+                  }}
+                >
+                  <option value="split">One stick per board, bumpers stop</option>
+                  <option value="switch">Bumpers switch boards, sticks steer and chain turns</option>
                 </select>
               </label>
               <label className="check">

@@ -26,8 +26,8 @@ export interface TurnPreview {
 
 /**
  * The turns a piece is carrying, placed on the squares where they will be tried: the buffered turn at the next
- * junction ahead (following corridors and forced corners, which keep it), and under a two-turn queue the second turn
- * at the junction after that. Display only: it reads authoritative state and decides nothing.
+ * junction ahead (following corridors and forced corners, which keep it), and under a two-turn queue or a chain each
+ * further turn at the junction after the one before. Display only: it reads authoritative state and decides nothing.
  */
 export function turnPreviews(s: ArcadeState, player: PlayerId): TurnPreview[] {
   return turnPreviewsFor(s, pieceOf(s, player));
@@ -55,16 +55,24 @@ export function turnPreviewsFor(s: ArcadeState, pc: Piece): TurnPreview[] {
   const ok = onward.includes(pc.buffered);
   const straightOn = s.rules.junctionDefault === "straight" && arriving !== null && onward.includes(arriving);
   out.push({ site, dir: pc.buffered, ok, instead: ok || !straightOn ? null : arriving });
-  if (ok && pc.queued !== null) {
-    const path = slidePath(s.board, site, pc.buffered);
+  // Then each further queued turn (two-turn queue, or a chain of up to four), at the junction after the last one,
+  // as long as every turn before it can be taken.
+  let prevOk = ok;
+  let from = site;
+  let way: Direction = pc.buffered;
+  for (const dir of [pc.queued, ...pc.later]) {
+    if (dir === null || !prevOk) break;
+    const path = slidePath(s.board, from, way);
     const end = path[path.length - 1];
-    if (end !== undefined) {
-      const arriving = directionBetween(s.board, path.length >= 2 ? (path[path.length - 2] as number) : site, end);
-      const next = exits(s.board, end).filter((d) => arriving === null || d !== opposite(arriving));
-      const ok2 = next.includes(pc.queued);
-      const straight2 = s.rules.junctionDefault === "straight" && arriving !== null && next.includes(arriving);
-      out.push({ site: end, dir: pc.queued, ok: ok2, instead: ok2 || !straight2 ? null : arriving });
-    }
+    if (end === undefined) break;
+    const arr = directionBetween(s.board, path.length >= 2 ? (path[path.length - 2] as number) : from, end);
+    const next = exits(s.board, end).filter((d) => arr === null || d !== opposite(arr));
+    const okN = next.includes(dir);
+    const straightN = s.rules.junctionDefault === "straight" && arr !== null && next.includes(arr);
+    out.push({ site: end, dir, ok: okN, instead: okN || !straightN ? null : arr });
+    prevOk = okN;
+    from = end;
+    way = dir;
   }
   return out;
 }

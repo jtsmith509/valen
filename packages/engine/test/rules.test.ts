@@ -70,7 +70,8 @@ describe("input validation", () => {
     expect(bad({ shieldTicks: 2.5 })).toBe(true);
     expect(bad({ enemyExtraTicks: -2 })).toBe(true);
     expect(bad({ fortify: { afterTicks: 0 } })).toBe(true);
-    expect(bad({ turnQueue: 3 as 2 })).toBe(true);
+    expect(bad({ turnQueue: 5 as 4 })).toBe(true);
+    expect(bad({ turnQueue: 4 })).toBe(false);
     expect(bad({ plateauThresholds: [10, 5] })).toBe(true);
     expect(bad({ junctionGraceTicks: 0, turnQueue: 2 })).toBe(false);
   });

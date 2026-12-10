@@ -754,6 +754,49 @@ describe("experimental decision-density rules", () => {
     expect(s.pieces[0]!).toMatchObject({ buffered: Dir.E, queued: null });
   });
 
+  it("chains turns for up to four junctions under turnQueue 4", () => {
+    const CHAIN: ArcadeRules = {
+      ...MICRO_RULES_V0_1,
+      id: "test-chain",
+      version: "0.0.0",
+      traversalTicks: 50,
+      turnQueue: 4,
+    };
+    const s = createMatch(CHAIN, fullGrid(5, 5, [0, 24]));
+    for (const d of [Dir.E, Dir.S, Dir.E, Dir.S, Dir.E]) stepMatch(s, [[move(d)], []]);
+    expect(s.pieces[0]!).toMatchObject({ buffered: Dir.S, queued: Dir.E, later: [Dir.S, Dir.E] });
+    // Full: a fifth turn replaces the last one.
+    stepMatch(s, [[move(Dir.S)], []]);
+    expect(s.pieces[0]!.later).toEqual([Dir.S, Dir.S]);
+    run(s, 600, NONE);
+    // (0,0) east to (1,0), south to (1,1), east to (2,1), south to (2,2), south to (2,3), then stops for a decision.
+    expect(s.pieces[0]!).toMatchObject({ cell: 17, heading: null, buffered: null, queued: null, later: [] });
+  });
+
+  it("clears the whole chain on stop and on reversal", () => {
+    const CHAIN: ArcadeRules = {
+      ...MICRO_RULES_V0_1,
+      id: "test-chain",
+      version: "0.0.0",
+      traversalTicks: 50,
+      turnQueue: 4,
+    };
+    const s = createMatch(CHAIN, fullGrid(5, 5, [0, 24]));
+    const chainUp = () => {
+      stepMatch(s, [[move(Dir.E)], []]);
+      run(s, 20, NONE); // sliding east from the corner toward (1,0)
+      for (const d of [Dir.S, Dir.E, Dir.S, Dir.E]) stepMatch(s, [[move(d)], []]);
+      expect(s.pieces[0]!).toMatchObject({ heading: Dir.E, buffered: Dir.S, queued: Dir.E, later: [Dir.S, Dir.E] });
+    };
+    chainUp();
+    stepMatch(s, [[{ type: "stop" }], []]);
+    expect(s.pieces[0]!).toMatchObject({ heading: null, buffered: null, queued: null, later: [] });
+    chainUp();
+    stepMatch(s, [[move(Dir.W)], []]); // reversal (back into the corner, where it then stops)
+    expect(s.pieces[0]!).toMatchObject({ buffered: null, queued: null, later: [] });
+    expect(s.pieces[0]!.heading).not.toBe(Dir.E);
+  });
+
   it("drops the queue when the first queued turn cannot be taken", () => {
     const s = createMatch(QUEUE2, fullGrid(4, 4, [0, 15]));
     stepMatch(s, [[move(Dir.E)], []]);

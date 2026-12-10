@@ -46,6 +46,7 @@ export function mirrorState(s: ArcadeState): ArcadeState {
       progress: src.progress,
       buffered: rotD(src.buffered),
       queued: rotD(src.queued),
+      later: src.later.map((d) => rotD(d) as Direction),
       grace: src.grace,
       chain: src.chain,
     };

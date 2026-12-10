@@ -21,7 +21,7 @@ function run(g: GameController, ticks: number) {
 describe("two-panel web mode (plan step 3.3)", () => {
   it("opens two-panel play on the easiest rules, and offers each step up to half speed", () => {
     expect(TWO_PANEL_RULES).toBe("duo-easy@0.1.0");
-    expect(TWO_PANEL_MENU_RULES).toEqual(["duo-easy@0.1.0", "duo-straight@0.1.0", "duo-slow@0.1.0", "duo@0.2.0"]);
+    expect(TWO_PANEL_MENU_RULES).toEqual(["duo-easy@0.1.0", "duo-chain@0.1.0", "duo-straight@0.1.0", "duo-slow@0.1.0", "duo@0.2.0"]);
     for (const key of TWO_PANEL_MENU_RULES) expect(getRuleset(key)?.panels).toBe(2);
   });
 

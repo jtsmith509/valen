@@ -7,10 +7,14 @@ import { type Command, Dir, type Direction } from "@valen/engine";
  * to send a direction, push towards another to send that one, let it come back to the centre to send the same one
  * again. Pure: it reads a snapshot, so the tests need no browser.
  *
- * Two panels (one hand per piece): the D-pad or left stick steers the left piece and the right stick the right one;
- * the left bumper or trigger stops the left piece, the right bumper or trigger the right one. A still stops the left
- * piece, as in one-panel play.
+ * Two panels have two gamepad modes:
+ * - "split" (one hand per piece): the D-pad or left stick steers the left piece and the right stick the right one;
+ *   the left bumper or trigger stops the left piece, the right bumper or trigger the right one. A stops the left piece.
+ * - "switch" (Josh, 2026-12-10): the left bumper picks the left board and the right bumper the right board; the
+ *   D-pad and both sticks steer the picked board's piece, so under a chain ruleset each push lines up the turn for
+ *   the next junction. A stops the picked piece; the left trigger stops the left piece, the right trigger the right.
  */
+export type PadMode = "split" | "switch";
 export interface PadSnapshot {
   /** Pressed state of each button, in the standard layout's order. */
   readonly buttons: readonly boolean[];
@@ -71,6 +75,8 @@ class Stick {
 
 export class PadReader {
   private prev: boolean[] = [];
+  /** The board "switch" mode steers (0 left, 1 right). Kept across matches, like a player's habit. */
+  selected = 0;
   private readonly left = new Stick();
   private readonly right = new Stick();
 
@@ -82,30 +88,39 @@ export class PadReader {
   }
 
   /** One poll. With twoPanels, commands name the piece slot they steer (0 left, 1 right). */
-  read(pad: PadSnapshot, twoPanels = false): PadInput {
+  read(pad: PadSnapshot, twoPanels = false, mode: PadMode = "split"): PadInput {
     const now = pad.buttons;
     const down = (i: number) => (now[i] ?? false) && !(this.prev[i] ?? false);
     const commands: Command[] = [];
+    const switching = twoPanels && mode === "switch";
+    if (switching) {
+      if (down(PAD_BUTTON.lb)) this.selected = 0;
+      if (down(PAD_BUTTON.rb)) this.selected = 1;
+    }
+    // The slot the D-pad, left stick and A act on.
+    const main = switching ? this.selected : 0;
     const on = (cmd: Extract<Command, { type: "move" | "stop" }>, slot: number): Command =>
       twoPanels ? { ...cmd, piece: slot } : cmd;
-    for (const [button, dir] of DPAD) if (down(button)) commands.push(on({ type: "move", dir }, 0));
-    if (down(PAD_BUTTON.a)) commands.push(on({ type: "stop" }, 0));
+    for (const [button, dir] of DPAD) if (down(button)) commands.push(on({ type: "move", dir }, main));
+    if (down(PAD_BUTTON.a)) commands.push(on({ type: "stop" }, main));
     if (twoPanels) {
-      if (down(PAD_BUTTON.lb) || down(PAD_BUTTON.lt)) commands.push({ type: "stop", piece: 0 });
-      if (down(PAD_BUTTON.rb) || down(PAD_BUTTON.rt)) commands.push({ type: "stop", piece: 1 });
+      const leftStop = down(PAD_BUTTON.lt) || (!switching && down(PAD_BUTTON.lb));
+      const rightStop = down(PAD_BUTTON.rt) || (!switching && down(PAD_BUTTON.rb));
+      if (leftStop) commands.push({ type: "stop", piece: 0 });
+      if (rightStop) commands.push({ type: "stop", piece: 1 });
     }
     const pause = down(PAD_BUTTON.start);
 
     let stickMoved = false;
     const leftDir = this.left.read(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
     if (leftDir !== null) {
-      commands.push(on({ type: "move", dir: leftDir }, 0));
+      commands.push(on({ type: "move", dir: leftDir }, main));
       stickMoved = true;
     }
     if (twoPanels) {
       const rightDir = this.right.read(pad.axes[2] ?? 0, pad.axes[3] ?? 0);
       if (rightDir !== null) {
-        commands.push({ type: "move", dir: rightDir, piece: 1 });
+        commands.push({ type: "move", dir: rightDir, piece: switching ? this.selected : 1 });
         stickMoved = true;
       }
     } else this.right.reset();

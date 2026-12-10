@@ -930,8 +930,16 @@ async function run(browser: Browser) {
       // The two-panel Rules menu offers the easier versions.
       const rulesOptions = await menu(page, "Rules").optionValues();
       check(
-        ["duo-easy@0.1.0", "duo-straight@0.1.0", "duo-slow@0.1.0", "duo@0.2.0"].every((k) => rulesOptions.includes(k)),
+        ["duo-easy@0.1.0", "duo-chain@0.1.0", "duo-straight@0.1.0", "duo-slow@0.1.0", "duo@0.2.0"].every((k) =>
+          rulesOptions.includes(k),
+        ),
         `two panels: Rules menu offers the easier versions (${rulesOptions.join(", ")})`,
+      );
+      // Settings > Gamepad, two panels: switch boards is offered and kept on this device.
+      await menu(page, "Gamepad").selectOption("switch");
+      check(
+        (await page.evaluate(() => window.localStorage.getItem("valen.padMode"))) === "switch",
+        "Gamepad: switch-boards mode is kept on this device",
       );
       // Settings: back to one panel.
       await menu(page, "Panels").selectOption("1");
