@@ -175,7 +175,7 @@ function readInitialSetup(): MatchSetup {
 }
 
 const RULE_LABELS: Record<string, string> = {
-  "duo@0.2.0": "Two panels at half speed, ten plateaus + fortified squares",
+  "duo@0.2.0": "Two panels at half speed, ten plateaus",
   "duo@0.1.0": "Two panels, ten plateaus + fortified squares",
   "micro-ramp-fortify@0.1.0": "Ten plateaus + fortified squares",
   "micro-ramp@0.3.0": "Ten plateaus, faster every tenth of the game (no fortify)",

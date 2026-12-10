@@ -1138,9 +1138,6 @@
       "count": 10,
       "untimedTicks": 18000
     },
-    "fortify": {
-      "afterTicks": 100
-    },
     "panels": 2
   }
 }

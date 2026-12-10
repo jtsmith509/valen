@@ -206,13 +206,15 @@ describe("multi-panel fields (decision 0024)", () => {
     expect(() => verifyReplay(bad as typeof replay)).toThrow(/unknown command/);
   });
 
-  it("duo@0.2.0 is duo@0.1.0 at half speed (the two-panel prototype, step 3.3)", () => {
+  it("duo@0.2.0 is duo@0.1.0 at half speed without fortify (the two-panel prototype, step 3.3)", () => {
     const { plateauTraversalTicks, traversalTicks, version, name, ...rest } = DUO_RULES_V0_2;
     const old = DUO_RULES_V0_1;
     expect(plateauTraversalTicks).toEqual(old.plateauTraversalTicks?.map((t) => t * 2));
     expect(traversalTicks).toBe(old.traversalTicks * 2);
     expect(version).toBe("0.2.0");
-    const { plateauTraversalTicks: _a, traversalTicks: _b, version: _c, name: _d, ...oldRest } = old;
+    // No fortify (Josh turned fortress mode off in the live game, 2026-12-10); everything else as duo@0.1.0.
+    expect(rest.fortify).toBeUndefined();
+    const { plateauTraversalTicks: _a, traversalTicks: _b, version: _c, name: _d, fortify: _e, ...oldRest } = old;
     expect(rest).toEqual(oldRest);
   });
 });
