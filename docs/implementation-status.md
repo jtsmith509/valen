@@ -21,6 +21,7 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | How to play page: five scripted, animated rule illustrations, splash on every visit until "Don't show this again", fits the screen (`?view=intro` or How to play); Settings panel; 1-minute default time limit (decision 0016) | `apps/web/src/intro`, `App.tsx` | `intro-scenes.test.ts` (each scene obeys sliding, junction and claiming rules), `pnpm e2e` |
 | Lessons screen: Basics chapter (six one-idea steps on hand-drawn boards, decision 0017), then turn-based coach panel, reach overlay, live toggle, demos (`?view=lessons` or the Lessons button) | `apps/web/src/lessons` | browser-checked |
 | AI styles: defender, raider, balanced, interceptor (`defendWeight`, `chaseWeight`); `ArcadeAi.clone` | `packages/ai` | `styles.test.ts` (golden digests for existing profiles, mirror per style) |
+| Strategy experiment players (scaffolding, counter-trap, flooding, fortress) and human-limits model, experiment only (decision 0021) | `packages/ai`, `packages/sim/src/strategies.ts` | `strategies.test.ts` (menu profiles untouched, mirror per strategy, behaviour checks, clone) |
 | Hub boards (`hubs-sym180@2`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
@@ -28,7 +29,7 @@ Test count: 399 passing (`pnpm test`), plus 106 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
-attack and defence styles).
+attack and defence styles; advanced strategies).
 
 Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-straight`, `micro-fortify`,
 `micro-shield`, `micro-slowraid`, `micro-antisnowball`, `micro-slow`, `micro-queue2`, `micro-pace160`,

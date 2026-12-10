@@ -13,6 +13,17 @@
 - Web: it is the default against every opponent and replaces `micro-ramp@0.2.0` in the Rules menu. The clock line
   shows the plateau out of X and the current speed. How to play says pieces get faster every tenth of the game.
 
+### Advanced strategies experiment (decision 0021)
+
+- AI: experiment-only strategy terms and a human-limits model (decision rate, fatigue, attention, misclicks); off
+  for every menu opponent. `STRATEGY_PROFILES`: control, scaffolding, counter-trap, cognitive flooding, fortress lock.
+- Sim: per-match time limit, plateau and load telemetry, `playPairings`; `pnpm sim:strategies`.
+- Controlled compression (play safe ahead, chaos behind) as a score-dependent player; `pnpm sim:strategies
+  --part=compression|rules` (the second re-runs every strategy under fortify, time-held, enclosure and slower raids
+  with the ramp, simulation only).
+- Result: none of the strategies beats a plain player of the same skill on any board style under the default
+  rules; under fortify, the fortress that marks the opposing piece does (docs/experiments/2026-12-advanced-strategies.md).
+
 ### Two opponent levels between Novice and Intermediate (decision 0020)
 
 - AI: optional `bufferChance` (plan only some junctions ahead). New menu levels **Improver** and **Club** at Novice

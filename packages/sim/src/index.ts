@@ -11,6 +11,7 @@ import {
   type GameEvent,
   generateBoard,
   MICRO_RULES_V0_1,
+  plateau,
   stepMatch,
 } from "@valen/engine";
 
@@ -68,6 +69,11 @@ export interface GameRecord {
    * "both" when both were first cut on the same tick.
    */
   readonly firstCut: "a" | "b" | "both" | null;
+  /** Plateau index (0 = I) reached when the game ended. */
+  readonly plateau?: number;
+  /** Human-limits model (decision 0021): decisions, misclicks and mean extra latency in ticks per decision. */
+  readonly loadA?: { decisions: number; misclicks: number; meanExtraTicks: number };
+  readonly loadB?: { decisions: number; misclicks: number; meanExtraTicks: number };
 }
 
 export interface PlayOptions {
@@ -75,6 +81,8 @@ export interface PlayOptions {
   readonly rules?: ArcadeRules;
   /** Harness safety budget in ticks, independent of the rules (untimed rules could otherwise run forever). */
   readonly maxTicks?: number;
+  /** Match time limit in ticks (a match option), or null for untimed; defaults to the ruleset's. */
+  readonly durationTicks?: number | null;
 }
 
 export const DEFAULT_MAX_TICKS = 60_000; // 20 minutes of game time
@@ -88,7 +96,11 @@ export function playGame(
 ): GameRecord {
   const rules = opts.rules ?? MICRO_RULES_V0_1;
   const maxTicks = opts.maxTicks ?? DEFAULT_MAX_TICKS;
-  const s = createMatch(rules, generateBoard(seed, { complexity: opts.complexity ?? "advanced" }));
+  const s = createMatch(
+    rules,
+    generateBoard(seed, { complexity: opts.complexity ?? "advanced" }),
+    opts.durationTicks === undefined ? {} : { durationTicks: opts.durationTicks },
+  );
   // AI randomness follows the competitor, not the side, so the side-swapped game is a different game
   // (for identical AIs on a symmetric board it is the exact mirror image, which is what fairness demands).
   const seedA = deriveSeed(seed, 11);
@@ -126,6 +138,15 @@ export function playGame(
   half ??= [...s.counts];
   const aSide = aIsCyan ? 0 : 1;
   const r = s.result;
+  const loadOf = (ai: ArcadeAi) =>
+    ai.profile.human
+      ? {
+          decisions: ai.load.decisions,
+          misclicks: ai.load.misclicks,
+          meanExtraTicks: ai.load.decisions ? ai.load.extraTicks / ai.load.decisions : 0,
+        }
+      : undefined;
+  const loads = [loadOf(ai0), loadOf(ai1)];
   return {
     seed,
     cyan: aIsCyan ? "a" : "b",
@@ -147,6 +168,9 @@ export function playGame(
     halfB: half[1 - aSide] as number,
     reachedHalf,
     firstCut: firstCut === null || firstCut === "both" ? firstCut : Number(firstCut) === aSide ? "a" : "b",
+    plateau: plateau(s),
+    ...(loads[aSide] ? { loadA: loads[aSide] } : {}),
+    ...(loads[1 - aSide] ? { loadB: loads[1 - aSide] } : {}),
   };
 }
 
