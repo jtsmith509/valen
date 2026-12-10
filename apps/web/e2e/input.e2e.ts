@@ -36,10 +36,10 @@ async function startPreview(): Promise<ChildProcess> {
   throw new Error("vite preview did not start");
 }
 
-/** The "Your commands" statistic, read after a couple of frames so the display has caught up. */
+/** The "Your moves" statistic (commands sent), read after a couple of frames so the display has caught up. */
 const commands = async (page: Page) =>
   (await page.waitForTimeout(250)) ??
-  Number((await page.locator(".stat", { hasText: "Your commands" }).locator(".v").textContent())?.replace(/\D/g, ""));
+  Number((await page.locator(".stat", { hasText: "Your moves" }).locator(".v").textContent())?.replace(/\D/g, ""));
 /** Open the Settings panel unless it is already open. */
 async function openSettings(page: Page) {
   if (await page.locator(".settings-panel").isVisible()) return;
@@ -543,6 +543,34 @@ async function run(browser: Browser) {
     // Desktop: the board, pad, buttons and stats fit on one screen (nothing cut off at the bottom).
     const stats = (await page.locator(".telemetry").boundingBox())!;
     check(stats.y + stats.height <= 815, `the stats fit on a 1408x815 screen (bottom at ${stats.y + stats.height})`);
+    await page.close();
+  }
+
+  {
+    // Match screen (design pass): the board gets most of a 1280x720 screen, the live screen shows square counts and
+    // the clock without developer readouts, and a "Speed up" cue shows when the pieces get faster.
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=beginner&time=60`);
+    await afterCountdown(page);
+    const board = (await page.locator("canvas.board").boundingBox())!;
+    check(board.height >= 480, `1280x720: the board is at least 480 px (${board.height})`);
+    // biome-ignore lint/performance/useDomNodeTextContent: the rendered text is what the player sees
+    const live = await page.evaluate(() => (document.querySelector(".app.play") as HTMLElement).innerText);
+    check(
+      !/prototype|ms per square|Plateau|\d\.\d|traversals/i.test(live),
+      "the live screen shows no rule ids, decimals, speeds or traversal counts",
+    );
+    const counts = await page.locator(".strip .count").allInnerTexts();
+    check(
+      counts.length === 2 && counts.every((c) => /^\d+\s*squares$/.test(c)),
+      `the strip shows whole squares (${counts})`,
+    );
+    const cue = await page
+      .locator(".clock-sub.cue", { hasText: "Speed up" })
+      .waitFor({ state: "visible", timeout: 8000 })
+      .then(() => true)
+      .catch(() => false);
+    check(cue, "a Speed up cue shows when the pieces get faster");
     await page.close();
   }
 

@@ -108,7 +108,7 @@ export function IntroView({
   return (
     <div className={`intro${single ? " single" : ""}`}>
       <header className="intro-top">
-        <span className="wordmark">{BRAND.name.toUpperCase()}</span>
+        <span className="wordmark">{BRAND.name}</span>
         <span className="tagline">How to play</span>
       </header>
 
