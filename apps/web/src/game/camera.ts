@@ -9,7 +9,7 @@ import {
 } from "./hand-gesture.js";
 
 /**
- * Front-camera hand tracking (prototype, decision 0030). Everything runs on the device: camera frames go to an
+ * Front-camera hand tracking (prototype, decision 0031). Everything runs on the device: camera frames go to an
  * in-browser hand model (MediaPipe Hand Landmarker, WebAssembly) and never leave the page. The tracker library loads
  * only when the player turns camera steering on; its WebAssembly is served from this site (copied out of the npm
  * package at build time) and the model file comes from Google's public model bucket on first use.

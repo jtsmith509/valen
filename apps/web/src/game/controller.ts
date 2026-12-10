@@ -90,6 +90,15 @@ export interface CellFx {
   at: number;
 }
 
+/** A short word on the board for one of your pieces: a turn the junction could not take, or a reversal. */
+export interface NoteFx {
+  cell: number;
+  kind: "skipped" | "reversed";
+  at: number;
+}
+/** How long a note stays on the board, in ms. */
+export const NOTE_LIFETIME_MS = 1400;
+
 const COUNTDOWN_MS = 2400;
 const FX_LIFETIME_MS = 800;
 const MAX_STEPS_PER_FRAME = 12;
@@ -152,6 +161,8 @@ export class GameController {
   paused = false;
   claims: CellFx[] = [];
   bumps: CellFx[] = [];
+  /** Turn skipped / Reversed notes for Blue's pieces (the player's side is always player 0). */
+  notes: NoteFx[] = [];
   lastReplay: Replay | null = null;
   /** Monotonic presentation clock in ms. */
   clock = 0;
@@ -180,6 +191,7 @@ export class GameController {
     this.paused = false;
     this.claims = [];
     this.bumps = [];
+    this.notes = [];
     this.lastReplay = null;
   }
 
@@ -284,7 +296,11 @@ export class GameController {
       if (e.type === "blocked") this.bumps.push({ cell: e.target, player: e.piece, at: this.clock });
       if (e.type === "enclosed") this.claims.push({ cell: e.cell, player: e.player, at: this.clock });
       if (e.type === "cut") this.bumps.push({ cell: e.cell, player: e.player, at: this.clock });
+      // Piece id = slot * 2 + owner, so Blue's pieces have even ids.
+      if ((e.type === "skipped" || e.type === "reversed") && (e.piece & 1) === 0)
+        this.notes.push({ cell: e.cell, kind: e.type, at: this.clock });
     }
+    this.notes = this.notes.filter((f) => f.at >= this.clock - NOTE_LIFETIME_MS);
     const cutoff = this.clock - FX_LIFETIME_MS;
     this.claims = this.claims.filter((f) => f.at >= cutoff);
     this.bumps = this.bumps.filter((f) => f.at >= cutoff);

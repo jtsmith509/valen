@@ -30,7 +30,7 @@ const BONES: readonly [number, number][] = [
 const POSE_WORDS = { none: "No hand", point: "Steering", palm: "Open hand: stop", pinch: "Pinch: stop" } as const;
 
 /**
- * The camera preview (decision 0030): a small mirrored picture of the player with the tracked hand drawn on it, the
+ * The camera preview (decision 0031): a small mirrored picture of the player with the tracked hand drawn on it, the
  * home spot and the flick ring, and live timing numbers. It is how the player sees what the camera understood.
  */
 export function CameraPreview({

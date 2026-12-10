@@ -1,4 +1,4 @@
-# 0030: Camera hand steering (prototype)
+# 0031: Camera hand steering (prototype)
 
 Date: 2026-12-10. Status: proposed (awaiting Josh's hands-on on iPhone and iPad).
 

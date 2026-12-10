@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-## Camera hand steering prototype (decision 0030)
+## Camera hand steering prototype (decision 0031)
 
 - Not yet tried with a real hand on an iPhone or iPad; thresholds (flick ring 0.45 hand lengths, 350 ms to re-home)
   are first guesses. Latency on a device is unmeasured until Josh reads the preview's numbers.
@@ -12,6 +12,9 @@
 - Gamepad two-panel steering (both modes) is checked only in unit tests. The AI plans at most two junctions ahead,
   so it never fills a chain.
 - Left hand offers two layouts (WASD, ESDF); full key remapping is not built.
+- Right Shift as the right-hand stop and both gamepad modes need a check on real hardware (browser automation cannot
+  press a distinct right Shift or move sticks).
+- No handoff drill yet (queue on one board, steer the other); planned next.
 - Not yet built: swap hands, a split territory bar per panel, a How to play step for two
   panels, hand labels under each panel (the countdown and rules text name the keys instead). Planned for step 3.4.
 - The opponent's attention model (one focus, 200 ms switches) is uncalibrated; Josh's replays will tune it.

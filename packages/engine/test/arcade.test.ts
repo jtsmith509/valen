@@ -797,6 +797,32 @@ describe("experimental decision-density rules", () => {
     expect(s.pieces[0]!.heading).not.toBe(Dir.E);
   });
 
+  it("reports a skipped turn and an immediate reversal as events", () => {
+    const s = createMatch(MICRO_RULES_V0_1, fullGrid(4, 4, [0, 15]));
+    stepMatch(s, [[move(Dir.E)], []]);
+    stepMatch(s, [[move(Dir.N)], []]); // (1,0) has no north exit
+    let skipped = false;
+    for (let t = 0; t < 2 * T && !skipped; t++) {
+      stepMatch(s, [[], []]);
+      skipped = s.events.some((e) => e.type === "skipped" && e.cell === 1 && e.dir === Dir.N && e.piece === 0);
+    }
+    expect(skipped).toBe(true);
+    stepMatch(s, [[move(Dir.E)], []]);
+    run(s, 2, NONE);
+    stepMatch(s, [[move(Dir.W)], []]);
+    expect(s.events).toContainEqual({ type: "reversed", piece: 0, cell: s.pieces[0]!.cell });
+  });
+
+  it("reports no skip when the queued turn is taken", () => {
+    const s = createMatch(MICRO_RULES_V0_1, fullGrid(4, 4, [0, 15]));
+    stepMatch(s, [[move(Dir.E)], []]);
+    stepMatch(s, [[move(Dir.S)], []]);
+    for (let t = 0; t < 3 * T; t++) {
+      stepMatch(s, [[], []]);
+      expect(s.events.some((e) => e.type === "skipped")).toBe(false);
+    }
+  });
+
   it("drops the queue when the first queued turn cannot be taken", () => {
     const s = createMatch(QUEUE2, fullGrid(4, 4, [0, 15]));
     stepMatch(s, [[move(Dir.E)], []]);

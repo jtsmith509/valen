@@ -1,7 +1,7 @@
 import { Dir, type Direction } from "@valen/engine";
 
 /**
- * Camera hand steering (prototype, decision 0030): turns the hand landmarks a tracker finds in front-camera frames
+ * Camera hand steering (prototype, decision 0031): turns the hand landmarks a tracker finds in front-camera frames
  * into the same moves and stops a swipe sends. Pure: it reads one frame of landmarks at a time, so the tests need no
  * camera or model.
  *

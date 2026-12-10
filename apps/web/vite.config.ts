@@ -6,7 +6,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
 /**
- * Camera steering (decision 0030) runs the MediaPipe hand tracker's WebAssembly. Serve it from this site rather than a
+ * Camera steering (decision 0031) runs the MediaPipe hand tracker's WebAssembly. Serve it from this site rather than a
  * CDN: copy it out of the npm package into public/mediapipe (git-ignored) before dev or build.
  */
 function mediapipeWasm(): Plugin {

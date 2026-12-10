@@ -7,6 +7,7 @@ import {
   delta,
   exits,
   NEUTRAL,
+  type Piece,
   panelCount,
   panelOf,
   shieldTicksLeft,
@@ -16,7 +17,7 @@ import {
   xy,
 } from "@valen/engine";
 import { THEME } from "../theme.js";
-import type { GameController } from "./controller.js";
+import { type GameController, NOTE_LIFETIME_MS } from "./controller.js";
 import { turnPreviewsFor } from "./turn-preview.js";
 
 export interface RenderOptions {
@@ -37,10 +38,13 @@ export interface RenderOptions {
 /** Space between two panels, in squares. */
 const PANEL_GAP = 0.7;
 
-/** Width over height of the drawn board: 1 for one panel, about 2.1 for two side by side. */
+/** Height of the status line under each panel (two or more panels), in squares. */
+const STATUS_ROWS = 0.7;
+
+/** Width over height of the drawn board: 1 for one panel, about 1.9 for two side by side with their status line. */
 export function boardAspect(board: { width: number; height: number; panelWidth?: number }): number {
   const panels = panelCount(board);
-  return (board.width + PANEL_GAP * (panels - 1)) / board.height;
+  return (board.width + PANEL_GAP * (panels - 1)) / (board.height + (panels > 1 ? STATUS_ROWS : 0));
 }
 
 export interface BoardOverlay {
@@ -60,7 +64,8 @@ export interface BoardOverlay {
 export type BoardSource = Pick<
   GameController,
   "state" | "alpha" | "claims" | "bumps" | "clock" | "countdownMs" | "paused"
->;
+> &
+  Partial<Pick<GameController, "notes">>;
 
 /**
  * Conventional 2D renderer. It only reads authoritative state; it never decides rules.
@@ -79,9 +84,10 @@ export function renderBoard(
   const panelW = s.board.panelWidth ?? width;
   const cols = width + PANEL_GAP * (panels - 1);
   const pad = Math.min(W, H) * 0.035;
-  const cell = Math.min((W - pad * 2) / cols, (H - pad * 2) / height);
+  const rows = height + (panels > 1 ? STATUS_ROWS : 0);
+  const cell = Math.min((W - pad * 2) / cols, (H - pad * 2) / rows);
   const ox = pad + (W - pad * 2 - cell * cols) / 2;
-  const oy = pad + (H - pad * 2 - cell * height) / 2;
+  const oy = pad + (H - pad * 2 - cell * rows) / 2;
   /** Left edge of column x: panels sit side by side with a gap between them. */
   const colX = (x: number) => ox + (x + Math.floor(x / panelW) * PANEL_GAP) * cell;
   const center = (c: number) => {
@@ -254,14 +260,98 @@ export function renderBoard(
   const mine = s.pieces.filter((pc) => pc.owner === 0 && !opts.hidePieces?.includes(pc.id));
   if (game.countdownMs === 0)
     for (const pc of mine) {
-      turnPreviewsFor(s, pc).forEach((t, i) => {
+      const previews = turnPreviewsFor(s, pc);
+      previews.forEach((t, i) => {
         const at = center(t.site);
         const alpha = i === 0 ? 1 : Math.max(0.3, 0.6 - 0.1 * i);
         // Keep-straight rules: a turn that cannot be taken lets the piece carry straight on, so show that way too.
         if (t.instead !== null) drawTurnArrow(ctx, at.x, at.y, t.instead, cell, true, alpha * 0.45, opts.reducedMotion);
         drawTurnArrow(ctx, at.x, at.y, t.dir, cell, t.ok, alpha, opts.reducedMotion, t.instead === null);
+        // More than one turn queued: number them in the order they will be tried, so the next one is obvious.
+        if (queuedTurns(pc) > 1) drawStepNumber(ctx, at.x, at.y, i + 1, cell, t.ok, i === 0);
       });
     }
+
+  // Two or more panels: under each, that board's squares (Blue against Amber) and what your piece there is doing,
+  // so a board that is being lost, or a piece standing still, shows at a glance.
+  if (panels > 1) {
+    const per = Array.from({ length: panels }, () => [0, 0] as [number, number]);
+    for (let c = 0; c < s.owner.length; c++) {
+      const o = s.owner[c];
+      const row = per[panelOf(s.board, c)];
+      if (row && (o === 0 || o === 1)) row[o] += 1;
+    }
+    const y = oy + height * cell + pad * 0.6 + (STATUS_ROWS * cell - pad * 0.6) / 2;
+    const font = Math.max(10, Math.round(cell * 0.3));
+    for (let p = 0; p < panels; p++) {
+      const [blue, amber] = per[p] ?? [0, 0];
+      const left = colX(p * panelW);
+      const right = left + panelW * cell;
+      const mine = s.pieces.find((pc) => pc.owner === 0 && pc.id >> 1 === p);
+      ctx.save();
+      ctx.textBaseline = "middle";
+      ctx.font = `700 ${font}px system-ui, sans-serif`;
+      // Squares: Blue, a small bar, Amber.
+      ctx.textAlign = "left";
+      ctx.fillStyle = THEME.player[0];
+      const blueText = String(blue);
+      ctx.fillText(blueText, left, y);
+      const barX = left + ctx.measureText(blueText).width + font * 0.4;
+      const barW = Math.min(panelW * cell * 0.28, font * 5);
+      const barH = Math.max(3, font * 0.35);
+      const total = Math.max(1, blue + amber);
+      ctx.fillStyle = THEME.cellNeutral;
+      ctx.fillRect(barX, y - barH / 2, barW, barH);
+      ctx.fillStyle = THEME.player[0];
+      ctx.fillRect(barX, y - barH / 2, (barW * blue) / total, barH);
+      ctx.fillStyle = THEME.player[1];
+      const amberW = (barW * amber) / total;
+      ctx.fillRect(barX + barW - amberW, y - barH / 2, amberW, barH);
+      ctx.fillText(String(amber), barX + barW + font * 0.4, y);
+      // Your piece on this board.
+      if (mine) {
+        const queued = queuedTurns(mine);
+        const status = mine.heading === null ? "Stopped" : queued > 0 ? `Moving · ${queued} queued` : "Moving";
+        ctx.textAlign = "right";
+        ctx.font = `600 ${font}px system-ui, sans-serif`;
+        ctx.fillStyle = mine.heading === null ? THEME.blocked : THEME.textDim;
+        ctx.fillText(status, right, y);
+      }
+      // Switch-boards gamepad mode: the board the sticks steer says which bumper picked it.
+      if (opts.selectedPanel === p) {
+        const label = p === 0 ? "LB" : "RB";
+        ctx.font = `800 ${font}px system-ui, sans-serif`;
+        const w = ctx.measureText(label).width + font * 0.9;
+        const h = font * 1.3;
+        const cx = (left + right) / 2;
+        roundRect(ctx, cx - w / 2, y - h / 2, w, h, h / 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.fillStyle = THEME.panel;
+        ctx.textAlign = "center";
+        ctx.fillText(label, cx, y);
+      }
+      ctx.restore();
+    }
+  }
+
+  // A turn the junction could not take, or an immediate reversal: say so where it happened.
+  for (const n of game.notes ?? []) {
+    const age = game.clock - n.at;
+    if (age < 0 || age > NOTE_LIFETIME_MS) continue;
+    const at = center(n.cell);
+    const fade = opts.reducedMotion ? 1 : Math.min(1, 2 * (1 - age / NOTE_LIFETIME_MS));
+    const skipped = n.kind === "skipped";
+    drawNote(
+      ctx,
+      at.x,
+      at.y,
+      skipped ? "Turn skipped" : "Reversed",
+      cell,
+      fade,
+      skipped ? THEME.blocked : THEME.player[0],
+    );
+  }
 
   // Exit hints for your stopped pieces; a waiting piece (two-panel mode) also pulses.
   for (const me of mine) {
@@ -284,6 +374,74 @@ export function renderBoard(
 }
 
 /** A queued turn at its junction: a ring on the junction and an arrow along the exit, or a crossed arrow if blocked. */
+/** How many turns a piece is carrying (next junction first). */
+function queuedTurns(pc: Pick<Piece, "buffered" | "queued" | "later">): number {
+  return (pc.buffered !== null ? 1 : 0) + (pc.queued !== null ? 1 : 0) + pc.later.length;
+}
+
+/** A numbered badge in the top-left corner of a queued turn's square: 1 is the next turn, drawn solid. */
+function drawStepNumber(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  n: number,
+  cell: number,
+  ok: boolean,
+  next: boolean,
+): void {
+  const r = cell * 0.17;
+  const bx = x - cell * 0.3;
+  const by = y - cell * 0.3;
+  const color = ok ? THEME.player[0] : THEME.blocked;
+  ctx.save();
+  ctx.globalAlpha = next ? 1 : 0.75;
+  ctx.beginPath();
+  ctx.arc(bx, by, r, 0, Math.PI * 2);
+  ctx.fillStyle = next ? color : THEME.panel;
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, cell * 0.035);
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.fillStyle = next ? THEME.panel : color;
+  ctx.font = `700 ${Math.max(9, Math.round(r * 1.35))}px system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(n), bx, by + r * 0.05);
+  ctx.restore();
+}
+
+/** "Turn skipped" or "Reversed" above a square, fading out. */
+function drawNote(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  cell: number,
+  alpha: number,
+  color: string,
+): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = `700 ${Math.max(11, Math.round(cell * 0.32))}px system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  const w = ctx.measureText(text).width + cell * 0.3;
+  const h = Math.max(14, cell * 0.44);
+  // Above the square, or below it on the top row; kept inside the canvas sideways.
+  const top = y - cell * 0.5 - h < 2 ? y + cell * 0.5 : y - cell * 0.5 - h;
+  const cw = ctx.canvas.width / (ctx.getTransform().a || 1);
+  x = Math.min(Math.max(x, w / 2 + 2), cw - w / 2 - 2);
+  roundRect(ctx, x - w / 2, top, w, h, h / 2);
+  ctx.fillStyle = THEME.panel;
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, top + h - h * 0.18);
+  ctx.restore();
+}
+
 function drawTurnArrow(
   ctx: CanvasRenderingContext2D,
   x: number,

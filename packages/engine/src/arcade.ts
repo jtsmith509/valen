@@ -64,6 +64,10 @@ export type GameEvent =
   | { readonly type: "claim"; readonly cell: number; readonly player: PlayerId; readonly previous: number }
   | { readonly type: "blocked"; readonly piece: number; readonly cell: number; readonly target: number }
   | { readonly type: "stopped"; readonly piece: number; readonly cell: number }
+  /** A queued turn was not taken at `cell` (no exit that way); the rest of the queue was dropped with it. */
+  | { readonly type: "skipped"; readonly piece: number; readonly cell: number; readonly dir: Direction }
+  /** A move opposite the piece's heading turned it around on the spot (and cleared its queue). */
+  | { readonly type: "reversed"; readonly piece: number; readonly cell: number }
   | { readonly type: "breach"; readonly cell: number; readonly player: PlayerId }
   | { readonly type: "repair"; readonly cell: number; readonly player: PlayerId }
   | { readonly type: "shielded"; readonly cell: number; readonly player: PlayerId }
@@ -328,6 +332,7 @@ function applyCommand(s: ArcadeState, player: PlayerId, cmd: Command): void {
   }
   if (dir === opposite(piece.heading)) {
     // Immediate reversal: the piece is still on its current square, so it simply turns around.
+    s.events.push({ type: "reversed", piece: piece.id, cell: piece.cell });
     piece.heading = dir;
     piece.progress = 0;
     piece.buffered = null;
@@ -491,7 +496,11 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
     stats.longestChain = Math.max(stats.longestChain, pc.chain);
     enterSquare(s, pc.owner, target, guards?.[1 - pc.owner]);
     // Assisted sliding (spec 7.4).
+    const queuedTurn = pc.buffered;
     const next = nextHeading(s.board, pc, heading, s.rules.junctionDefault);
+    // A queued turn the junction could not take (nextHeading clears it without moving the queue up).
+    if (queuedTurn !== null && pc.buffered === null && next !== queuedTurn && isJunctionFor(s.board, pc.cell, heading))
+      s.events.push({ type: "skipped", piece: pc.id, cell: pc.cell, dir: queuedTurn });
     if (next === null) {
       const atJunction = exits(s.board, pc.cell).filter((d) => d !== opposite(heading)).length >= 2;
       stopPiece(s, pc);
@@ -718,6 +727,11 @@ function claimSquare(s: ArcadeState, player: PlayerId, cell: number): void {
  * - in corridors and forced corners, keep following the path (the buffer is kept for later);
  * - at dead ends, stop.
  */
+/** True where a piece arriving with `heading` has two or more onward exits (a decision point). */
+function isJunctionFor(b: Board, cell: number, heading: Direction): boolean {
+  return exits(b, cell).filter((d) => d !== opposite(heading)).length >= 2;
+}
+
 function nextHeading(b: Board, pc: Piece, heading: Direction, junctionDefault: JunctionDefault): Direction | null {
   const back = opposite(heading);
   const onward = exits(b, pc.cell).filter((d) => d !== back);

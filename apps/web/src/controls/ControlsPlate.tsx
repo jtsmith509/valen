@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { firstPad, PadReader } from "../game/gamepad.js";
-import { type ControlLine, type MethodId, methodOfPointer, methodOrder } from "./methods.js";
+import { type ControlContext, type ControlLine, type MethodId, methodOfPointer, methodOrder } from "./methods.js";
 
 /** Key caps to light on a press, by KeyboardEvent.key. */
 const KEY_CAPS: Record<string, string> = {
@@ -11,6 +11,9 @@ const KEY_CAPS: Record<string, string> = {
   ArrowRight: "→",
   w: "W",
   a: "A",
+  e: "E",
+  f: "F",
+  q: "Q",
   s: "S",
   d: "D",
   " ": "Space",
@@ -30,11 +33,20 @@ function touchFirst(): boolean {
  * gamepad together, and lights up the one the player tries first. Trying keys here never starts or closes anything:
  * only the button (or Escape, or Start on a gamepad) does.
  */
-export function ControlsPlate({ closeLabel, onClose }: { closeLabel: string; onClose: () => void }) {
+export function ControlsPlate({
+  closeLabel,
+  onClose,
+  context,
+}: {
+  closeLabel: string;
+  onClose: () => void;
+  /** The player's current settings (panels, left-hand layout, gamepad mode), so the plate shows their controls. */
+  context?: ControlContext;
+}) {
   const [used, setUsed] = useState<MethodId | null>(null);
   /** Lit key caps, as "method:key" (keyboard A and gamepad A are different caps). */
   const [lit, setLit] = useState<ReadonlySet<string>>(new Set());
-  const order = useRef(methodOrder(touchFirst())).current;
+  const order = useRef(methodOrder(touchFirst(), context)).current;
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -59,7 +71,10 @@ export function ControlsPlate({ closeLabel, onClose }: { closeLabel: string; onC
       }
       if (e.key === "Tab" || e.key === "Enter" || e.ctrlKey || e.metaKey || e.altKey) return;
       // Steering keys are for trying out: they must not scroll the page or press the focused button.
-      const cap = KEY_CAPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      const cap =
+        e.key === "Shift" && e.location === 2
+          ? "Right Shift"
+          : KEY_CAPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (cap || e.key === " ") e.preventDefault();
       setUsed("keys");
       if (cap && !e.repeat) flash([`keys:${cap}`]);

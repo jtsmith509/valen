@@ -877,6 +877,9 @@ select {
   border-radius: 14px;
   padding: 16px 18px 18px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  /* The panel scrolls inside itself, so its heading and Close stay in view on short screens (landscape phones). */
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
 }
 .settings-panel label {
   justify-content: space-between;
@@ -891,6 +894,13 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  position: sticky;
+  top: -16px;
+  margin-top: -16px;
+  padding-top: 16px;
+  padding-bottom: 4px;
+  background: var(--panel);
+  z-index: 1;
 }
 .settings-head h2 {
   margin: 0;
@@ -1776,7 +1786,7 @@ button.link.coach-more {
   }
 }
 
-/* Camera steering preview (prototype, decision 0030): a small mirror of the player in the bottom-right corner. */
+/* Camera steering preview (prototype, decision 0031): a small mirror of the player in the bottom-right corner. */
 .camera-preview {
   position: fixed;
   right: max(8px, env(safe-area-inset-right));

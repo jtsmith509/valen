@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-10 (gamepad switch boards and chains of turns, decision 0029).
+Last updated: 2026-12-10 (two panels readable at a glance, decision 0030).
 
 ## Implemented and tested
 
@@ -30,9 +30,10 @@ Last updated: 2026-12-10 (gamepad switch boards and chains of turns, decision 00
 | Controls plate (keyboard, touch, mouse or trackpad, gamepad; opens before the first match and from Controls; lights up the method used) and gamepad steering (decision 0027) | `apps/web/src/controls`, `apps/web/src/game/gamepad.ts` | `gamepad.test.ts`, `controls-methods.test.ts`, `pnpm e2e` |
 | Easier two panels (decision 0028): `duo-easy` (default), `duo-straight`, `duo-slow`; two-panel Rules menu; Settings > Left hand (WASD or ESDF); gamepad right stick and bumpers in two panels; `pnpm sim:duo easy` | `packages/engine/src/rules.ts`, `apps/web/src/game/{left-hand,gamepad,controller}.ts`, `App.tsx` | `two-panels.test.ts` (each menu ruleset), `gamepad.test.ts`; browser checks for Q, ESDF, the menu |
 | Chains of turns (decision 0029): `turnQueue` 3–4, `duo-chain@0.1.0`, every queued turn drawn; gamepad "switch boards" mode (bumpers pick the board, sticks steer it) | `packages/engine/src/arcade.ts`, `apps/web/src/game/{gamepad,turn-preview,render}.ts`, `App.tsx` | `arcade.test.ts` (chain, clear on stop/reversal; mirror over every ruleset), `turn-preview.test.ts`, `gamepad.test.ts` |
+| Two-panel readability (decision 0030): numbered queued turns, `skipped`/`reversed` events with on-board notes, per-panel squares and piece status, LB/RB label, Controls plate per settings, click-to-stop on halves, sticky Settings heading | `packages/engine/src/arcade.ts`, `apps/web/src/game/{render,controller}.ts`, `apps/web/src/controls/*` | `arcade.test.ts` (events), `two-panels.test.ts` (notes); browser checks at 844x390 and for the plate |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 520 passing (`pnpm test`), plus 187 browser checks (`pnpm e2e`).
+Test count: 523 passing (`pnpm test`), plus 192 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
@@ -53,7 +54,7 @@ again (Josh, 2026-12-10); it opens only from a link.
 
 Play-test 1 (Codex, 2026-12-09) fixes are in: How to play keeps a match under way, untimed and time-held rule text,
 the desktop button pad and the phone lesson layout (`docs/reviews/2026-12-codex-playtest-1-response.md`).
-- Camera hand steering prototype (decision 0030): opt-in front-camera fingertip flicks steer, open hand or pinch
+- Camera hand steering prototype (decision 0031): opt-in front-camera fingertip flicks steer, open hand or pinch
   stops; gesture logic unit-tested with synthetic hands (`apps/web/test/hand-gesture.test.ts`).
 
 ## Measured AI ladder (`pnpm sim:ladder`: ramp rules, 1-minute matches, 320 games per pairing)
