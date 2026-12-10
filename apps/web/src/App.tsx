@@ -347,11 +347,15 @@ export function App() {
       last = now;
       if (viewRef.current === "play") {
         // Gamepad steering (decision 0027), while the match screen has the player's attention.
-        const pad = settingsRef.current || controlsRef.current ? null : firstPad();
+        // The pad is read even while a panel is open, so a button still held when it closes (Start closes the
+        // controls plate) is not taken as a new press; only its commands are dropped.
+        const pad = firstPad();
         if (pad) {
           const input = padReader.read(pad);
-          for (const cmd of input.commands) game.input(cmd);
-          if (input.pause) game.togglePause();
+          if (!settingsRef.current && !controlsRef.current) {
+            for (const cmd of input.commands) game.input(cmd);
+            if (input.pause) game.togglePause();
+          }
         } else padReader.reset();
         game.advance(dt); // the lessons screen runs its own clock
       }
