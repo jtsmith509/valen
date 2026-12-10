@@ -10,11 +10,13 @@
  * Run: pnpm sim:strategies [seeds] [--part=main|flood|fortress|all]
  *   main:     4 conditions: 1 and 2 minute games, with and without the human-limits model (advanced boards).
  *   boards:   1 minute games on each board style (beginner, advanced, expert, hubs), human limits off and on.
+ *   compression: controlled compression (play safe when ahead, chaos when behind) and its two halves.
+ *   rules:    every strategy under fortify, time-held scoring, neutral enclosure and slower raids, each with the ramp.
  *   flood:    attention sensitivity: how strongly must a human slow down per extra trouble spot for flooding to pay?
  *   fortress: stamina asymmetry and long games.
  */
 import { type AiProfile, aiProfile, HUMAN_LIMITS, type HumanLimits, STRATEGY_PROFILES, styleProfile } from "@valen/ai";
-import { type BoardComplexity, deriveSeed, getRuleset } from "@valen/engine";
+import { type ArcadeRules, type BoardComplexity, deriveSeed, getRuleset } from "@valen/engine";
 import {
   type Competitor,
   fmtEffect,
@@ -64,12 +66,33 @@ interface Condition {
   strategyHuman?: HumanLimits | undefined;
   strategies: string[];
   complexity?: BoardComplexity;
+  /** Also report how often leads at half time were held and deficits turned around. */
+  situations?: boolean;
+  /** Rules to play instead of the default ramp (sim-only combinations, see `rampWith`). */
+  rules?: ArcadeRules;
+}
+
+/**
+ * The default ramp's speed on top of another experimental ruleset. Simulation only: these combinations are not
+ * registered, so they cannot be played or replayed in the app.
+ */
+function rampWith(key: string): ArcadeRules {
+  const base = getRuleset(key);
+  const ramp = getRuleset(RULES_KEY);
+  if (!base || !ramp) throw new Error(`unknown ruleset ${key}`);
+  return {
+    ...base,
+    id: `${base.id}+ramp`,
+    name: `${base.name} with the speed ramp`,
+    traversalTicks: ramp.traversalTicks,
+    plateauTraversalTicks: ramp.plateauTraversalTicks as readonly number[],
+  };
 }
 
 const fmtTicks = (t: number | null) => (t === null ? "untimed" : `${t / 3000} min`);
 
 async function runCondition(c: Condition, seeds: number[], out: string[]) {
-  const rules = getRuleset(RULES_KEY);
+  const rules = c.rules ?? getRuleset(RULES_KEY);
   if (!rules) throw new Error(`unknown ruleset ${RULES_KEY}`);
   const opps = opponents(c.human);
   const sh = "strategyHuman" in c ? c.strategyHuman : c.human;
@@ -89,7 +112,7 @@ async function runCondition(c: Condition, seeds: number[], out: string[]) {
   out.push(`## ${c.name}`);
   out.push("");
   out.push(
-    `\`${RULES_KEY}\`, ${complexity} boards, ${fmtTicks(c.durationTicks)} games, ${seeds.length} random boards per pairing, ` +
+    `\`${rules.id}@${rules.version}\`, ${complexity} boards, ${fmtTicks(c.durationTicks)} games, ${seeds.length} random boards per pairing, ` +
       `sides swapped: ${all.length.toLocaleString()} games in ${((Date.now() - started) / 1000).toFixed(0)} s. ` +
       `Human-limits model: ${c.human ? "on" : "off"}${sh !== c.human ? " (strategy players: different limits, see below)" : ""}.`,
   );
@@ -147,6 +170,32 @@ async function runCondition(c: Condition, seeds: number[], out: string[]) {
       out.push(`| **${p.profile.label}** | ${cells.join(" | ")} |`);
     }
   }
+  if (c.situations) {
+    out.push("");
+    out.push(
+      "Leads and deficits at half time, all six opponents pooled (games that reached half time): score when it led " +
+        "by 4+ squares, when within 3, and when it trailed by 4+, with the share of games in each; and the spread " +
+        "(standard deviation) of the final square margin.",
+    );
+    out.push("");
+    out.push("| | Led at half: score | Close at half: score | Trailed at half: score | Final margin spread |");
+    out.push("| --- | ---: | ---: | ---: | ---: |");
+    for (const p of players) {
+      const gs = cols.flatMap((o) => games(p.id, o)).filter((g) => g.reachedHalf && !g.censored);
+      const cell = (f: (g: GameRecord) => boolean) => {
+        const sub = gs.filter(f);
+        if (sub.length === 0) return "–";
+        return `${pct(sub.reduce((t, g) => t + g.scoreA, 0) / sub.length)} (${pct(sub.length / gs.length)} of games)`;
+      };
+      const margins = gs.map((g) => g.squaresA - g.squaresB);
+      const mean = margins.reduce((t, x) => t + x, 0) / margins.length;
+      const sd = Math.sqrt(margins.reduce((t, x) => t + (x - mean) ** 2, 0) / margins.length);
+      out.push(
+        `| **${p.profile.label}** | ${cell((g) => g.halfA - g.halfB >= 4)} | ${cell((g) => Math.abs(g.halfA - g.halfB) < 4)} | ` +
+          `${cell((g) => g.halfB - g.halfA >= 4)} | ${sd.toFixed(1)} squares |`,
+      );
+    }
+  }
   if (c.human) {
     out.push("");
     out.push(
@@ -175,7 +224,7 @@ async function main() {
   const part = process.argv.find((a) => a.startsWith("--part="))?.slice("--part=".length) ?? "main";
   // Random legal boards, as the game deals them: fixed here so the run is reproducible.
   const seeds = Array.from({ length: n }, (_, i) => deriveSeed(0x57a7, i));
-  const ALL = STRATEGY_PROFILES.map((p) => p.id);
+  const ALL = ["control", "scaffold", "countertrap", "flood", "fortress", "fortress-mark"];
   const out: string[] = [];
   out.push(`# Advanced strategies: ${part}`);
   out.push("");
@@ -208,6 +257,38 @@ async function main() {
             human,
             strategies: ALL,
             complexity,
+          },
+          seeds,
+          out,
+        );
+  }
+  if (part === "compression" || part === "all") {
+    for (const human of [undefined, HUMAN_LIMITS])
+      for (const durationTicks of [3000, 6000])
+        await runCondition(
+          {
+            name: `Controlled compression: ${fmtTicks(durationTicks)} games, human limits ${human ? "on" : "off"}`,
+            durationTicks,
+            human,
+            strategies: ["control", "compression", "compress-ahead", "chaos-behind"],
+            situations: true,
+          },
+          seeds,
+          out,
+        );
+  }
+  if (part === "rules" || part === "all") {
+    const strategies = [...ALL, "compression"];
+    for (const key of ["micro-fortify@0.1.0", "micro-held@0.1.0", "micro-enclose@0.1.0", "micro-slowraid@0.1.0"])
+      for (const human of [undefined, HUMAN_LIMITS])
+        await runCondition(
+          {
+            name: `${key} with the speed ramp: 2 min games, human limits ${human ? "on" : "off"}`,
+            durationTicks: 6000,
+            human,
+            strategies,
+            rules: rampWith(key),
+            situations: true,
           },
           seeds,
           out,

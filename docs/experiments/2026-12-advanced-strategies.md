@@ -21,7 +21,13 @@ in the rules pays that time back later.
 | Cognitive flooding | **Can't work as described** (−1 to −8 pts) | With one piece you cannot run skirmishes on two edges at once; the plain player already raids all over the board. |
 | Fortress lock | **Doesn't work, even with superior stamina** (−23 to −52 pts) | Refusing to attack hands the opponent the whole tempo; stamina helps a fortress, but helps an attacker far more. |
 
-Board shape (Josh's follow-up question) is answered at the end.
+Board shape (Josh's follow-up question) is answered below. Josh's fifth idea, **controlled compression** (play safe
+when ahead, invite chaos when behind), doesn't work either (−4 to −7 points; compressing doesn't hold leads better).
+
+**Under a rule change, one becomes viable:** with **fortify** (a square held for 2 s takes two passes to capture),
+the fortress lock that marks the opposing piece beats the plain player by 6 to 9 points, most against the
+strongest opponents. Neutral enclosure brings scaffolding to about even, and slower raids the counter-trap; nothing
+else turns positive. See "Rules that make holding ground pay".
 
 ## Question
 
@@ -77,11 +83,11 @@ has it (strategies, control and opponents), unless a run says otherwise.
 
 ## Method
 
-`pnpm sim:strategies 100 --part=<main|boards|flood|fortress>` (`packages/sim/src/strategies.ts`). Rules
+`pnpm sim:strategies 100 --part=<main|boards|flood|fortress|compression|rules>` (`packages/sim/src/strategies.ts`). Rules
 `micro-ramp@0.2.0` (the default: 240 ms per square speeding up to 120 ms from plateau V). 100 random legal boards
 (standard 2) per pairing, each played twice with sides swapped: 200 games per cell. Opponents: the five menu levels
 and the raider with marking (the strongest style found so far). Intervals are 95% bootstraps over boards; the
-"what it adds" numbers are paired over boards against the same opponent. About 117,000 games in all.
+"what it adds" numbers are paired over boards against the same opponent. About 215,000 games in all, including the compression and rules runs below.
 
 ## Results
 
@@ -154,6 +160,30 @@ because a fortress game is long and contested; it is not enough to make up for t
 **Not tested:** the "stall until they overextend out of impatience" phase. Bots don't get impatient, and a
 switch from fortress to attack needs a trigger for "overextended" that we haven't defined.
 
+## Controlled compression (Josh's fifth idea)
+
+Play safe when ahead, invite chaos when behind. Built as a player that switches terms by score (decision 0020,
+`situational`): leading by 4+ squares it shrinks its border at every speed and marks the opposing piece; trailing by
+4+ it raids hard (enemy squares worth 2.5×), deep (far from the opposing piece) and in many places; otherwise it
+plays like the control. Each half was also tested alone. Raw: [compression](advanced-strategies-compression.md).
+
+| Player (points added over the control, all six opponents) | 1 min | 2 min | 1 min, human limits | 2 min, human limits |
+| --- | ---: | ---: | ---: | ---: |
+| Controlled compression | −7.4 [−10.5, −4.3] | −7.2 [−10.3, −3.7] | −5.1 [−8.0, −2.1] | −4.4 [−8.3, −0.5] |
+| Compression when ahead only | −7.7 [−10.8, −4.7] | −9.8 [−13.2, −6.3] | −5.1 [−8.2, −1.7] | −5.0 [−8.3, −1.5] |
+| Chaos when behind only | −2.1 [−4.4, +0.3] | −2.5 [−5.7, +0.7] | −2.2 [−5.4, +1.0] | −1.6 [−4.9, +1.7] |
+
+How leads at half time turned out (1 min, no human limits): the control won 87% of games it led by 4+ squares at
+half time and 15% of games it trailed; compression when ahead held 83% of its leads, and chaos when behind came back
+in 14% of deficits. So compressing does not protect a lead, and chaos does not make comebacks more likely; chaos is
+merely close to harmless.
+
+Why: a lead in Valen is protected only by continuing to score. One piece cannot shrink anything; slowing down to
+tidy your border hands the trailing player free tempo, and the trailing player was already raiding as hard as
+it usefully can. There are no "wild variables" to remove, because the game has no randomness after the board is
+dealt: the variance comes from the players' own speed and mistakes. Under time-held scoring a lead is worth
+protecting, which the rules run below tests.
+
 ## Does board shape decide the strategy? (Josh's follow-up)
 
 1 minute games on each board style, all six opponents pooled, points added over the control:
@@ -184,6 +214,47 @@ So yes, the board's shape shapes play, but in the current game its main effect i
 which plan is best. A board where strategy choices separate would need the rules to make some squares or some
 positions worth more than others (for example gates that are worth holding), which is a rules question, not a
 strategy question.
+
+## Rules that make holding ground pay (Josh chose to test them)
+
+Josh asked whether rule changes could make any of these strategies viable in some circumstances. Four rules that
+are already built each give one of the ideas something to work with; each was combined with the default ramp's
+speed (simulation only: these combinations are not registered rulesets and can't be played) and every strategy was
+re-run, 2 minute games, advanced boards. Raw: [rules](advanced-strategies-rules.md).
+
+- **Fortify** (`micro-fortify`): a square held for 2 s takes two passes to capture. For scaffolding and the fortress.
+- **Time-held scoring** (`micro-held`): the time result goes to whoever held more squares for longer. For
+  compression and the fortress.
+- **Neutral enclosure** (`micro-enclose`): walling off neutral ground claims it. For scaffolding.
+- **Slower raids** (`micro-slowraid`): entering an enemy square takes 40 ms longer. For the counter-trap.
+
+Points added over the control, all six opponents pooled (human limits off / on):
+
+| Strategy | Default ramp | Fortify | Time held | Neutral enclosure | Slower raids |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Scaffolding | −3.9 / −0.8 | −1.3 / −2.4 | −5.8 / −4.5 | −1.3 / −0.9 | −1.7 / −3.3 |
+| Counter-trap | −5.6 / −4.1 | −8.0 / −11.0 | −3.2 / −3.7 | −3.2 / −2.0 | +0.2 / −4.7 |
+| Cognitive flooding | −6.7 / −3.5 | −1.7 / −3.4 | −8.3 / −6.7 | −6.8 / −4.3 | −5.6 / −6.9 |
+| Fortress (guarding) | −30.6 / −27.2 | −25.4 / −28.4 | −27.7 / −26.0 | −31.7 / −30.6 | −30.0 / −32.6 |
+| **Fortress (marking)** | −6.5 / −1.2 | **+8.7 / +5.9** | −10.6 / −6.0 | −6.6 / −3.2 | −3.5 / −5.8 |
+| Controlled compression | −7.2 / −4.4 | −2.5 / −2.7 | −8.7 / −6.5 | −5.7 / −4.7 | −6.8 / −9.1 |
+
+Intervals are about ±3.5 points; the fortify gain is +8.7 [+5.3, +12.1] without human limits and +5.9 [+2.3, +9.5]
+with them.
+
+**One strategy becomes viable: the fortress with marking, under fortify.** It repairs its own squares, refuses to
+attack ground it never owned, and shadows the opposing piece, and under fortify that beats the plain player. Its
+biggest gains are against the strongest opponents: against the 80 ms Advanced bot it scores 29% where the control
+scores 12% (+17 points [+7.5, +26.0]), and against the raider with marking 35.5% against 14.5% (+21 [+9, +32]). It
+beats the control head to head 66.5% [56.5–76.0%]. It also holds leads best: it won 88% of games it led at half time.
+That fits Josh's description of the fortress as a stall for surviving a stronger opponent: with fortify, ground you
+have held is costly to take, so repairing it and marking the attacker pays, where under the default rules every
+square falls in one pass and there is nothing to defend.
+
+Nothing else changes sign. Neutral enclosure brings scaffolding to about even (−1), and slower raids bring the
+counter-trap to even without human limits (+0.2), but neither turns into a gain. Time-held scoring hurts every
+strategy, compression included: a lead is worth more under it, but slowing down to protect it costs more than it
+saves, because the trailing player keeps taking squares and those squares count for the rest of the game.
 
 ## What would make these strategies pay
 

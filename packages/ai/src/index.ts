@@ -87,7 +87,21 @@ export interface StrategyTerms {
   readonly floodAtTicks?: number;
   /** Fortress: enemy squares are worth nothing unless this player owned them before (repairs only). */
   readonly repairOnly?: boolean;
+  /** Apply `compactWeight` at every speed, not only while slow. */
+  readonly compactAlways?: boolean;
+  /**
+   * Controlled compression: play `ahead` terms while leading by at least `lead` squares, `behind` terms while trailing
+   * by at least `lead`, and the profile's own terms otherwise.
+   */
+  readonly situational?: {
+    readonly lead: number;
+    readonly ahead: SituationalTerms;
+    readonly behind: SituationalTerms;
+  };
 }
+
+/** Terms a situational strategy swaps in (they replace the profile's own values of the same name). */
+export type SituationalTerms = Partial<Pick<AiProfile, "enemyWeight" | "defendWeight" | "chaseWeight" | "strategy">>;
 
 /**
  * A simple model of human limits (decision 0020), added to the decision latency of each decision as extra ticks:
@@ -167,6 +181,18 @@ export const STYLE_PROFILES: readonly AiProfile[] = [
   { id: "interceptor", label: "Interceptor", enemyWeight: 1.4, chaseWeight: 1.0 },
 ].map((p) => ({ ...p, reactionTicks: 8, horizon: 3, blunderRate: 0.03, buffersTurns: true }));
 
+/** Controlled compression, ahead: shrink the border at every speed and mark the opposing piece. */
+const COMPRESS: SituationalTerms = {
+  enemyWeight: 1.4,
+  chaseWeight: 0.6,
+  strategy: { compactWeight: 1.5, compactAlways: true },
+};
+/** Controlled compression, behind: raid hard, deep (far from the opposing piece) and in many places. */
+const CHAOS: SituationalTerms = {
+  enemyWeight: 2.5,
+  strategy: { counterWeight: 1.0, floodWeight: 1.0, floodAtTicks: 12 },
+};
+
 /**
  * Advanced-strategy experiment (decision 0020): four strategies Josh proposed, plus a control with the same skill
  * and no strategy terms. All at the intermediate skill level of the style profiles. Experiment only: not offered
@@ -189,6 +215,24 @@ export const STRATEGY_PROFILES: readonly AiProfile[] = [
     enemyWeight: 1.4,
     chaseWeight: 0.6,
     strategy: { repairOnly: true },
+  },
+  {
+    id: "compression",
+    label: "Controlled compression",
+    enemyWeight: 1.4,
+    strategy: { situational: { lead: 4, ahead: COMPRESS, behind: CHAOS } },
+  },
+  {
+    id: "compress-ahead",
+    label: "Compression when ahead only",
+    enemyWeight: 1.4,
+    strategy: { situational: { lead: 4, ahead: COMPRESS, behind: {} } },
+  },
+  {
+    id: "chaos-behind",
+    label: "Chaos when behind only",
+    enemyWeight: 1.4,
+    strategy: { situational: { lead: 4, ahead: {}, behind: CHAOS } },
   },
 ].map((p) => ({ ...p, reactionTicks: 8, horizon: 3, blunderRate: 0.03, buffersTurns: true }));
 
@@ -254,6 +298,8 @@ export class ArcadeAi {
   private opponentDist: number[] | null = null;
   /** Under guard zones: enemy squares the opposing piece guards, while a choice is evaluated. */
   private guardedByOpponent: ReadonlySet<number> = new Set();
+  /** The terms in force for the decision being planned (see `situate`). */
+  private p: AiProfile;
   /** Experiment-only state (strategy terms and the human-limits model). */
   private recentDecisions: number[] = [];
   private lostAt: { cell: number; tick: number }[] = [];
@@ -271,6 +317,16 @@ export class ArcadeAi {
     seed: number,
   ) {
     this.rng = createRng(seed);
+    this.p = profile;
+  }
+
+  /** The profile's terms for the current score situation (controlled compression), else the profile itself. */
+  private situate(s: ArcadeState): AiProfile {
+    const sit = this.profile.strategy?.situational;
+    if (!sit) return this.profile;
+    const lead = (s.counts[this.player] as number) - (s.counts[other(this.player)] as number);
+    const t = lead >= sit.lead ? sit.ahead : lead <= -sit.lead ? sit.behind : null;
+    return t ? { ...this.profile, ...t } : this.profile;
   }
 
   /** An independent copy that will make exactly the same decisions from here (for coach forecasts). */
@@ -315,7 +371,7 @@ export class ArcadeAi {
       const holding = piece.grace > 0 && piece.buffered !== null;
       if (this.decision?.site === site && this.decision.fired && !holding) this.decision = null;
     } else {
-      if (!this.profile.buffersTurns && s.rules.junctionDefault !== "straight") {
+      if (!this.p.buffersTurns && s.rules.junctionDefault !== "straight") {
         this.decision = null;
         this.next = null;
         return [];
@@ -329,7 +385,7 @@ export class ArcadeAi {
       travelTicks = this.pathTicks(s, path) - piece.progress;
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : piece.cell;
       arriving = directionBetween(s.board, prev, end);
-      if (!this.profile.buffersTurns) {
+      if (!this.p.buffersTurns) {
         // A player who does not plan ahead only reacts on reaching a junction. Where pieces stop there, that is
         // the stopped case above; under keep-straight rules the piece carries on, so arriving at a junction
         // starts the decision for the next one, which lands after the usual latency.
@@ -393,7 +449,7 @@ export class ArcadeAi {
 
   /** Extra decision latency in ticks from the human-limits model, now. */
   private humanExtraTicks(s: ArcadeState): number {
-    const h = this.profile.human;
+    const h = this.p.human;
     if (!h) return 0;
     this.recentDecisions = this.recentDecisions.filter((t) => s.tick - t < 100);
     const rate = this.recentDecisions.length / 2; // decisions per second over the last 2 s (50 ticks per second)
@@ -443,15 +499,15 @@ export class ArcadeAi {
     arriving: Direction | null,
     travelTicks: number,
   ): Decision {
-    const jitter = this.profile.reactionJitterTicks ?? 0;
+    const jitter = this.p.reactionJitterTicks ?? 0;
     const extra = this.humanExtraTicks(s);
     this.extraTicksNow = extra;
-    if (this.profile.human) {
+    if (this.p.human) {
       this.recentDecisions.push(s.tick);
       this.load.decisions++;
       this.load.extraTicks += extra;
     }
-    const latency = this.profile.reactionTicks + (jitter > 0 ? this.rng.int(jitter + 1) : 0) + extra;
+    const latency = this.p.reactionTicks + (jitter > 0 ? this.rng.int(jitter + 1) : 0) + extra;
     // Time-dependent square values (shield expiry) are judged at when the piece can actually get there:
     // after the decision lands, and not before it reaches the site.
     this.leadTicks = Math.max(latency, travelTicks);
@@ -470,20 +526,21 @@ export class ArcadeAi {
       options = options.filter((d) => d !== avoid.dir);
     }
     if (options.length === 0) return null;
-    if (this.rng.next() < this.profile.blunderRate)
+    if (this.rng.next() < this.p.blunderRate)
       return { dir: options[this.rng.int(options.length)] as Direction, value: 0 };
 
+    this.p = this.situate(s);
     const opponentCell = pieceOf(s, (1 - this.player) as PlayerId).cell;
     // A fortress only heads for squares it may take: neutral ones and its own lost squares.
-    const targetDist = this.profile.strategy?.repairOnly
+    const targetDist = this.p.strategy?.repairOnly
       ? multiDistances(
           s.board,
           s.owner.flatMap((o, c) => (o === NEUTRAL || (o !== this.player && this.everOwned?.has(c)) ? [c] : [])),
         )
       : distanceToUnowned(s, this.player);
-    const st = this.profile.strategy;
+    const st = this.p.strategy;
     this.opponentDist =
-      (this.profile.defendWeight ?? 0) > 0 || (this.profile.chaseWeight ?? 0) > 0 || (st?.counterWeight ?? 0) > 0
+      (this.p.defendWeight ?? 0) > 0 || (this.p.chaseWeight ?? 0) > 0 || (st?.counterWeight ?? 0) > 0
         ? distancesFrom(s.board, opponentCell)
         : null;
     this.raidDist =
@@ -499,24 +556,12 @@ export class ArcadeAi {
     this.guardedByOpponent = new Set(guardedCells(s, other(this.player)));
     let best: Plan | null = null;
     for (const d of options) {
-      const v = this.evaluate(
-        s,
-        from,
-        d,
-        this.profile.horizon,
-        new Set(),
-        new Set(),
-        opponentCell,
-        targetDist,
-        0,
-        0,
-        0,
-      );
+      const v = this.evaluate(s, from, d, this.p.horizon, new Set(), new Set(), opponentCell, targetDist, 0, 0, 0);
       // Tiny deterministic jitter breaks ties without systematic bias.
       const value = v + this.rng.next() * 1e-6;
       if (!best || value > best.value) best = { dir: d, value };
     }
-    const h = this.profile.human;
+    const h = this.p.human;
     if (h && best && options.length > 1 && this.rng.next() < h.misclickBase + h.misclickPerTick * this.extraTicksNow) {
       const others = options.filter((d) => d !== best?.dir);
       this.load.misclicks++;
@@ -532,7 +577,7 @@ export class ArcadeAi {
 
   /** Strategy multiplier for taking enemy square `c` (1 without strategy terms). */
   private enemyFactor(s: ArcadeState, c: number): number {
-    const st = this.profile.strategy;
+    const st = this.p.strategy;
     if (!st) return 1;
     if (st.repairOnly && !this.everOwned?.has(c)) return 0;
     let f = 1;
@@ -559,7 +604,7 @@ export class ArcadeAi {
    * fortified by then needs two passes.
    */
   private squareValue(s: ArcadeState, c: number, etaTicks: number): number {
-    const w = this.profile.enemyWeight;
+    const w = this.p.enemyWeight;
     // The engine resolves an entry on the step that ends at the arrival tick, judging the square at the tick
     // before it (the step's own tick), so forecast for that tick.
     switch (squareStatus(s, this.player, c, s.tick + etaTicks - 1)) {
@@ -664,13 +709,12 @@ export class ArcadeAi {
 
   /** Scaffolding charges: border squares added while slow, decisions per unit of time while fast. */
   private strategyCharge(s: ArcadeState, claimed: ReadonlySet<number>, depth: number, time: number): number {
-    const st = this.profile.strategy;
+    const st = this.p.strategy;
     if (!st) return 0;
     const slow = traversalTicksNow(s) > MICRO_RULES_V0_1.traversalTicks;
-    if (slow && (st.compactWeight ?? 0) > 0)
+    if ((slow || st.compactAlways) && (st.compactWeight ?? 0) > 0)
       return ((st.compactWeight as number) * (frontier(s, this.player, claimed) - this.frontierNow)) / 8;
-    if (!slow && (st.decisionCost ?? 0) > 0)
-      return ((st.decisionCost as number) * (this.profile.horizon - depth + 1)) / time;
+    if (!slow && (st.decisionCost ?? 0) > 0) return ((st.decisionCost as number) * (this.p.horizon - depth + 1)) / time;
     return 0;
   }
 
@@ -678,8 +722,8 @@ export class ArcadeAi {
   private exposure(s: ArcadeState, claimed: ReadonlySet<number>, end: number): number {
     const opp = this.opponentDist;
     if (opp === null) return 0;
-    const chase = ((this.profile.chaseWeight ?? 0) * (opp[end] as number)) / 8;
-    if ((this.profile.defendWeight ?? 0) === 0) return chase;
+    const chase = ((this.p.chaseWeight ?? 0) * (opp[end] as number)) / 8;
+    if ((this.p.defendWeight ?? 0) === 0) return chase;
     const mine = distancesFrom(s.board, end);
     const guard = s.rules.guardRadius ?? 0; // squares inside our own guard zone at the plan's end are safe
     let exposed = 0;
@@ -691,7 +735,7 @@ export class ArcadeAi {
       )
         exposed++;
     });
-    return ((this.profile.defendWeight ?? 0) * exposed) / 8 + chase;
+    return ((this.p.defendWeight ?? 0) * exposed) / 8 + chase;
   }
 
   /**
@@ -714,7 +758,7 @@ export class ArcadeAi {
     if (!rule) return 0;
     const me = this.player;
     const opp = other(me);
-    const w = this.profile.enemyWeight;
+    const w = this.p.enemyWeight;
     if (rule.kind === "trail") {
       let gain = 0;
       const oppTrail: number[] = [];

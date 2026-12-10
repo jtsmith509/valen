@@ -12,7 +12,8 @@ rely on human limits (processing bandwidth, misclicks, stamina) that the AI's fi
 
 1. `@valen/ai` gains two optional profile fields, both off by default and unused by every menu opponent:
    `strategy` (`StrategyTerms`: compactness while slow, decision cost while fast, counter weighting, flooding,
-   repairs only) and `human` (`HumanLimits`: extra latency from decision rate, fatigue and attention, plus
+   repairs only, compactness at every speed, and `situational` terms that switch by score for controlled
+   compression) and `human` (`HumanLimits`: extra latency from decision rate, fatigue and attention, plus
    load-dependent misclicks). Existing profiles play exactly as before (golden digests in `styles.test.ts`).
 2. `STRATEGY_PROFILES` (control plus the four strategies, two fortress versions) and the `HUMAN_LIMITS` preset are
    exported for experiments only, like `STYLE_PROFILES`. They are not offered as opponents.
@@ -21,5 +22,7 @@ rely on human limits (processing bandwidth, misclicks, stamina) that the AI's fi
 
 ## Consequences
 
-Result (docs/experiments/2026-12-advanced-strategies.md): no strategy beats the control on any board style. The
+Result (docs/experiments/2026-12-advanced-strategies.md): no strategy beats the control on any board style under
+the default rules. Under fortify combined with the ramp (simulation only, not a registered ruleset), the fortress
+with marking does (+6 to +9 points). Making that playable would need a new registered ruleset (Josh's call). The
 human-limits model is uncalibrated; conclusions that depend on it are stated with sensitivity runs.

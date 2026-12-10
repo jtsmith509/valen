@@ -7,7 +7,8 @@
   opposing piece does. Lessons teach marking; a two-pieces-each experiment could test territorial guarding again.
 - **Strategy needs something to hold (measured, decision 0020).** Scaffolding, counter-trap, cognitive flooding and
   a fortress lock all lose to a plain greedy player of the same skill: with one piece and equal, retakeable squares,
-  no position is worth more over time. The human-limits model used to test them is uncalibrated.
+  no position is worth more over time. Under fortify the fortress that marks the opposing piece does pay. The
+  human-limits model used to test them is uncalibrated.
 - **Lesson objectives depend on the AI.** Lesson positions and objectives are pinned to the current AI; an AI
   change that moves a position fails the lesson tests and needs the curator re-run.
 
