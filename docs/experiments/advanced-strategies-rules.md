@@ -190,8 +190,8 @@ Load under the human-limits model, averaged over the six opponents: extra latenc
 
 ## micro-enclose@0.1.0 with the speed ramp: 2 min games, human limits off
 
-`micro-enclose+ramp@0.1.0`, advanced boards, 2 min games, 100 random boards per pairing, sides swapped: 9,600 games in 215 s. Human-limits model: off.
-Games that reached full speed (plateau V) before ending: 82.3%. Ended by dominance: 28.8%.
+`micro-enclose+ramp@0.1.0`, advanced boards, 2 min games, 100 random boards per pairing, sides swapped: 9,600 games in 177 s. Human-limits model: off.
+Games that reached full speed (plateau V) before ending: 82.1%. Ended by dominance: 29.4%.
 
 Score of each strategy (row) against each opponent (column): score [95% interval], wins-draws-losses.
 
@@ -201,8 +201,8 @@ Score of each strategy (row) against each opponent (column): score [95% interval
 | **Scaffolding** | 100.0% [≥97.0%], 200-0-0 | 100.0% [≥97.0%], 200-0-0 | 69.5% [60.5–78.0%], 130-18-52 | 10.0% [4.5–16.0%], 18-4-178 | 4.0% [1.0–8.0%], 8-0-192 | 36.5% [27.0–45.5%], 68-10-122 | 44.5% [35.5–54.0%], 80-18-102 |
 | **Counter-trap** | 100.0% [≥97.0%], 200-0-0 | 100.0% [≥97.0%], 200-0-0 | 65.0% [55.5–73.5%], 124-12-64 | 9.5% [4.5–15.0%], 16-6-178 | 3.0% [0.5–6.5%], 4-4-192 | 31.0% [22.0–39.5%], 52-20-128 | 35.0% [26.5–44.0%], 64-12-124 |
 | **Cognitive flooding** | 100.0% [≥97.0%], 200-0-0 | 100.0% [≥97.0%], 200-0-0 | 53.5% [44.0–63.0%], 102-10-88 | 9.0% [4.0–15.0%], 16-4-180 | 4.0% [1.0–8.0%], 8-0-192 | 20.5% [13.0–28.0%], 38-6-156 | 35.5% [26.5–45.0%], 68-6-126 |
-| **Fortress lock** | 83.5% [76.5–90.0%], 160-14-26 | 51.0% [41.5–61.0%], 100-4-96 | 0.5% [0.0–1.5%], 0-2-198 | 1.0% [0.0–3.0%], 2-0-198 | 1.0% [0.0–3.0%], 2-0-198 | 0.0% [≤3.0%], 0-0-200 | 0.5% [0.0–1.5%], 0-2-198 |
-| **Fortress lock (marking)** | 100.0% [≥97.0%], 200-0-0 | 97.5% [94.0–100.0%], 194-2-4 | 54.0% [44.5–63.5%], 104-8-88 | 5.5% [1.5–10.5%], 10-2-188 | 3.0% [0.0–7.0%], 6-0-194 | 28.0% [19.5–36.5%], 50-12-138 | 25.5% [17.5–34.0%], 44-14-142 |
+| **Fortress lock** | 88.5% [82.5–94.0%], 176-2-22 | 50.5% [41.5–60.0%], 98-6-96 | 1.5% [0.0–4.0%], 2-2-196 | 0.5% [0.0–1.5%], 0-2-198 | 0.0% [≤3.0%], 0-0-200 | 1.0% [0.0–3.0%], 2-0-198 | 0.0% [≤3.0%], 0-0-200 |
+| **Fortress lock (marking)** | 100.0% [≥97.0%], 200-0-0 | 100.0% [≥97.0%], 200-0-0 | 53.5% [43.5–63.5%], 104-6-90 | 6.5% [2.5–10.5%], 8-10-182 | 1.0% [0.0–3.0%], 2-0-198 | 20.0% [12.5–27.5%], 34-12-154 | 25.0% [17.0–33.5%], 46-8-146 |
 | **Controlled compression** | 100.0% [≥97.0%], 200-0-0 | 100.0% [≥97.0%], 200-0-0 | 55.0% [45.5–64.5%], 104-12-84 | 8.0% [3.5–13.0%], 12-8-180 | 5.5% [1.5–10.0%], 10-2-188 | 25.0% [17.0–33.0%], 42-16-142 | 32.5% [24.0–41.5%], 54-22-124 |
 
 What each strategy adds over the control, on the same boards against the same opponent: paired change in score, percentage points [95% interval over boards].
@@ -212,8 +212,8 @@ What each strategy adds over the control, on the same boards against the same op
 | **Scaffolding** | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | −4.5 pts [−15.5, +6.5] | −0.5 pts [−8.0, +7.5] | +0.5 pts [−5.0, +6.0] | −3.0 pts [−16.5, +10.0] | −1.3 pts [−4.8, +2.3] |
 | **Counter-trap** | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | −9.0 pts [−21.5, +3.5] | −1.0 pts [−8.5, +7.0] | −0.5 pts [−5.0, +4.0] | −8.5 pts [−21.0, +4.0] | −3.2 pts [−6.7, +0.2] |
 | **Cognitive flooding** | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | −20.5 pts [−32.5, −9.0] | −1.5 pts [−9.0, +6.0] | +0.5 pts [−4.5, +6.0] | −19.0 pts [−30.5, −7.0] | −6.8 pts [−9.9, −3.5] |
-| **Fortress lock** | −16.5 pts [−23.5, −9.5] | −49.0 pts [−59.0, −40.0] | −73.5 pts [−81.5, −65.0] | −9.5 pts [−15.5, −3.5] | −2.5 pts [−6.5, +1.5] | −39.5 pts [−49.0, −30.5] | −31.7 pts [−34.8, −28.7] |
-| **Fortress lock (marking)** | +0.0 pts [+0.0, +0.0] | −2.5 pts [−6.0, +0.0] | −20.0 pts [−32.5, −8.0] | −5.0 pts [−12.0, +2.0] | −0.5 pts [−5.5, +4.5] | −11.5 pts [−24.5, +1.0] | −6.6 pts [−10.3, −2.9] |
+| **Fortress lock** | −11.5 pts [−18.0, −6.0] | −49.5 pts [−59.0, −40.0] | −72.5 pts [−80.5, −64.0] | −10.0 pts [−16.0, −4.5] | −3.5 pts [−7.5, −0.5] | −38.5 pts [−48.5, −29.5] | −30.9 pts [−34.5, −27.4] |
+| **Fortress lock (marking)** | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | −20.5 pts [−32.5, −7.5] | −4.0 pts [−10.5, +2.5] | −2.5 pts [−7.0, +1.0] | −19.5 pts [−32.0, −8.0] | −7.7 pts [−11.2, −4.3] |
 | **Controlled compression** | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | −19.0 pts [−30.5, −7.0] | −2.5 pts [−10.0, +5.0] | +2.0 pts [−3.5, +8.0] | −14.5 pts [−27.5, −3.0] | −5.7 pts [−9.3, −2.2] |
 
 Leads and deficits at half time, all six opponents pooled (games that reached half time): score when it led by 4+ squares, when within 3, and when it trailed by 4+, with the share of games in each; and the spread (standard deviation) of the final square margin.
@@ -224,14 +224,14 @@ Leads and deficits at half time, all six opponents pooled (games that reached ha
 | **Scaffolding** | 70.8% (26.7% of games) | 37.2% (9.2% of games) | 17.9% (64.1% of games) | 25.7 squares |
 | **Counter-trap** | 62.7% (26.3% of games) | 44.3% (12.6% of games) | 13.7% (61.1% of games) | 24.1 squares |
 | **Cognitive flooding** | 60.8% (27.3% of games) | 29.3% (10.8% of games) | 11.4% (61.9% of games) | 24.9 squares |
-| **Fortress lock** | 76.2% (24.0% of games) | 76.3% (3.6% of games) | 6.7% (72.4% of games) | 28.9 squares |
-| **Fortress lock (marking)** | 89.9% (35.9% of games) | 47.2% (6.8% of games) | 12.6% (57.3% of games) | 35.6 squares |
+| **Fortress lock** | 84.3% (22.1% of games) | 82.6% (4.4% of games) | 6.5% (73.5% of games) | 30.0 squares |
+| **Fortress lock (marking)** | 89.3% (33.5% of games) | 44.0% (8.1% of games) | 9.9% (58.4% of games) | 34.6 squares |
 | **Controlled compression** | 66.4% (26.0% of games) | 29.7% (14.7% of games) | 13.8% (59.3% of games) | 26.5 squares |
 
 ## micro-enclose@0.1.0 with the speed ramp: 2 min games, human limits on
 
-`micro-enclose+ramp@0.1.0`, advanced boards, 2 min games, 100 random boards per pairing, sides swapped: 9,600 games in 205 s. Human-limits model: on.
-Games that reached full speed (plateau V) before ending: 81.9%. Ended by dominance: 29.6%.
+`micro-enclose+ramp@0.1.0`, advanced boards, 2 min games, 100 random boards per pairing, sides swapped: 9,600 games in 186 s. Human-limits model: on.
+Games that reached full speed (plateau V) before ending: 81.8%. Ended by dominance: 29.3%.
 Across all players: 257 decisions per player per game, mean extra latency 92 ms, misclicks 2.7% of decisions.
 
 Score of each strategy (row) against each opponent (column): score [95% interval], wins-draws-losses.
@@ -242,8 +242,8 @@ Score of each strategy (row) against each opponent (column): score [95% interval
 | **Scaffolding** | 100.0% [≥97.0%], 200-0-0 | 100.0% [≥97.0%], 200-0-0 | 62.5% [53.0–72.0%], 122-6-72 | 10.0% [4.5–16.0%], 18-4-178 | 3.0% [0.5–6.5%], 4-4-192 | 40.5% [31.0–49.5%], 76-10-114 | 52.5% [43.0–61.5%], 98-14-88 |
 | **Counter-trap** | 100.0% [≥97.0%], 200-0-0 | 100.0% [≥97.0%], 200-0-0 | 61.5% [52.5–70.5%], 116-14-70 | 10.0% [5.0–16.5%], 18-4-178 | 3.0% [0.0–7.0%], 6-0-194 | 35.0% [26.0–45.0%], 68-4-128 | 46.0% [36.5–56.0%], 88-8-104 |
 | **Cognitive flooding** | 100.0% [≥97.0%], 200-0-0 | 100.0% [≥97.0%], 200-0-0 | 48.0% [38.5–58.5%], 90-12-98 | 7.5% [3.0–13.0%], 14-2-184 | 4.5% [1.0–8.5%], 8-2-190 | 35.5% [26.5–44.5%], 68-6-126 | 37.0% [28.0–46.0%], 70-8-122 |
-| **Fortress lock** | 81.0% [73.0–88.0%], 160-4-36 | 49.5% [40.0–59.0%], 94-10-96 | 5.0% [1.0–9.0%], 10-0-190 | 1.0% [0.0–3.0%], 2-0-198 | 1.0% [0.0–3.0%], 2-0-198 | 0.5% [0.0–1.5%], 0-2-198 | 2.0% [0.0–5.0%], 4-0-196 |
-| **Fortress lock (marking)** | 100.0% [≥97.0%], 200-0-0 | 100.0% [≥97.0%], 200-0-0 | 61.0% [51.5–70.0%], 116-12-72 | 11.0% [5.5–17.0%], 20-4-176 | 4.0% [1.0–8.0%], 8-0-192 | 26.0% [17.5–34.0%], 50-4-146 | 30.5% [21.5–40.0%], 58-6-136 |
+| **Fortress lock** | 88.5% [82.0–94.0%], 176-2-22 | 49.5% [39.5–59.0%], 96-6-98 | 4.5% [1.0–9.0%], 8-2-190 | 0.0% [≤3.0%], 0-0-200 | 0.0% [≤3.0%], 0-0-200 | 1.0% [0.0–3.0%], 2-0-198 | 1.0% [0.0–3.0%], 2-0-198 |
+| **Fortress lock (marking)** | 100.0% [≥97.0%], 200-0-0 | 99.0% [97.0–100.0%], 198-0-2 | 53.0% [43.5–62.5%], 100-12-88 | 8.5% [4.0–14.5%], 16-2-182 | 2.0% [0.0–5.0%], 4-0-196 | 27.0% [18.5–35.5%], 50-8-142 | 32.5% [23.5–42.0%], 60-10-130 |
 | **Controlled compression** | 100.0% [≥97.0%], 200-0-0 | 100.0% [≥97.0%], 200-0-0 | 57.0% [48.0–67.0%], 106-16-78 | 5.5% [1.5–10.0%], 10-2-188 | 3.0% [0.5–6.0%], 4-4-192 | 28.0% [19.0–37.0%], 56-0-144 | 33.5% [24.5–42.5%], 64-6-130 |
 
 What each strategy adds over the control, on the same boards against the same opponent: paired change in score, percentage points [95% interval over boards].
@@ -253,8 +253,8 @@ What each strategy adds over the control, on the same boards against the same op
 | **Scaffolding** | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | −1.0 pts [−14.0, +12.5] | +0.5 pts [−7.0, +8.0] | −0.5 pts [−4.5, +3.5] | −4.5 pts [−17.5, +8.5] | −0.9 pts [−4.4, +2.9] |
 | **Counter-trap** | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | −2.0 pts [−14.0, +11.0] | +0.5 pts [−7.5, +8.5] | −0.5 pts [−5.0, +4.5] | −10.0 pts [−22.5, +3.0] | −2.0 pts [−5.4, +1.7] |
 | **Cognitive flooding** | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | −15.5 pts [−27.5, −2.0] | −2.0 pts [−9.5, +5.5] | +1.0 pts [−4.0, +6.5] | −9.5 pts [−21.0, +3.5] | −4.3 pts [−7.7, −1.0] |
-| **Fortress lock** | −19.0 pts [−26.5, −12.0] | −50.5 pts [−60.0, −41.0] | −58.5 pts [−68.5, −48.0] | −8.5 pts [−14.5, −3.0] | −2.5 pts [−6.5, +1.5] | −44.5 pts [−54.0, −35.0] | −30.6 pts [−34.1, −27.0] |
-| **Fortress lock (marking)** | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | −2.5 pts [−15.0, +10.0] | +1.5 pts [−6.0, +9.0] | +0.5 pts [−4.0, +5.5] | −19.0 pts [−31.5, −6.5] | −3.2 pts [−6.8, +0.4] |
+| **Fortress lock** | −11.5 pts [−17.5, −6.0] | −50.5 pts [−59.5, −41.0] | −59.0 pts [−68.5, −49.0] | −9.5 pts [−15.0, −4.5] | −3.5 pts [−7.0, −1.0] | −44.0 pts [−53.5, −34.5] | −29.7 pts [−32.9, −26.5] |
+| **Fortress lock (marking)** | +0.0 pts [+0.0, +0.0] | −1.0 pts [−3.0, +0.0] | −10.5 pts [−23.0, +2.5] | −1.0 pts [−8.5, +6.0] | −1.5 pts [−6.0, +3.0] | −18.0 pts [−29.0, −6.5] | −5.3 pts [−8.5, −2.0] |
 | **Controlled compression** | +0.0 pts [+0.0, +0.0] | +0.0 pts [+0.0, +0.0] | −6.5 pts [−18.0, +6.0] | −4.0 pts [−11.5, +3.0] | −0.5 pts [−5.0, +4.5] | −17.0 pts [−30.5, −3.0] | −4.7 pts [−8.0, −1.3] |
 
 Leads and deficits at half time, all six opponents pooled (games that reached half time): score when it led by 4+ squares, when within 3, and when it trailed by 4+, with the share of games in each; and the spread (standard deviation) of the final square margin.
@@ -265,8 +265,8 @@ Leads and deficits at half time, all six opponents pooled (games that reached ha
 | **Scaffolding** | 60.7% (29.0% of games) | 32.9% (9.8% of games) | 20.0% (61.2% of games) | 26.0 squares |
 | **Counter-trap** | 58.8% (27.0% of games) | 37.9% (7.8% of games) | 19.6% (65.2% of games) | 26.0 squares |
 | **Cognitive flooding** | 55.5% (25.6% of games) | 27.8% (8.4% of games) | 20.2% (66.0% of games) | 27.1 squares |
-| **Fortress lock** | 70.1% (21.6% of games) | 73.7% (3.7% of games) | 11.2% (74.7% of games) | 28.0 squares |
-| **Fortress lock (marking)** | 88.2% (38.7% of games) | 51.9% (5.0% of games) | 18.8% (56.3% of games) | 35.1 squares |
+| **Fortress lock** | 80.3% (22.1% of games) | 73.1% (5.0% of games) | 8.5% (72.9% of games) | 28.5 squares |
+| **Fortress lock (marking)** | 88.2% (35.3% of games) | 39.7% (5.6% of games) | 16.9% (59.0% of games) | 34.0 squares |
 | **Controlled compression** | 65.0% (30.2% of games) | 29.3% (9.0% of games) | 17.6% (60.8% of games) | 29.5 squares |
 
 Load under the human-limits model, averaged over the six opponents: extra latency per decision (ms) and misclicks per game, for the strategy player and for its opponents.
@@ -277,8 +277,8 @@ Load under the human-limits model, averaged over the six opponents: extra latenc
 | **Scaffolding** | 79 | 6.4 | 83 | 6.7 |
 | **Counter-trap** | 81 | 6.5 | 85 | 6.9 |
 | **Cognitive flooding** | 78 | 6.7 | 83 | 7.0 |
-| **Fortress lock** | 67 | 6.9 | 61 | 5.1 |
-| **Fortress lock (marking)** | 76 | 7.0 | 76 | 6.4 |
+| **Fortress lock** | 67 | 7.1 | 61 | 5.2 |
+| **Fortress lock (marking)** | 76 | 6.9 | 75 | 6.3 |
 | **Controlled compression** | 81 | 6.9 | 84 | 6.9 |
 
 ## micro-slowraid@0.1.0 with the speed ramp: 2 min games, human limits off

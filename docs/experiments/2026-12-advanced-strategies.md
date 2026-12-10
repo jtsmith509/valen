@@ -239,13 +239,15 @@ Points added over the control, all six opponents pooled (human limits off / on):
 | Scaffolding | −3.9 / −0.8 | −1.3 / −2.4 | −5.8 / −4.5 | −1.3 / −0.9 | −1.7 / −3.3 |
 | Counter-trap | −5.6 / −4.1 | −6.3 / −7.8 | −3.2 / −3.7 | −3.2 / −2.0 | +0.2 / −4.7 |
 | Cognitive flooding | −6.7 / −3.5 | −4.8 / −0.2 | −8.3 / −6.7 | −6.8 / −4.3 | −5.6 / −6.9 |
-| Fortress (guarding) | −30.6 / −27.2 | −27.8 / −31.8 | −27.7 / −26.0 | −31.7 / −30.6 | −30.0 / −32.6 |
-| **Fortress (marking)** | −6.5 / −1.2 | **−0.0 / −0.6** | −10.6 / −6.0 | −6.6 / −3.2 | −3.5 / −5.8 |
+| Fortress (guarding) | −30.6 / −27.2 | −27.8 / −31.8 | −27.7 / −26.0 | −30.9 / −29.7 | −30.0 / −32.6 |
+| **Fortress (marking)** | −6.5 / −1.2 | **−0.0 / −0.6** | −10.6 / −6.0 | −7.7 / −5.3 | −3.5 / −5.8 |
 | Controlled compression | −7.2 / −4.4 | −1.5 / −3.6 | −8.7 / −6.5 | −5.7 / −4.7 | −6.8 / −9.1 |
 
 Intervals are about ±3.5 points. The fortify column was re-run after Codex found that the strategy terms were not
 applied to fortified enemy squares (so the fortress was breaking into fortified ground it had never owned); the
-first run had shown the marking fortress at +8.7 / +5.9, which came from that bug.
+first run had shown the marking fortress at +8.7 / +5.9, which came from that bug. The fortress rows of the
+neutral enclosure column were re-run after a second Codex finding (squares won by enclosure were not remembered as
+the fortress's own, so it would not take them back); the change is about a point.
 
 **The fortress with marking becomes a situational strategy under fortify, not a better one.** It repairs its own
 squares, refuses to attack ground it never owned, and shadows the opposing piece. Pooled over all six opponents it
