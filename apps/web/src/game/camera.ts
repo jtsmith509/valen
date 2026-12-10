@@ -114,27 +114,46 @@ export class CameraSteering {
     this.onChange();
   }
 
+  /**
+   * Bumped by every start and stop. A start that is still waiting (camera permission, model download) when the
+   * player turns the camera off, or off and on again, sees a newer generation and disposes only what it opened.
+   */
+  private generation = 0;
+
   async start(options: GestureOptions = DEFAULT_GESTURE_OPTIONS): Promise<void> {
     if (this.running) return;
     this.setOptions(options);
     this.running = true;
+    const gen = ++this.generation;
+    const current = () => gen === this.generation;
+    let stream: MediaStream | null = null;
     this.set("starting", "Asking for the camera…");
     try {
       if (!navigator.mediaDevices?.getUserMedia)
         throw new Error("This browser has no camera access here (it needs https).");
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } },
       });
-      if (!this.running) return this.release();
-      this.video.srcObject = this.stream;
+      if (!current()) return stopTracks(stream);
+      this.stream = stream;
+      this.video.srcObject = stream;
       await this.video.play();
+      if (!current()) return; // stop() already released this stream
       this.set("starting", "Loading the hand tracker…");
-      this.landmarker = await this.createLandmarker();
-      if (!this.running) return this.release();
+      const landmarker = await this.createLandmarker();
+      if (!current()) {
+        landmarker.close();
+        return;
+      }
+      this.landmarker = landmarker;
       this.set("running");
-      this.schedule();
+      this.schedule(gen);
     } catch (e) {
+      if (!current()) {
+        if (stream) stopTracks(stream);
+        return;
+      }
       const name = (e as { name?: string }).name;
       this.release();
       this.running = false;
@@ -171,17 +190,17 @@ export class CameraSteering {
   }
 
   /** Run once per new camera frame where the browser can tell us (Safari and Chrome can), else every display frame. */
-  private schedule(): void {
-    if (!this.running) return;
+  private schedule(gen: number): void {
+    if (!this.running || gen !== this.generation) return;
     const v = this.video as HTMLVideoElement & {
       requestVideoFrameCallback?: (cb: () => void) => number;
     };
-    if (v.requestVideoFrameCallback) this.handle = v.requestVideoFrameCallback(() => this.frame());
-    else this.handle = requestAnimationFrame(() => this.frame());
+    if (v.requestVideoFrameCallback) this.handle = v.requestVideoFrameCallback(() => this.frame(gen));
+    else this.handle = requestAnimationFrame(() => this.frame(gen));
   }
 
-  private frame(): void {
-    if (!this.running || !this.landmarker) return;
+  private frame(gen: number): void {
+    if (!this.running || !this.landmarker || gen !== this.generation) return;
     const v = this.video;
     if (v.readyState >= 2 && v.currentTime !== this.lastVideoTime) {
       this.lastVideoTime = v.currentTime;
@@ -217,10 +236,11 @@ export class CameraSteering {
         }
       });
     }
-    this.schedule();
+    this.schedule(gen);
   }
 
   stop(): void {
+    this.generation += 1;
     this.running = false;
     const v = this.video as HTMLVideoElement & { cancelVideoFrameCallback?: (h: number) => void };
     if (v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(this.handle);
@@ -232,10 +252,14 @@ export class CameraSteering {
   }
 
   private release(): void {
-    for (const track of this.stream?.getTracks() ?? []) track.stop();
+    if (this.stream) stopTracks(this.stream);
     this.stream = null;
     this.video.srcObject = null;
     this.landmarker?.close();
     this.landmarker = null;
   }
+}
+
+function stopTracks(stream: MediaStream): void {
+  for (const track of stream.getTracks()) track.stop();
 }
