@@ -27,13 +27,17 @@ export interface MatchSetup {
   rulesChosen: boolean;
 }
 
-/** Time-limit presets offered in the menu, in seconds (null = no limit). */
-export const TIME_LIMITS: readonly (number | null)[] = [60, 120, 180, 300, null];
+/**
+ * Time-limit presets offered in the menu, in seconds. The longest game is 60 minutes (Josh, decision 0022), so
+ * the menu has no "No limit"; an old `time=none` link opens a 60-minute game.
+ */
+export const MAX_TIME_LIMIT = 3600;
+export const TIME_LIMITS: readonly (number | null)[] = [60, 120, 180, 300, MAX_TIME_LIMIT];
 export const DEFAULT_TIME_LIMIT = 60;
 
-/** Reads a time limit from a URL value: a preset number of seconds or "none". Anything else: null. */
+/** Reads a time limit from a URL value: a preset number of seconds, or "none" (now the 60-minute maximum). Anything else: null. */
 export function parseTimeLimit(text: string | null): { value: number | null } | null {
-  if (text === "none") return { value: null };
+  if (text === "none") return { value: MAX_TIME_LIMIT };
   const n = text !== null && /^\d{1,4}$/.test(text) ? Number(text) : Number.NaN;
   return TIME_LIMITS.includes(n) ? { value: n } : null;
 }

@@ -262,7 +262,8 @@ export const MICRO_RAMP_RULES_V0_2 = experimental(
 /**
  * Ten timed plateaus (Josh, 2026-12-09: "in a time limit game, there are ten plateaus, and they represent 10% of
  * the game … the speed difference between the plateaus needs to be more noticeable and dramatic"). Each plateau
- * is a tenth of the match's time limit (6 s in a one-minute game); untimed matches climb one every 12 s. Pieces
+ * is a tenth of the match's time limit (6 s in a one-minute game); untimed matches climb one every 6 min, as
+ * if they ran the 60-minute maximum (Josh). Pieces
  * get about 15% faster each plateau: 300, 260, 220, 180, 160, 140, 120, 100, 80, 60 ms per square. Standard
  * rules otherwise. The web app's default (decision 0022).
  */
@@ -272,7 +273,7 @@ export const MICRO_RAMP_RULES_V0_3 = experimental(
   {
     traversalTicks: 15,
     plateauTraversalTicks: [15, 13, 11, 9, 8, 7, 6, 5, 4, 3],
-    timedPlateaus: { count: 10, untimedTicks: 600 },
+    timedPlateaus: { count: 10, untimedTicks: 18000 },
     maturity: "stable",
   },
   "0.3.0",

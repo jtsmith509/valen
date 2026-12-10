@@ -33,7 +33,7 @@
     ],
     "timedPlateaus": {
       "count": 10,
-      "untimedTicks": 600
+      "untimedTicks": 18000
     }
   },
   "micro-ramp@0.2.0": {

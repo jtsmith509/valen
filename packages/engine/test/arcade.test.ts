@@ -812,16 +812,16 @@ describe("ten timed plateaus (decision 0022)", () => {
     expect(plateau(s)).toBe(0);
   });
 
-  it("scales with the time limit and climbs every 12 s when untimed", () => {
+  it("scales with the time limit and climbs every 6 min when untimed", () => {
     const five = createMatchStrict(TIMED, generateBoard(5), { durationTicks: 15000 });
     five.tick = 1499;
     expect(plateau(five)).toBe(0);
     five.tick = 1500;
     expect(plateau(five)).toBe(1);
     const untimed = createMatchStrict(TIMED, generateBoard(5), { durationTicks: null });
-    untimed.tick = 599;
+    untimed.tick = 17999;
     expect(plateau(untimed)).toBe(0);
-    untimed.tick = 600;
+    untimed.tick = 18000;
     expect(plateau(untimed)).toBe(1);
     untimed.tick = 1_000_000;
     expect(plateau(untimed)).toBe(9);
@@ -842,7 +842,7 @@ describe("ten timed plateaus (decision 0022)", () => {
     );
     expect(compatibilityProblems({ ...TIMED, timedPlateaus: { count: 11, untimedTicks: 600 } }, board)).not.toEqual([]);
     expect(compatibilityProblems(TIMED, board)).toEqual([]);
-    expect(canonicalState(createMatch(TIMED, board))).toContain("timed10,600");
+    expect(canonicalState(createMatch(TIMED, board))).toContain("timed10,18000");
     expect(canonicalState(createMatch(MICRO_RULES_V0_1, board))).not.toContain("timed");
   });
 });
