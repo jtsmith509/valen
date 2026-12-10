@@ -45,6 +45,12 @@ export interface AiProfile {
   readonly blunderRate: number;
   /** Whether it starts deciding the next junction while still sliding toward it (as a skilled human would). */
   readonly buffersTurns: boolean;
+  /**
+   * With `buffersTurns`, the chance (0..1, default 1) that it plans a given junction ahead; otherwise it waits to
+   * reach that junction, like a player who does not plan ahead. Rolled once per junction visit from the AI's seeded
+   * RNG (only when below 1, so profiles without it draw exactly as before).
+   */
+  readonly bufferChance?: number;
   /** Value of reclaiming an enemy square relative to a neutral one. */
   readonly enemyWeight: number;
   /**
@@ -57,14 +63,14 @@ export interface AiProfile {
    * opposing piece, so the piece shadows the raider to block it and retake behind it.
    */
   readonly chaseWeight?: number;
-  /** Experiment-only strategy terms (decision 0020). Off by default; no menu opponent uses them. */
+  /** Experiment-only strategy terms (decision 0021). Off by default; no menu opponent uses them. */
   readonly strategy?: StrategyTerms;
-  /** Experiment-only model of human limits (decision 0020). Off by default; no menu opponent uses it. */
+  /** Experiment-only model of human limits (decision 0021). Off by default; no menu opponent uses it. */
   readonly human?: HumanLimits;
 }
 
 /**
- * Strategy terms for the advanced-strategy experiment (decision 0020). Each is off when absent.
+ * Strategy terms for the advanced-strategy experiment (decision 0021). Each is off when absent.
  * "Slow phase" means pieces are slower than the standard 120 ms per square (ramp plateaus I to IV);
  * "fast phase" is the rest.
  */
@@ -104,7 +110,7 @@ export interface StrategyTerms {
 export type SituationalTerms = Partial<Pick<AiProfile, "enemyWeight" | "defendWeight" | "chaseWeight" | "strategy">>;
 
 /**
- * A simple model of human limits (decision 0020), added to the decision latency of each decision as extra ticks:
+ * A simple model of human limits (decision 0021), added to the decision latency of each decision as extra ticks:
  * - bandwidth: `overloadTicks` per decision per second above `comfortPerSecond` (rate over the last 2 s);
  * - fatigue: `fatigueTicksPer100` per 100 decisions made so far this game;
  * - attention: `attentionTicks` per separate place (3+ squares apart on screen) where it lost squares in the last 3 s,
@@ -145,6 +151,28 @@ export const AI_PROFILES: readonly AiProfile[] = [
     horizon: 2,
     blunderRate: 0.2,
     buffersTurns: false,
+    enemyWeight: 1.2,
+  },
+  // Decision 0020: two steps between Novice and Intermediate. Planning the next junction while still sliding is
+  // what makes Intermediate so much stronger (docs/experiments/2026-12-opponent-ladder.md), so these two plan ahead
+  // half the time and always, at Novice speed and accuracy.
+  {
+    id: "improver",
+    label: "Improver",
+    reactionTicks: 14,
+    horizon: 2,
+    blunderRate: 0.2,
+    buffersTurns: true,
+    bufferChance: 0.5,
+    enemyWeight: 1.2,
+  },
+  {
+    id: "club",
+    label: "Club",
+    reactionTicks: 14,
+    horizon: 2,
+    blunderRate: 0.2,
+    buffersTurns: true,
     enemyWeight: 1.2,
   },
   {
@@ -194,7 +222,7 @@ const CHAOS: SituationalTerms = {
 };
 
 /**
- * Advanced-strategy experiment (decision 0020): four strategies Josh proposed, plus a control with the same skill
+ * Advanced-strategy experiment (decision 0021): four strategies Josh proposed, plus a control with the same skill
  * and no strategy terms. All at the intermediate skill level of the style profiles. Experiment only: not offered
  * as menu opponents.
  */
@@ -237,7 +265,7 @@ export const STRATEGY_PROFILES: readonly AiProfile[] = [
 ].map((p) => ({ ...p, reactionTicks: 8, horizon: 3, blunderRate: 0.03, buffersTurns: true }));
 
 /**
- * The human-limits preset used by the strategy experiment (decision 0020). Comfortable up to 3 decisions per second;
+ * The human-limits preset used by the strategy experiment (decision 0021). Comfortable up to 3 decisions per second;
  * at full speed on advanced boards (about 5 per second) that adds about 80 ms per decision and a 2.5% misclick chance.
  */
 export const HUMAN_LIMITS: HumanLimits = {
@@ -310,6 +338,8 @@ export class ArcadeAi {
   private frontierNow = 0;
   private planEnemy = 0;
   readonly load: AiLoadStats = { decisions: 0, misclicks: 0, extraTicks: 0 };
+  /** Recent `bufferChance` rolls by "site:visit": whether that junction visit is planned ahead. */
+  private bufferRolls = new Map<string, boolean>();
 
   constructor(
     readonly player: PlayerId,
@@ -341,7 +371,27 @@ export class ArcadeAi {
     c.raidedAt = [...this.raidedAt];
     c.everOwned = this.everOwned && new Set(this.everOwned);
     Object.assign(c.load, this.load);
+    c.bufferRolls = new Map(this.bufferRolls);
     return c;
+  }
+
+  /**
+   * Whether this junction visit is planned ahead (see `bufferChance`): rolled once per site and visit, so the roll
+   * made when queueing a second turn is the one used when that junction becomes the current one.
+   */
+  private plansAhead(site: number, visit: number): boolean {
+    if (!this.profile.buffersTurns) return false;
+    const chance = this.profile.bufferChance ?? 1;
+    if (chance >= 1) return true;
+    const key = `${site}:${visit}`;
+    let yes = this.bufferRolls.get(key);
+    if (yes === undefined) {
+      yes = this.rng.next() < chance;
+      this.bufferRolls.set(key, yes);
+      // Only the current and the next junction matter: keep the map small.
+      for (const old of this.bufferRolls.keys()) if (this.bufferRolls.size > 4) this.bufferRolls.delete(old);
+    }
+    return yes;
   }
 
   /** Commands to issue for the coming tick. Never mutates `s`. */
@@ -385,7 +435,13 @@ export class ArcadeAi {
       travelTicks = this.pathTicks(s, path) - piece.progress;
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : piece.cell;
       arriving = directionBetween(s.board, prev, end);
-      if (!this.p.buffersTurns) {
+      const buffers = this.plansAhead(site, visit);
+      if (!buffers && s.rules.junctionDefault !== "straight") {
+        this.decision = null;
+        this.next = null;
+        return [];
+      }
+      if (!buffers) {
         // A player who does not plan ahead only reacts on reaching a junction. Where pieces stop there, that is
         // the stopped case above; under keep-straight rules the piece carries on, so arriving at a junction
         // starts the decision for the next one, which lands after the usual latency.
@@ -474,6 +530,7 @@ export class ArcadeAi {
     const site2 = path[path.length - 1];
     if (site2 === undefined) return [];
     const visit2 = d.visit + path.length;
+    if (!this.plansAhead(site2, visit2)) return []; // this junction is only decided on arrival
     if (this.next === null || this.next.site !== site2 || this.next.visit !== visit2) {
       const prev = path.length >= 2 ? (path[path.length - 2] as number) : d.site;
       const travel = travelTicks + this.pathTicks(s, path);

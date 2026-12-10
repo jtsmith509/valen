@@ -43,7 +43,7 @@ function border(s: ArcadeState): number {
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
-describe("strategy experiment players (decision 0020)", () => {
+describe("strategy experiment players (decision 0021)", () => {
   it("are not menu opponents and share one skill level", () => {
     const menu = new Set(AI_PROFILES.map((p) => p.id));
     for (const p of STRATEGY_PROFILES) {

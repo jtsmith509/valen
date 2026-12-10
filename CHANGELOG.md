@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Advanced strategies experiment (decision 0020)
+### Advanced strategies experiment (decision 0021)
 
 - AI: experiment-only strategy terms and a human-limits model (decision rate, fatigue, attention, misclicks); off
   for every menu opponent. `STRATEGY_PROFILES`: control, scaffolding, counter-trap, cognitive flooding, fortress lock.
@@ -12,6 +12,29 @@
   with the ramp, simulation only).
 - Result: none of the strategies beats a plain player of the same skill on any board style under the default
   rules; under fortify, the fortress that marks the opposing piece does (docs/experiments/2026-12-advanced-strategies.md).
+
+### Two opponent levels between Novice and Intermediate (decision 0020)
+
+- AI: optional `bufferChance` (plan only some junctions ahead). New menu levels **Improver** and **Club** at Novice
+  speed, planning half and all of their turns ahead. `pnpm sim:ladder` measures the steps
+  (docs/experiments/2026-12-opponent-ladder.md).
+
+### Play-test 1 fixes (Codex, docs/reviews/2026-12-codex-playtest-1.md)
+
+- How to play no longer throws away a match under way: its button reads Back to the match and returns to it, paused.
+- With no time limit, How to play step 5 says how an untimed match is won instead of "When time runs out".
+- Time-held scoring (links only): the rules footer says squares × seconds decides, not the final territory.
+- Wide screens with a mouse: the button pad is compact and the board leaves room, so New board / Restart / Pause /
+  Resign stay on screen (1280 × 900: bottom at 882 px).
+- Phone lessons: the board keeps a playable size and only the lesson text scrolls; Start over and Skip stay on
+  screen with the coach's numbers and hint open. A board exactly 300 px wide no longer draws at half height.
+
+### Play screen fits phones
+
+- On phones and tablets the match screen fits the display without scrolling: the board takes the height left after
+  the scores, a shorter swipe pad, the buttons and the stats. The rules summary under the stats is left out there
+  (How to play covers it), and very short screens drop the stats. Landscape phones keep the scrolling layout.
+- Touch screens get a shorter countdown hint without the keyboard help, on a backing so it reads over the board.
 
 ### Slow start speeding up to standard, as the default (decision 0018)
 

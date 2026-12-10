@@ -246,19 +246,22 @@ async function run(browser: Browser) {
     }
     await page.close();
   }
-
-  {
-    // With the coach's numbers open on a phone, the lesson text scrolls inside its own column: the board stays
-    // whole and on screen, and the last button can still be reached.
-    const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
+  // With the coach's numbers open on a phone, the lesson text scrolls inside its own column: the board stays
+  // whole and on screen, and the last button can still be reached.
+  // Play-test (Codex, 2026-12-09): with the hint open too, the board keeps a playable size and Start over / Skip
+  // stay on screen without scrolling the text.
+  for (const [w, h] of [
+    [375, 667],
+    [390, 844],
+  ] as const) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
     await page.goto(`${url("micro@0.1.0")}&view=lessons`);
     await page.waitForTimeout(800);
     await page.getByRole("button", { name: "Attack and defence" }).click();
     await page.waitForTimeout(2500);
     await page.getByRole("button", { name: "Show the coach's numbers" }).click();
+    await page.getByRole("button", { name: "Hint (H)" }).click();
     await page.waitForTimeout(300);
-    const skip = page.getByRole("button", { name: "Skip" });
-    await skip.scrollIntoViewIfNeeded();
     const fit = await page.evaluate(() => {
       const c = document.querySelector("canvas.board")?.getBoundingClientRect();
       const b = [...document.querySelectorAll("button")].find((x) => x.textContent === "Skip")?.getBoundingClientRect();
@@ -276,10 +279,10 @@ async function run(browser: Browser) {
       fit.scroll <= fit.inner + 1 &&
         fit.boardTop >= 0 &&
         fit.boardBottom <= fit.inner + 1 &&
-        fit.boardHeight >= 140 &&
+        fit.boardHeight >= 240 &&
         fit.skipBottom <= fit.boardTop + 1 &&
         fit.skipTop >= 0,
-      `375x667 coach's numbers open: board whole and on screen, buttons reachable (${JSON.stringify(fit)})`,
+      `${w}x${h} coach's numbers and hint open: board whole and on screen, buttons on screen (${JSON.stringify(fit)})`,
     );
     await page.close();
   }
@@ -460,6 +463,47 @@ async function run(browser: Browser) {
   }
 
   {
+    // Play-test (Codex, 2026-12-09): reopening How to play during a match and pressing its button goes back to the
+    // same match, paused, instead of dealing a new board. With no time limit, step 5 does not talk about time.
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(url("micro@0.1.0"));
+    await afterCountdown(page);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(1500);
+    const before = await page.locator(".time").textContent();
+    await page.getByRole("button", { name: "How to play" }).click();
+    const back = page.getByRole("button", { name: "Back to the match" });
+    check((await back.count()) === 1, "How to play offers Back to the match while a match is under way");
+    await back.click();
+    check((await page.locator(".time").textContent()) === before, `the match is kept (clock ${before})`);
+    check((await page.locator(".overlay .title", { hasText: "Paused" }).count()) === 1, "the match waits, paused");
+    await menu(page, "Time").selectOption("none");
+    await page.getByRole("button", { name: "How to play" }).click();
+    const win = (await page.locator(".intro-step").nth(4).textContent()) ?? "";
+    check(!win.includes("time runs out"), `No limit: step 5 does not mention time running out (${win})`);
+    await page.close();
+  }
+
+  // Play-test (Codex, 2026-12-09): with a mouse and the button pad, New board / Restart / Pause / Resign stay on
+  // screen without scrolling.
+  for (const [w, h] of [
+    [1280, 900],
+    [1280, 720],
+    [1024, 768],
+  ] as const) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    await page.addInitScript(() => window.localStorage.setItem("valen.touchpad", "on"));
+    await page.goto(url("micro@0.1.0"));
+    const pad = await page.locator(".dpad").count();
+    const actions = (await page.locator(".actions").boundingBox())!;
+    check(
+      pad === 1 && actions.y + actions.height <= h,
+      `${w}x${h} button pad: the match buttons stay on screen (bottom at ${actions.y + actions.height})`,
+    );
+    await page.close();
+  }
+
+  {
     // Settings: one button opens the menus, the match waits while they are open, Escape closes them and resumes.
     const page = await browser.newPage({ viewport: { width: 1408, height: 815 } });
     await page.goto(url("micro@0.1.0"));
@@ -512,6 +556,84 @@ async function run(browser: Browser) {
     );
     const play = (await page.getByRole("button", { name: "Play", exact: true }).boundingBox())!;
     check(play.y + play.height <= 667, "375x667: Play is on screen");
+    await page.close();
+  }
+
+  // The play screen fits phones and tablets without scrolling: the whole board, pad, buttons and stats are on screen,
+  // with the swipe pad or the button pad, and touch screens get the countdown hint without the keyboard help.
+  for (const [w, h] of [
+    [393, 852],
+    [393, 659],
+    [375, 667],
+    [320, 568],
+    [820, 1180],
+  ] as const) {
+    for (const touch of ["swipe", "buttons"] as const) {
+      const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+      await page.goto(url("micro@0.1.0"));
+      if (touch === "buttons") await menu(page, "Touch").selectOption("buttons");
+      // The render loop sizes the canvas on its first frame; before that it is the default 300x150.
+      await page.waitForFunction(() => {
+        const c = document.querySelector("canvas.board")?.getBoundingClientRect();
+        return !!c && c.height > 0 && Math.abs(c.width - c.height) < 1;
+      });
+      await page.waitForTimeout(300);
+      const fit = await page.evaluate(() => {
+        // Plain calls only: a helper function here would be renamed by the TypeScript loader and fail in the page.
+        const c = document.querySelector("canvas.board")?.getBoundingClientRect();
+        const pad = document.querySelector(".swipepad, .dpad")?.getBoundingClientRect();
+        const tel = document.querySelector(".telemetry")?.getBoundingClientRect();
+        const actions = document.querySelector(".actions")?.getBoundingClientRect();
+        return {
+          scroll: document.scrollingElement?.scrollHeight ?? 0,
+          wide: document.scrollingElement?.scrollWidth ?? 0,
+          inner: innerHeight,
+          board: Math.round(c?.height ?? 0),
+          boardTop: Math.round(c?.top ?? -1),
+          last: Math.round(
+            Math.max(pad?.bottom ?? 1e9, actions?.bottom ?? 1e9, tel && tel.height > 0 ? tel.bottom : 0),
+          ),
+        };
+      });
+      check(
+        fit.scroll <= fit.inner + 1 && fit.wide <= w && fit.boardTop >= 0 && fit.last <= fit.inner && fit.board >= 180,
+        `${w}x${h} ${touch}: play screen fits without scrolling (${JSON.stringify(fit)})`,
+      );
+      if (touch === "swipe")
+        check(
+          (await page.locator(".overlay .hint .keys").isHidden()) &&
+            ((await page.locator(".overlay .hint").textContent()) ?? "").includes("Hold and flick"),
+          `${w}x${h}: the countdown hint leaves out the keyboard help on a touch screen`,
+        );
+      await page.close();
+    }
+  }
+
+  {
+    // Codex review (PR 28): where the smallest board and the controls cannot all fit (820x480 with the button pad),
+    // the screen scrolls instead of clipping the bottom controls.
+    const page = await browser.newPage({ viewport: { width: 820, height: 480 }, hasTouch: true, isMobile: true });
+    await page.goto(url("micro@0.1.0"));
+    await menu(page, "Touch").selectOption("buttons");
+    const app = await page.evaluate(() => {
+      const el = document.querySelector(".app.play") as HTMLElement;
+      return { overflow: getComputedStyle(el).overflowY, content: el.scrollHeight, box: el.clientHeight };
+    });
+    check(
+      app.content <= app.box || app.overflow === "auto" || app.overflow === "scroll",
+      `820x480 buttons: controls below the screen can be scrolled to (${JSON.stringify(app)})`,
+    );
+    await page.close();
+  }
+
+  {
+    // A board that comes out exactly 300 px wide on a 1x screen (the canvas's default width) is still sized square.
+    const page = await browser.newPage({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+    await page.goto(url("micro@0.1.0"));
+    await page.addStyleTag({ content: "body .app.play .board-wrap { flex: none; height: 300px; }" });
+    await page.waitForTimeout(400);
+    const c = (await page.locator("canvas.board").boundingBox())!;
+    check(c.width === 300 && c.height === 300, `a 300 px board is square (${c.width}x${c.height})`);
     await page.close();
   }
 

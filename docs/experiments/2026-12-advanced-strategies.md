@@ -46,7 +46,7 @@ Do these work in Valen as it is now, and does the board's shape change which one
 ## How each idea maps onto Valen
 
 Each strategy is a set of extra terms on the same planner as the menu AI (`packages/ai`, `STRATEGY_PROFILES`,
-decision 0020). A **control** player has exactly the same skill and no strategy terms: 160 ms decision latency,
+decision 0021). A **control** player has exactly the same skill and no strategy terms: 160 ms decision latency,
 three-segment planning, 3% blunders (the style players' level). Every strategy is compared with the control on the
 same boards against the same opponent, so the number that matters is what the strategy *adds*.
 
@@ -162,7 +162,7 @@ switch from fortress to attack needs a trigger for "overextended" that we haven'
 
 ## Controlled compression (Josh's fifth idea)
 
-Play safe when ahead, invite chaos when behind. Built as a player that switches terms by score (decision 0020,
+Play safe when ahead, invite chaos when behind. Built as a player that switches terms by score (decision 0021,
 `situational`): leading by 4+ squares it shrinks its border at every speed and marks the opposing piece; trailing by
 4+ it raids hard (enemy squares worth 2.5×), deep (far from the opposing piece) and in many places; otherwise it
 plays like the control. Each half was also tested alone. Raw: [compression](advanced-strategies-compression.md).

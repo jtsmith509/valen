@@ -71,7 +71,7 @@ export interface GameRecord {
   readonly firstCut: "a" | "b" | "both" | null;
   /** Plateau index (0 = I) reached when the game ended. */
   readonly plateau?: number;
-  /** Human-limits model (decision 0020): decisions, misclicks and mean extra latency in ticks per decision. */
+  /** Human-limits model (decision 0021): decisions, misclicks and mean extra latency in ticks per decision. */
   readonly loadA?: { decisions: number; misclicks: number; meanExtraTicks: number };
   readonly loadB?: { decisions: number; misclicks: number; meanExtraTicks: number };
 }

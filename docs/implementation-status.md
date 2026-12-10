@@ -17,14 +17,15 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | Territory-weakness rules (supply lines, open trails, enclosure), experimental | `packages/engine/src/territory.ts`, `arcade.ts` | `territory.test.ts`; mirror properties per ruleset |
 | Agent play: turn-by-turn and live (slowed clock) CLI for outside agents, deterministic game files | `packages/sim/src/agent-game.ts`, `agent-play.ts` | `agent-game.test.ts` |
 | Coach: hand-drawn lesson boards (`sketchBoard`), Basics step runner; reach map, exposed/target squares, decision points, option forecasts on the real engine; six attack-and-defence lessons and three demos (decision 0014) | `packages/coach` | `sketch.test.ts`, `basics.test.ts`, `reach.test.ts`, `forecast.test.ts`, `lessons.test.ts` (pinned positions, objectives, following the coach) |
+| Play screen fits phones and tablets without scrolling (board takes the remaining height; shorter pad; no keyboard hint on touch) | `styles.css`, `App.tsx` | `pnpm e2e` (393x852, 393x659, 375x667, 320x568, 820x1180, swipe and button pads) |
 | How to play page: five scripted, animated rule illustrations, splash on every visit until "Don't show this again", fits the screen (`?view=intro` or How to play); Settings panel; 1-minute default time limit (decision 0016) | `apps/web/src/intro`, `App.tsx` | `intro-scenes.test.ts` (each scene obeys sliding, junction and claiming rules), `pnpm e2e` |
 | Lessons screen: Basics chapter (six one-idea steps on hand-drawn boards, decision 0017), then turn-based coach panel, reach overlay, live toggle, demos (`?view=lessons` or the Lessons button) | `apps/web/src/lessons` | browser-checked |
 | AI styles: defender, raider, balanced, interceptor (`defendWeight`, `chaseWeight`); `ArcadeAi.clone` | `packages/ai` | `styles.test.ts` (golden digests for existing profiles, mirror per style) |
-| Strategy experiment players (scaffolding, counter-trap, flooding, fortress) and human-limits model, experiment only (decision 0020) | `packages/ai`, `packages/sim/src/strategies.ts` | `strategies.test.ts` (menu profiles untouched, mirror per strategy, behaviour checks, clone) |
+| Strategy experiment players (scaffolding, counter-trap, flooding, fortress) and human-limits model, experiment only (decision 0021) | `packages/ai`, `packages/sim/src/strategies.ts` | `strategies.test.ts` (menu profiles untouched, mirror per strategy, behaviour checks, clone) |
 | Hub boards (`hubs-sym180@2`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 404 passing (`pnpm test`), plus 79 browser checks (`pnpm e2e`).
+Test count: 405 passing (`pnpm test`), plus 79 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
@@ -39,10 +40,14 @@ Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-str
 `micro-ramp@0.2.0` (240 ms per square speeding up to the standard 120 ms) is the default against every opponent, and
 the Rules menu offers only it, `micro` and `micro-slow` (decision 0018; replaces the per-opponent default of decision 0010).
 
-## Measured AI ladder (16 games per pairing, paired seeds, swapped sides)
+Play-test 1 (Codex, 2026-12-09) fixes are in: How to play keeps a match under way, untimed and time-held rule text,
+the desktop button pad and the phone lesson layout (`docs/reviews/2026-12-codex-playtest-1-response.md`).
 
-Win share of the row profile: novice beats beginner 100%; intermediate beats novice 100%;
-advanced beats intermediate 84%; expert beats advanced 78%. (Measured before the review fixes changed the AI latency model; not yet re-measured.)
+## Measured AI ladder (`pnpm sim:ladder`: ramp rules, 1-minute matches, 320 games per pairing)
+
+Seven menu levels (decision 0020). Each level against the one below it, win share and mean final square margin:
+Novice beats Beginner 95% (+32.6); Improver beats Novice 86% (+18.6); Club beats Improver 89% (+20.4); Intermediate
+beats Club 95% (+29.8); Advanced beats Intermediate 90% (+19.6); Expert beats Advanced 83% (+10.3).
 
 ## Hosting
 

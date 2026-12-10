@@ -1,4 +1,4 @@
-# 0020: Strategy experiment players and a human-limits model
+# 0021: Strategy experiment players and a human-limits model
 
 Date: 2026-12-09. Status: accepted (experiment tooling only; no gameplay change).
 

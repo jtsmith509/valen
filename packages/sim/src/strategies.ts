@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Advanced strategies (decision 0020): four strategies Josh proposed (scaffolding, counter-trap, cognitive flooding,
+ * Advanced strategies (decision 0021): four strategies Josh proposed (scaffolding, counter-trap, cognitive flooding,
  * fortress lock), each built as AI terms on top of a control player with the same skill, against the menu opponents
  * and the strongest known style, under the default rules (speed ramp, random legal boards).
  *
