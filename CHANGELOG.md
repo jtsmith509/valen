@@ -10,6 +10,13 @@
   board, multi-touch, one pad per piece. A piece of yours left stopped pulses and lights its panel's edge. Landscape
   phones get a compact layout; upright phones ask to turn the phone or play one panel.
 
+### Controls plate and gamepad steering (decision 0027)
+
+- Web: a Controls plate shows every way to steer (keyboard, touch, mouse or trackpad, gamepad) on one screen. It
+  opens by itself before the first match on a device, holding the countdown, and from Controls in the top bar or
+  "All controls" on How to play. Touch screens list Touch first; the method the player tries lights up.
+- Web: gamepad steering (standard layout): D-pad or left stick steers, A stops, Start pauses.
+
 ### Two panels: AI attention model and first sims (plan step 3.2)
 
 - AI: `FieldAi` plays any number of panels: one `ArcadeAi` per panel and one shared focus (decisions one at a

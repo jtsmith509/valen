@@ -2,7 +2,8 @@
 
 ## Two-panel prototype (plan step 3.3)
 
-- Not yet built: gamepad, swap hands / remappable keys, a split territory bar per panel, a How to play step for two
+- A gamepad steers only the left piece in two-panel mode (right stick for the right piece is planned).
+- Not yet built: swap hands / remappable keys, a split territory bar per panel, a How to play step for two
   panels, hand labels under each panel (the countdown and rules text name the keys instead). Planned for step 3.4.
 - The opponent's attention model (one focus, 200 ms switches) is uncalibrated; Josh's replays will tune it.
 - Portrait phones don't play two panels: they ask to turn the phone, or switch to one panel.
@@ -53,7 +54,7 @@
 
 - Browser checks in CI cover swipe, touch pad, settings focus and small-screen layout only (`pnpm e2e`); there is
   no broader UI test suite yet.
-- No audio yet; only the touch pad setting persists between visits; no key rebinding; no gamepad support.
+- No audio yet; only the touch pad setting persists between visits; no key rebinding. Gamepads: standard layout only, single pad, no rebinding, checked only in unit tests (decision 0027).
 - The AI runs on the main thread inside the game loop (cheap today: a few hundred path evaluations per decision).
 - The on-screen touch pad is shown on every device by default (it can be hidden with the "Touch pad" box).
 - Accessibility is partial: the board has a text description of your piece and its exits, the pad and all
