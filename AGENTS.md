@@ -46,7 +46,8 @@ server yet; multiplayer is Milestone 6.
 - Full milestone-level reviews use the standard prompt in `docs/reviews/codex-review-prompt.md`; each review
   and its response is saved in `docs/reviews/`.
 - Small, descriptive commits on feature branches. Update docs and `CHANGELOG.md` with behaviour changes.
-- Do not add a license, deploy publicly (except the approved dev site, `docs/deployment.md`), commit secrets, or add third-party assets.
+- Do not add a license, deploy publicly (except the approved dev site, `docs/deployment.md`), commit secrets, or add third-party assets. The one approved exception is the Barlow Semi Condensed
+  SemiBold font (SIL Open Font License, via `@fontsource`), approved by Josh on 2026-12-10 (decision 0023).
 
 ## Playing the game
 

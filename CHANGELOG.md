@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Match screen design pass (decision 0023)
+
+- Web: the board takes all the height left after one score strip (Blue squares, clock, Amber squares, territory
+  bar) and one row of match buttons; 533 px at 1280 × 720 (was 270). Wide screens put the pad, stats and rules
+  beside the board.
+- Web: "Speed up" shows under the clock when the pieces get faster; ten pips show the speed step. Rule ids,
+  plateau and ms per square, traversals and the board seed moved to Settings → Match details; results show squares.
+- Web: Barlow Semi Condensed for the wordmark, scores and clock (tabular numerals); 14–16 px system sans for
+  controls; text links, solid keys and dividers instead of one rounded box for everything. Tagline removed.
+
 ### How to play: a simpler first page (decision 0016 addendum)
 
 - Web: How to play now opens on a short welcome page: one line on what Valen is, a labelled board diagram (your

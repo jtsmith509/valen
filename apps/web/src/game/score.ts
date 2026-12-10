@@ -2,7 +2,7 @@ import type { ArcadeState } from "@valen/engine";
 
 /**
  * The score line under a match result. A time result under held scoring carries square-ticks held,
- * so it is shown as square-seconds; every other result carries square counts, shown as board shares.
+ * so it is shown as square-seconds; every other result carries square counts, shown as squares.
  */
 export function resultScoreText(
   s: Pick<ArcadeState, "rules" | "owner">,
@@ -14,6 +14,5 @@ export function resultScoreText(
     const secs = (n: number) => Math.round((n * s.rules.tickMs) / 1000);
     return `${secs(a)} – ${secs(b)} square-seconds held`;
   }
-  const share = (n: number) => `${((100 * n) / s.owner.length).toFixed(1)}%`;
-  return `${share(a)} – ${share(b)}`;
+  return `${a} – ${b} squares`;
 }

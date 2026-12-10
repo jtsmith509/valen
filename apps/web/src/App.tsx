@@ -10,9 +10,9 @@ import {
   PLATEAU_NAMES,
   pieceOf,
   plateau,
+  plateauCount,
   RULESETS,
   remainingTicks,
-  score,
   traversalTicksNow,
   WITHDRAWN_RULESETS,
 } from "@valen/engine";
@@ -218,6 +218,49 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
+/** Wide landscape screens put the pad, the match stats and the rules beside the board. */
+const WIDE_LAYOUT = "(min-width: 1000px) and (min-aspect-ratio: 5/4)";
+/** How long the "Speed up" cue stays under the clock. */
+const SPEED_CUE_MS = 1600;
+
+function useMediaQuery(query: string): boolean {
+  const [match, setMatch] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.(query);
+    if (!mq) return;
+    const on = () => setMatch(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return match;
+}
+
+/** The Valen mark: two paths meeting at a junction, Blue's and Amber's (the favicon's drawing). */
+function Mark() {
+  return (
+    <svg className="mark" viewBox="4 6 24 20" aria-hidden="true">
+      <path
+        d="M7 9h9v7h9"
+        fill="none"
+        stroke="var(--blue)"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M25 23h-9v-7"
+        fill="none"
+        stroke="var(--amber)"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="16" cy="16" r="2.6" fill="#f4fbff" />
+    </svg>
+  );
+}
+
 export function App() {
   const game = useMemo(() => new GameController(readInitialSetup()), []);
   const [notice, setNotice] = useState<string | null>(linkNotice);
@@ -243,6 +286,11 @@ export function App() {
   const reducedRef = useRef(reducedMotion);
   reducedRef.current = reducedMotion;
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const appRef = useRef<HTMLDivElement>(null);
+  const wide = useMediaQuery(WIDE_LAYOUT);
+  /** Until when (performance.now) the "Speed up" cue shows, and the piece speed it last saw. */
+  const speedCueUntil = useRef(0);
+  const lastPace = useRef<{ tick: number; ticks: number } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>(initialView);
   const [hideIntro, setHideIntro] = useState(introHidden);
@@ -273,6 +321,8 @@ export function App() {
           canvas.height = size * dpr;
           canvas.style.width = `${size}px`;
           canvas.style.height = `${size}px`;
+          // The score strip and the match buttons line up with the board's edges.
+          appRef.current?.style.setProperty("--board", `${size}px`);
         }
         const ctx = canvas.getContext("2d");
         if (ctx) {
@@ -280,6 +330,13 @@ export function App() {
           renderBoard(ctx, game, size, { reducedMotion: reducedRef.current });
         }
       }
+      // "Speed up": the pieces just got faster (a new plateau under a speed ramp), in a running match.
+      const st = game.state;
+      const pace = { tick: st.tick, ticks: traversalTicksNow(st) };
+      const prev = lastPace.current;
+      if (prev && pace.tick > prev.tick && pace.ticks < prev.ticks) speedCueUntil.current = now + SPEED_CUE_MS;
+      if (prev && pace.tick < prev.tick) speedCueUntil.current = 0; // a new match
+      lastPace.current = pace;
       hudAccum += dt;
       if (hudAccum > 66) {
         hudAccum = 0;
@@ -482,9 +539,12 @@ export function App() {
   const s = game.state;
   const remaining = remainingTicks(s);
   const secondsLeft = remaining === null ? null : Math.ceil((remaining * s.rules.tickMs) / 1000);
-  const cyan = score(s, 0);
-  const amber = score(s, 1);
-  const neutral = 100 - cyan - amber;
+  const cells = s.owner.length;
+  const neutral = cells - s.counts[0] - s.counts[1];
+  const opponentLabel = AI_PROFILES.find((p) => p.id === setup.difficulty)?.label;
+  /** Speed steps shown under the clock: only for rules whose pieces speed up. */
+  const speedSteps = s.rules.plateauTraversalTicks ? plateauCount(s.rules) : null;
+  const speedCue = speedCueUntil.current > performance.now() && !s.result && !game.paused;
   const dom = s.dominance;
   const domFrac = dom.player === null ? 0 : dom.ticks / s.rules.dominanceTicks;
   const countdown = game.countdownMs > 0 ? Math.ceil(game.countdownMs / 800) : 0;
@@ -504,175 +564,12 @@ export function App() {
       ? "Paused."
       : countdown > 0
         ? "Get ready."
-        : "";
+        : speedCue
+          ? "Speed up."
+          : "";
 
-  if (view === "lessons") return <LessonView onExit={() => setView("play")} reducedMotion={reducedMotion} />;
-  if (view === "intro")
-    return (
-      <IntroView
-        reducedMotion={reducedMotion}
-        matchMinutes={setup.timeLimit === null ? null : setup.timeLimit / 60}
-        matchInProgress={matchInProgress}
-        hidden={hideIntro}
-        onHiddenChange={(h) => {
-          setHideIntro(h);
-          setIntroHidden(h);
-        }}
-        onPlay={() => {
-          setView("play");
-          // A match under way is kept (paused, like coming back from Lessons). Otherwise deal a fresh random board
-          // and countdown, not one that ran out behind this page.
-          if (!matchInProgress) newBoard();
-        }}
-        onLessons={() => {
-          setView("lessons");
-        }}
-      />
-    );
-
-  return (
-    <div className="app play" inert={settingsOpen}>
-      <header className="topbar">
-        <div className="brand">
-          <span className="wordmark">{BRAND.name.toUpperCase()}</span>
-          <span className="tagline">{BRAND.tagline}</span>
-        </div>
-        <nav className="topnav">
-          <button
-            type="button"
-            onClick={() => {
-              game.pauseForBackground();
-              setView("intro");
-            }}
-          >
-            How to play
-          </button>
-          <button
-            type="button"
-            className="lessons-button"
-            onClick={() => {
-              game.pauseForBackground();
-              setView("lessons");
-            }}
-          >
-            Lessons
-          </button>
-          <button
-            type="button"
-            className="settings-button"
-            aria-haspopup="dialog"
-            aria-expanded={settingsOpen}
-            onClick={openSettings}
-          >
-            ⚙ Settings
-          </button>
-        </nav>
-        <div className="mode">
-          Micro · one panel ·{" "}
-          {s.rules.maturity === "experimental"
-            ? `${RULE_LABELS[setup.rules] ?? s.rules.name} (experimental)`
-            : "prototype"}
-        </div>
-      </header>
-
-      <div className="sr-only" aria-live="polite">
-        {announcement}
-      </div>
-      <section className="scoreboard">
-        <div className="side cyan">
-          <div className="label">{BRAND.players[0]} · You</div>
-          <div className="score">{cyan.toFixed(1)}</div>
-          <div className="sub">{s.counts[0]} squares</div>
-        </div>
-        <div className="clock">
-          <div className="time">{secondsLeft === null ? "∞" : formatTime(secondsLeft)}</div>
-          <div className="sub">
-            {s.rules.timedPlateaus
-              ? `Plateau ${PLATEAU_NAMES[plateau(s)]} of ${PLATEAU_NAMES[s.rules.timedPlateaus.count - 1]} · ${traversalTicksNow(s) * s.rules.tickMs} ms per square`
-              : `Plateau ${PLATEAU_NAMES[plateau(s)]} · ${combinedTraversals(s).toLocaleString()} traversals`}
-          </div>
-        </div>
-        <div className="side amber">
-          <div className="label">
-            {BRAND.players[1]} · {AI_PROFILES.find((p) => p.id === setup.difficulty)?.label}
-          </div>
-          <div className="score">{amber.toFixed(1)}</div>
-          <div className="sub">{s.counts[1]} squares</div>
-        </div>
-      </section>
-
-      <div
-        className="territory"
-        role="img"
-        aria-label={`Territory: Blue ${cyan.toFixed(0)}%, Amber ${amber.toFixed(0)}%`}
-      >
-        <div className="seg cyan" style={{ width: `${cyan}%` }} />
-        <div className="seg neutral" style={{ width: `${neutral}%` }} />
-        <div className="seg amber" style={{ width: `${amber}%` }} />
-        <div className="threshold" style={{ left: `${(100 * s.rules.dominanceCells) / s.owner.length}%` }} />
-        <div className="threshold" style={{ right: `${(100 * s.rules.dominanceCells) / s.owner.length}%` }} />
-      </div>
-      <div className={`dominance ${dom.player === 0 ? "cyan" : dom.player === 1 ? "amber" : ""}`}>
-        {dom.player === null ? (
-          <span>
-            Hold {s.rules.dominanceCells} of {s.owner.length} squares for{" "}
-            {(s.rules.dominanceTicks * s.rules.tickMs) / 1000}s to win outright
-          </span>
-        ) : (
-          <span>
-            {BRAND.players[dom.player]} dominance {((dom.ticks * s.rules.tickMs) / 1000).toFixed(1)}s /{" "}
-            {(s.rules.dominanceTicks * s.rules.tickMs) / 1000}s
-            <span className="dombar">
-              <span style={{ width: `${domFrac * 100}%` }} />
-            </span>
-          </span>
-        )}
-      </div>
-
-      <main className="board-wrap" ref={wrapRef} tabIndex={-1} {...gestureProps}>
-        <canvas ref={canvasRef} className="board" role="img" aria-label={boardLabel} />
-        {countdown > 0 && !result && (
-          <div className="overlay soft">
-            <div className="count">{countdown}</div>
-            <div className="hint">
-              Hold and flick on the board or the pad
-              <span className="keys"> · Arrows / WASD · Space stops</span>
-            </div>
-          </div>
-        )}
-        {game.paused && !result && (
-          <div className="overlay">
-            <div className="title">Paused</div>
-            <button type="button" onClick={() => game.togglePause()}>
-              Resume
-            </button>
-          </div>
-        )}
-        {result && (
-          <div className="overlay">
-            <div className={`title ${result.winner === 0 ? "cyan" : result.winner === 1 ? "amber" : ""}`}>
-              {result.winner === null ? "Draw" : result.winner === 0 ? "Victory" : "Defeat"}
-            </div>
-            <div className="detail">
-              {result.reason === "dominance"
-                ? `${BRAND.players[result.winner ?? 0]} held decisive dominance`
-                : result.reason === "time"
-                  ? "Time expired"
-                  : "Resignation"}{" "}
-              · {resultScoreText(s, result, result.reason)}
-            </div>
-            <div className="buttons">
-              <button type="button" onClick={newBoard}>
-                New board (N)
-              </button>
-              <button type="button" onClick={rematch}>
-                Same board again (R)
-              </button>
-            </div>
-          </div>
-        )}
-      </main>
-
+  const pad = (
+    <>
       {touchControls === "swipe" && (
         <div
           className="swipepad"
@@ -703,30 +600,311 @@ export function App() {
           </button>
         </nav>
       )}
+    </>
+  );
+  const stats = (
+    <section className="telemetry" aria-label="This match">
+      <h2>This match</h2>
+      <Stat label="Squares you crossed" value={s.stats[0].traversals} />
+      <Stat label="Your moves" value={s.stats[0].commands} />
+      <Stat label="Longest run" value={s.stats[0].longestChain} />
+      <Stat label="Collisions" value={s.stats[0].collisions} />
+      <Stat label="Squares Amber crossed" value={s.stats[1].traversals} />
+    </section>
+  );
+  const rulesText = (
+    <>
+      {s.rules.fortify || (s.rules.shieldTicks ?? 0) > 0 || s.rules.territory
+        ? "Entering a square claims it, except as the rules below describe. "
+        : "Every square your piece passes through becomes yours. "}
+      Pieces slide along paths and{" "}
+      {s.rules.junctionDefault === "straight" ? "carry straight through junctions" : "stop at junctions"}; press a
+      direction early to take that turn at the next junction.{" "}
+      {s.durationTicks === null
+        ? "With no time limit, the match ends by dominance or resignation."
+        : s.rules.scoring === "held"
+          ? `At the end of ${formatLimit((s.durationTicks * s.rules.tickMs) / 1000)}, the player whose squares were held longest in total (squares × seconds over the whole match) wins, not the larger territory at the end.`
+          : `The larger territory at the end of ${formatLimit((s.durationTicks * s.rules.tickMs) / 1000)} wins.`}
+      {s.rules.fortify && (
+        <>
+          {" "}
+          Squares held for {(s.rules.fortify.afterTicks * s.rules.tickMs) / 1000}s become fortified (framed): it takes
+          two passes to take one, and the owner repairs a dashed, breached frame by passing over it.
+        </>
+      )}
+      {(s.rules.shieldTicks ?? 0) > 0 && (
+        <>
+          {" "}
+          Freshly claimed squares are shielded for {((s.rules.shieldTicks ?? 0) * s.rules.tickMs) / 1000}s (thin ring)
+          and cannot be taken back yet.
+        </>
+      )}
+      {(s.rules.enemyExtraTicks ?? 0) > 0 && (
+        <> Pieces move more slowly into the opponent's squares than into neutral or their own.</>
+      )}
+      {(s.rules.junctionGraceTicks ?? 0) > 0 && (
+        <>
+          {" "}
+          Arriving at a junction with no turn queued, a piece holds for{" "}
+          {((s.rules.junctionGraceTicks ?? 0) * s.rules.tickMs) / 1000}s (ring around it); a direction pressed during
+          the hold is taken when it ends.
+        </>
+      )}
+      {(s.rules.turnQueue ?? 1) >= 2 && (
+        <> While sliding you can queue turns for the next two junctions: the second press sets the second turn.</>
+      )}
+      {s.rules.plateauTraversalTicks && <> Pieces speed up as the match goes on.</>}
+      {s.rules.territory?.kind === "supply" && (
+        <>
+          {" "}
+          Supply lines: your squares count only while a path of your own squares links them to your home square (ringed)
+          {s.rules.territory.anchor === "home+piece" ? " or to your piece" : ""}. Cut-off squares (dotted) turn neutral
+          {s.rules.territory.delayTicks > 0
+            ? ` after ${(s.rules.territory.delayTicks * s.rules.tickMs) / 1000}s unless you relink them`
+            : " at once"}
+          . Home squares cannot be taken.
+        </>
+      )}
+      {s.rules.territory?.kind === "trail" && (
+        <>
+          {" "}
+          Open trails: squares you claim away from your own territory are provisional (striped) until your piece gets
+          back onto a square of yours. If the opponent's piece crosses your trail first, you lose all of it
+          {s.rules.territory.lost === "cutter"
+            ? " to them"
+            : s.rules.territory.lost === "revert"
+              ? " back to its previous owners"
+              : " to neutral"}
+          .
+        </>
+      )}
+      {s.rules.territory?.kind === "enclosure" && (
+        <>
+          {" "}
+          Enclosure: wall off a group of up to {s.rules.territory.maxCells}{" "}
+          {s.rules.territory.takesEnemy ? "" : "neutral "}squares with your own squares (no enemy piece inside) and it
+          becomes yours at once.
+        </>
+      )}{" "}
+      Hold {s.rules.dominanceCells} of {cells} squares for {(s.rules.dominanceTicks * s.rules.tickMs) / 1000} s to win
+      outright.
+    </>
+  );
+  const help = <footer className="help">{rulesText}</footer>;
 
-      <section className="actions">
-        <button type="button" onClick={pressed(newBoard)}>
-          New board
+  if (view === "lessons") return <LessonView onExit={() => setView("play")} reducedMotion={reducedMotion} />;
+  if (view === "intro")
+    return (
+      <IntroView
+        reducedMotion={reducedMotion}
+        matchMinutes={setup.timeLimit === null ? null : setup.timeLimit / 60}
+        matchInProgress={matchInProgress}
+        hidden={hideIntro}
+        onHiddenChange={(h) => {
+          setHideIntro(h);
+          setIntroHidden(h);
+        }}
+        onPlay={() => {
+          setView("play");
+          // A match under way is kept (paused, like coming back from Lessons). Otherwise deal a fresh random board
+          // and countdown, not one that ran out behind this page.
+          if (!matchInProgress) newBoard();
+        }}
+        onLessons={() => {
+          setView("lessons");
+        }}
+      />
+    );
+
+  return (
+    <div className={`app play${wide ? " wide" : ""}`} inert={settingsOpen} ref={appRef}>
+      <header className="topbar">
+        <span className="brand">
+          <Mark />
+          <span className="wordmark">{BRAND.name}</span>
+        </span>
+        <nav className="topnav">
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              game.pauseForBackground();
+              setView("intro");
+            }}
+          >
+            How to play
+          </button>
+          <button
+            type="button"
+            className="link lessons-button"
+            onClick={() => {
+              game.pauseForBackground();
+              setView("lessons");
+            }}
+          >
+            Lessons
+          </button>
+          <button
+            type="button"
+            className="link settings-button"
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen}
+            onClick={openSettings}
+          >
+            Settings
+          </button>
+        </nav>
+      </header>
+
+      <div className="sr-only" aria-live="polite">
+        {announcement}
+      </div>
+      <section className="hud" aria-label="Score">
+        <div className="strip">
+          <div className="side blue">
+            <span className="name">
+              {BRAND.players[0]}
+              <span className="who">You</span>
+            </span>
+            <span className="count">
+              {s.counts[0]}
+              <span className="sr-only"> squares</span>
+            </span>
+          </div>
+          <div className="clock">
+            <div className="time">{secondsLeft === null ? "∞" : formatTime(secondsLeft)}</div>
+            {domFrac > 0 && dom.player !== null ? (
+              <div className={`clock-sub dom ${dom.player === 0 ? "blue" : "amber"}`}>
+                {dom.player === 0 ? "You win in " : "Amber wins in "}
+                {Math.ceil(((s.rules.dominanceTicks - dom.ticks) * s.rules.tickMs) / 1000)} s
+              </div>
+            ) : speedCue ? (
+              <div className="clock-sub cue">Speed up</div>
+            ) : speedSteps !== null ? (
+              <div
+                className="clock-sub pips"
+                role="img"
+                aria-label={`Speed ${plateau(s) + 1} of ${speedSteps}`}
+                title={`Speed ${plateau(s) + 1} of ${speedSteps}`}
+              >
+                {Array.from({ length: speedSteps }, (_, i) => (
+                  <span key={i} className={i <= plateau(s) ? "on" : ""} />
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div className="side amber">
+            <span className="count">
+              {s.counts[1]}
+              <span className="sr-only"> squares</span>
+            </span>
+            <span className="name">
+              {BRAND.players[1]}
+              <span className="who">{opponentLabel}</span>
+            </span>
+          </div>
+        </div>
+        <div
+          className="territory"
+          role="img"
+          aria-label={`Territory: Blue ${s.counts[0]} squares, Amber ${s.counts[1]} squares, ${neutral} neutral`}
+        >
+          <div className="seg blue" style={{ width: `${(100 * s.counts[0]) / cells}%` }} />
+          <div className="seg neutral" style={{ width: `${(100 * neutral) / cells}%` }} />
+          <div className="seg amber" style={{ width: `${(100 * s.counts[1]) / cells}%` }} />
+          <div className="threshold" style={{ left: `${(100 * s.rules.dominanceCells) / cells}%` }} />
+          <div className="threshold" style={{ right: `${(100 * s.rules.dominanceCells) / cells}%` }} />
+        </div>
+      </section>
+
+      <main className="board-wrap" ref={wrapRef} tabIndex={-1} {...gestureProps}>
+        <canvas ref={canvasRef} className="board" role="img" aria-label={boardLabel} />
+        {countdown > 0 && !result && (
+          <div className="overlay soft">
+            <div className="count">{countdown}</div>
+            <div className="hint">
+              Hold and flick on the board or the pad
+              <span className="keys"> · Arrows / WASD · Space stops</span>
+            </div>
+          </div>
+        )}
+        {game.paused && !result && (
+          <div className="overlay">
+            <div className="title">Paused</div>
+            <button type="button" className="solid" onClick={() => game.togglePause()}>
+              Resume
+            </button>
+          </div>
+        )}
+        {result && (
+          <div className="overlay result">
+            <div className={`title ${result.winner === 0 ? "blue" : result.winner === 1 ? "amber" : ""}`}>
+              {result.winner === null ? "Draw" : result.winner === 0 ? "Victory" : "Defeat"}
+            </div>
+            <div className="detail">
+              {result.reason === "dominance"
+                ? `${BRAND.players[result.winner ?? 0]} held the field`
+                : result.reason === "time"
+                  ? "Time's up"
+                  : "Resigned"}
+              , {resultScoreText(s, result, result.reason)}
+            </div>
+            <dl className="result-stats">
+              <div>
+                <dt>Squares crossed</dt>
+                <dd>{s.stats[0].traversals}</dd>
+              </div>
+              <div>
+                <dt>Longest run</dt>
+                <dd>{s.stats[0].longestChain}</dd>
+              </div>
+              <div>
+                <dt>Collisions</dt>
+                <dd>{s.stats[0].collisions}</dd>
+              </div>
+            </dl>
+            <div className="buttons">
+              <button type="button" className="solid primary" onClick={newBoard}>
+                New board
+              </button>
+              <button type="button" className="solid" onClick={rematch}>
+                Same board again
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {wide ? (
+        <aside className="side-panel">
+          {pad}
+          {stats}
+          {help}
+        </aside>
+      ) : (
+        <>
+          {pad}
+          <div className="offscreen">
+            {stats}
+            {help}
+          </div>
+        </>
+      )}
+
+      <section className="actions" aria-label="Match">
+        <button type="button" onClick={pressed(() => game.togglePause())} disabled={!!result}>
+          {game.paused ? "Resume" : "Pause"}
         </button>
         <button type="button" onClick={pressed(rematch)}>
           Restart
         </button>
-        <button type="button" onClick={pressed(() => game.togglePause())} disabled={!!result}>
-          {game.paused ? "Resume" : "Pause"}
+        <button type="button" onClick={pressed(newBoard)}>
+          New board
         </button>
-        <button type="button" onClick={pressed(() => game.resign())} disabled={!!result}>
+        <button type="button" className="quiet" onClick={pressed(() => game.resign())} disabled={!!result}>
           Resign
         </button>
       </section>
-
-      <section className="telemetry">
-        <Stat label="Your traversals" value={s.stats[0].traversals} />
-        <Stat label="Your commands" value={s.stats[0].commands} />
-        <Stat label="Longest chain" value={s.stats[0].longestChain} />
-        <Stat label="Collisions" value={s.stats[0].collisions} />
-        <Stat label="AI traversals" value={s.stats[1].traversals} />
-      </section>
-
       {settingsOpen &&
         // Rendered outside the app so the app behind it can be made inert: no focus or clicks reach the match.
         createPortal(
@@ -833,12 +1011,31 @@ export function App() {
                 <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedOverride(e.target.checked)} />
                 Reduce effects (ripples, glow, flashes)
               </label>
-              <span className="seed">
-                Random board #{setup.seed} ·{" "}
-                <a href={`?${setupParams(setup, true)}`} title="A link that replays this exact board">
-                  link to this board
-                </a>
-              </span>
+              <details className="match-details">
+                <summary>Match details</summary>
+                <dl>
+                  <dt>Rules</dt>
+                  <dd>
+                    {RULE_LABELS[setup.rules] ?? s.rules.name}
+                    {s.rules.maturity === "experimental" ? " (experimental)" : ""} <code>{setup.rules}</code>
+                  </dd>
+                  <dt>Speed</dt>
+                  <dd>
+                    Plateau {PLATEAU_NAMES[plateau(s)]} of {PLATEAU_NAMES[plateauCount(s.rules) - 1]},{" "}
+                    {traversalTicksNow(s) * s.rules.tickMs} ms per square
+                  </dd>
+                  <dt>Traversals</dt>
+                  <dd>{combinedTraversals(s).toLocaleString()} by both pieces</dd>
+                  <dt>Board</dt>
+                  <dd className="seed">
+                    Random board #{setup.seed},{" "}
+                    <a href={`?${setupParams(setup, true)}`} title="A link that replays this exact board">
+                      link to this board
+                    </a>
+                  </dd>
+                </dl>
+                <div className="rules-text">{rulesText}</div>
+              </details>
             </section>
           </div>,
           document.body,
@@ -858,82 +1055,6 @@ export function App() {
           This device fell {(game.lagMs / 1000).toFixed(1)} s behind real time; the match clock ran slower.
         </div>
       )}
-
-      <footer className="help">
-        {s.rules.fortify || (s.rules.shieldTicks ?? 0) > 0 || s.rules.territory
-          ? "Entering a square claims it, except as the rules below describe. "
-          : "Every square your piece passes through becomes yours. "}
-        Pieces slide along paths and{" "}
-        {s.rules.junctionDefault === "straight" ? "carry straight through junctions" : "stop at junctions"}; press a
-        direction early to take that turn at the next junction.{" "}
-        {s.durationTicks === null
-          ? "With no time limit, the match ends by dominance or resignation."
-          : s.rules.scoring === "held"
-            ? `At the end of ${formatLimit((s.durationTicks * s.rules.tickMs) / 1000)}, the player whose squares were held longest in total (squares × seconds over the whole match) wins, not the larger territory at the end.`
-            : `The larger territory at the end of ${formatLimit((s.durationTicks * s.rules.tickMs) / 1000)} wins.`}
-        {s.rules.fortify && (
-          <>
-            {" "}
-            Squares held for {(s.rules.fortify.afterTicks * s.rules.tickMs) / 1000}s become fortified (framed): it takes
-            two passes to take one, and the owner repairs a dashed, breached frame by passing over it.
-          </>
-        )}
-        {(s.rules.shieldTicks ?? 0) > 0 && (
-          <>
-            {" "}
-            Freshly claimed squares are shielded for {((s.rules.shieldTicks ?? 0) * s.rules.tickMs) / 1000}s (thin ring)
-            and cannot be taken back yet.
-          </>
-        )}
-        {(s.rules.enemyExtraTicks ?? 0) > 0 && (
-          <> Pieces move more slowly into the opponent's squares than into neutral or their own.</>
-        )}
-        {(s.rules.junctionGraceTicks ?? 0) > 0 && (
-          <>
-            {" "}
-            Arriving at a junction with no turn queued, a piece holds for{" "}
-            {((s.rules.junctionGraceTicks ?? 0) * s.rules.tickMs) / 1000}s (ring around it); a direction pressed during
-            the hold is taken when it ends.
-          </>
-        )}
-        {(s.rules.turnQueue ?? 1) >= 2 && (
-          <> While sliding you can queue turns for the next two junctions: the second press sets the second turn.</>
-        )}
-        {s.rules.plateauTraversalTicks && <> Pieces speed up as the plateau rises.</>}
-        {s.rules.territory?.kind === "supply" && (
-          <>
-            {" "}
-            Supply lines: your squares count only while a path of your own squares links them to your home square
-            (ringed){s.rules.territory.anchor === "home+piece" ? " or to your piece" : ""}. Cut-off squares (dotted)
-            turn neutral
-            {s.rules.territory.delayTicks > 0
-              ? ` after ${(s.rules.territory.delayTicks * s.rules.tickMs) / 1000}s unless you relink them`
-              : " at once"}
-            . Home squares cannot be taken.
-          </>
-        )}
-        {s.rules.territory?.kind === "trail" && (
-          <>
-            {" "}
-            Open trails: squares you claim away from your own territory are provisional (striped) until your piece gets
-            back onto a square of yours. If the opponent's piece crosses your trail first, you lose all of it
-            {s.rules.territory.lost === "cutter"
-              ? " to them"
-              : s.rules.territory.lost === "revert"
-                ? " back to its previous owners"
-                : " to neutral"}
-            .
-          </>
-        )}
-        {s.rules.territory?.kind === "enclosure" && (
-          <>
-            {" "}
-            Enclosure: wall off a group of up to {s.rules.territory.maxCells}{" "}
-            {s.rules.territory.takesEnemy ? "" : "neutral "}squares with your own squares (no enemy piece inside) and it
-            becomes yours at once.
-          </>
-        )}
-      </footer>
     </div>
   );
 }
