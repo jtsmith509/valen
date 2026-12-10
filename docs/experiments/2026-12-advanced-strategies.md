@@ -290,8 +290,8 @@ The fortify columns were re-run after the Codex fix described above.
 **No strategy beats the plain player under the new default.** Fortify lifts the marking fortress by about 3 points
 overall (from −4 to −8 without fortify to −4 to −1 with it) and keeps its split: it gains against the strongest
 attacker (+16 points [+4.0, +28.0] against the raider with marking in 2 minute games) and loses against an equal
-(−20 against Intermediate). The fast end of the ten plateaus (down to 60 ms per square) also makes the last
-plateaus a reflex race, which the 80 and 40 ms bots win whatever the strategy (the control scores 0–8% against
+(−20 against Intermediate). The fast end of the ten plateaus (down to 60 ms per square, reached in 74–87% of
+games; standard speed, 120 ms, from plateau VII in 83–97%) also makes the last plateaus a reflex race, which the 80 and 40 ms bots win whatever the strategy (the control scores 0–8% against
 them), so fewer games are decided by strategy at all. Fortify as the default rests on how it plays by hand, not on
 these simulations.
 

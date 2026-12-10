@@ -4,8 +4,8 @@ Strategies and control share the intermediate skill level of the style players (
 
 ## micro-ramp@0.3.0: 1 min games, human limits off
 
-`micro-ramp@0.3.0`, advanced boards, 1 min games, 100 random boards per pairing, sides swapped: 9,600 games in 41 s. Human-limits model: off.
-Games that reached full speed (plateau V) before ending: 100.0%. Ended by dominance: 18.6%.
+`micro-ramp@0.3.0`, advanced boards, 1 min games, 100 random boards per pairing, sides swapped: 9,600 games in 42 s. Human-limits model: off.
+Games that reached standard speed (plateau VII, 120 ms per square): 95.0%; top speed (plateau X, 60 ms per square): 84.3%. Ended by dominance: 18.6%.
 
 Score of each strategy (row) against each opponent (column): score [95% interval], wins-draws-losses.
 
@@ -44,8 +44,8 @@ Leads and deficits at half time, all six opponents pooled (games that reached ha
 
 ## micro-ramp@0.3.0: 1 min games, human limits on
 
-`micro-ramp@0.3.0`, advanced boards, 1 min games, 100 random boards per pairing, sides swapped: 9,600 games in 44 s. Human-limits model: on.
-Games that reached full speed (plateau V) before ending: 99.9%. Ended by dominance: 16.1%.
+`micro-ramp@0.3.0`, advanced boards, 1 min games, 100 random boards per pairing, sides swapped: 9,600 games in 46 s. Human-limits model: on.
+Games that reached standard speed (plateau VII, 120 ms per square): 95.4%; top speed (plateau X, 60 ms per square): 85.3%. Ended by dominance: 16.1%.
 Across all players: 136 decisions per player per game, mean extra latency 78 ms, misclicks 2.3% of decisions.
 
 Score of each strategy (row) against each opponent (column): score [95% interval], wins-draws-losses.
@@ -97,8 +97,8 @@ Load under the human-limits model, averaged over the six opponents: extra latenc
 
 ## micro-ramp@0.3.0: 2 min games, human limits off
 
-`micro-ramp@0.3.0`, advanced boards, 2 min games, 100 random boards per pairing, sides swapped: 9,600 games in 79 s. Human-limits model: off.
-Games that reached full speed (plateau V) before ending: 92.7%. Ended by dominance: 28.1%.
+`micro-ramp@0.3.0`, advanced boards, 2 min games, 100 random boards per pairing, sides swapped: 9,600 games in 76 s. Human-limits model: off.
+Games that reached standard speed (plateau VII, 120 ms per square): 83.1%; top speed (plateau X, 60 ms per square): 75.2%. Ended by dominance: 28.1%.
 
 Score of each strategy (row) against each opponent (column): score [95% interval], wins-draws-losses.
 
@@ -137,8 +137,8 @@ Leads and deficits at half time, all six opponents pooled (games that reached ha
 
 ## micro-ramp-fortify@0.1.0: 1 min games, human limits off
 
-`micro-ramp-fortify@0.1.0`, advanced boards, 1 min games, 100 random boards per pairing, sides swapped: 9,600 games in 37 s. Human-limits model: off.
-Games that reached full speed (plateau V) before ending: 100.0%. Ended by dominance: 19.6%.
+`micro-ramp-fortify@0.1.0`, advanced boards, 1 min games, 100 random boards per pairing, sides swapped: 9,600 games in 42 s. Human-limits model: off.
+Games that reached standard speed (plateau VII, 120 ms per square): 97.2%; top speed (plateau X, 60 ms per square): 84.9%. Ended by dominance: 19.6%.
 
 Score of each strategy (row) against each opponent (column): score [95% interval], wins-draws-losses.
 
@@ -177,8 +177,8 @@ Leads and deficits at half time, all six opponents pooled (games that reached ha
 
 ## micro-ramp-fortify@0.1.0: 1 min games, human limits on
 
-`micro-ramp-fortify@0.1.0`, advanced boards, 1 min games, 100 random boards per pairing, sides swapped: 9,600 games in 38 s. Human-limits model: on.
-Games that reached full speed (plateau V) before ending: 100.0%. Ended by dominance: 15.9%.
+`micro-ramp-fortify@0.1.0`, advanced boards, 1 min games, 100 random boards per pairing, sides swapped: 9,600 games in 45 s. Human-limits model: on.
+Games that reached standard speed (plateau VII, 120 ms per square): 97.1%; top speed (plateau X, 60 ms per square): 86.7%. Ended by dominance: 15.9%.
 Across all players: 153 decisions per player per game, mean extra latency 46 ms, misclicks 1.6% of decisions.
 
 Score of each strategy (row) against each opponent (column): score [95% interval], wins-draws-losses.
@@ -230,8 +230,8 @@ Load under the human-limits model, averaged over the six opponents: extra latenc
 
 ## micro-ramp-fortify@0.1.0: 2 min games, human limits off
 
-`micro-ramp-fortify@0.1.0`, advanced boards, 2 min games, 100 random boards per pairing, sides swapped: 9,600 games in 66 s. Human-limits model: off.
-Games that reached full speed (plateau V) before ending: 96.0%. Ended by dominance: 35.7%.
+`micro-ramp-fortify@0.1.0`, advanced boards, 2 min games, 100 random boards per pairing, sides swapped: 9,600 games in 77 s. Human-limits model: off.
+Games that reached standard speed (plateau VII, 120 ms per square): 85.8%; top speed (plateau X, 60 ms per square): 73.6%. Ended by dominance: 35.7%.
 
 Score of each strategy (row) against each opponent (column): score [95% interval], wins-draws-losses.
 
