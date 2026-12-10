@@ -23,9 +23,10 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | AI styles: defender, raider, balanced, interceptor (`defendWeight`, `chaseWeight`); `ArcadeAi.clone` | `packages/ai` | `styles.test.ts` (golden digests for existing profiles, mirror per style) |
 | Strategy experiment players (scaffolding, counter-trap, flooding, fortress) and human-limits model, experiment only (decision 0021) | `packages/ai`, `packages/sim/src/strategies.ts` | `strategies.test.ts` (menu profiles untouched, mirror per strategy, behaviour checks, clone) |
 | Hub boards (`hubs-sym180@2`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
+| Two-panel fields (decision 0024), engine only: `combinePanels`, `generateField`, `generateMatchBoard`, per-panel rotation, one piece per player per panel, piece slots on commands, experimental `duo@0.1.0` | `packages/engine/src/{board,generator,arcade,rules}.ts` | `field.test.ts` (field checks, slots, pieces stay on their panel, panel-swap property, replay); mirror property under `duo@0.1.0` |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 428 passing (`pnpm test`), plus 115 browser checks (`pnpm e2e`).
+Test count: 440 passing (`pnpm test`), plus 115 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
@@ -57,7 +58,7 @@ The web app deploys from `main` to https://valen.jtsmith509.workers.dev via Clou
 
 ## Not implemented yet
 
-Everything from Milestone 2 onward (see `docs/roadmap.md`), including: three panels, gateways, multiple pieces,
+Everything from Milestone 2 onward (see `docs/roadmap.md`), including: two-panel AI and web client (engine done), three panels, gateways,
 deployment, capture, scoring model B, Standard ruleset, audio, tutorials, accounts, networking, ratings,
 competitions, organizations, hardware adapters, 3D/spatial rendering.
 

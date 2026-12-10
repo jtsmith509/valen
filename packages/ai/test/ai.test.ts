@@ -9,6 +9,7 @@ import {
   type Direction,
   exits,
   generateBoard,
+  generateMatchBoard,
   MICRO_RULES_V0_1,
   mirrorState,
   opposite,
@@ -56,7 +57,7 @@ describe("Arcade AI", () => {
   it.each(Object.keys(RULESETS))("only emits legal commands and never mutates the state it reads under %s", (key) => {
     const rules = RULESETS[key]!;
     for (const p of AI_PROFILES) {
-      const s = createMatch(rules, generateBoard(11), { durationTicks: 1500 });
+      const s = createMatch(rules, generateMatchBoard(rules, 11), { durationTicks: 1500 });
       const ais = [new ArcadeAi(0, p, 1), new ArcadeAi(1, p, 2)] as const;
       let commands = 0;
       while (!s.result) {
@@ -110,7 +111,7 @@ describe("Arcade AI", () => {
         ["advanced", "intermediate"],
         ["novice", "novice"],
       ] as const) {
-        const board = generateBoard(seed, { complexity: seed === 2 ? "expert" : "advanced" });
+        const board = generateMatchBoard(rules, seed, { complexity: seed === 2 ? "expert" : "advanced" });
         const x = createMatch(rules, board);
         const y = createMatch(rules, board);
         const xa = [new ArcadeAi(0, aiProfile(pa), 100 + seed), new ArcadeAi(1, aiProfile(pb), 200 + seed)];
