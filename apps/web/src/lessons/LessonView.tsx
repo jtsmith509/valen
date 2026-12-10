@@ -208,7 +208,7 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
       <div className="lesson-side">
         <header className="topbar">
           <div className="brand">
-            <span className="wordmark">LESSONS</span>
+            <span className="wordmark">Lessons</span>
             <span className="tagline">{chapter}</span>
           </div>
           <button type="button" onClick={onExit}>
