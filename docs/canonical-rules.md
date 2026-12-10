@@ -216,20 +216,22 @@ is `floor(tick / untimedTicks)`, with the same cap. `plateauTraversalTicks` must
 
 `micro-ramp@0.3.0` is `micro@0.1.0` with ten timed plateaus (`untimedTicks` 18000, i.e. 6 minutes, as if the game ran the 60-minute maximum) and
 `plateauTraversalTicks` [15, 13, 11, 9, 8, 7, 6, 5, 4, 3]: 300, 260, 220, 180, 160, 140, 120, 100, 80 and 60 ms per
-square in plateaus I to X. Both pieces always move at the current plateau's speed. It was the default until
-decision 0021 added fortified squares on top (`micro-ramp-fortify@0.1.0`, below).
+square in plateaus I to X. Both pieces always move at the current plateau's speed. It is the web app's default
+against every opponent (fortified squares were added on top for a day, decision 0021, and turned off again on
+2026-12-10; see below).
 
 ## Earlier default ruleset (decision 0018)
 
 `micro-ramp@0.2.0` is `micro@0.1.0` with `traversalTicks` 12 and `plateauTraversalTicks` [12, 11, 9, 7, 6, 6, 6, 6]:
 240, 220, 180 and 140 ms per square in plateaus I to IV, then the standard 120 ms from plateau V on.
 
-## Default ruleset since decision 0021: ten timed plateaus with fortified squares
+## Ten timed plateaus with fortified squares (decision 0021; no longer the default)
 
-`micro-ramp-fortify@0.1.0` (stable) is the web app's default against every opponent. It is `micro-ramp@0.3.0` (the
+`micro-ramp-fortify@0.1.0` (stable) was the web app's default on 2026-12-10 until Josh turned it off after playing
+it ("Fortress mode does not work in practice"). It stays registered and opens from a `rules=` link, but the Rules
+menu no longer offers it. It is `micro-ramp@0.3.0` (the
 same ten timed plateaus, 300 → 60 ms per square) plus the fortify rule of `micro-fortify` (`fortify.afterTicks` =
-100): a square held for 2 s takes two passes to capture, and the owner repairs a breached square by entering it. The
-Rules menu offers it first, then `micro-ramp@0.3.0` (no fortify), `micro` and `micro-slow`. Fortified squares are
+100): a square held for 2 s takes two passes to capture, and the owner repairs a breached square by entering it. Fortified squares are
 drawn brighter with corner marks in the owner's colour; a breached square's corner marks turn the breaker's colour.
 
 ## Experimental territory-weakness rulesets (decision 0012)
