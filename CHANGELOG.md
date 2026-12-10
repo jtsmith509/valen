@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Camera hand steering prototype (decision 0030)
+
+- Web: Settings > Camera steering (prototype), off by default: the front camera tracks a fingertip (MediaPipe Hand
+  Landmarker, on the device) and a flick up, down, left or right turns the piece; an open hand or a pinch stops it.
+  Flick size and stop shape are settings. Two panels: one hand per board. A small mirrored preview shows the tracked
+  hand and live timing (fps, model ms, flick ms).
+
 ### Gamepad "switch boards" mode and chains of turns (decision 0029)
 
 - Engine: `turnQueue` 3 or 4 chains turns for the next junctions (each move adds the next turn; full chain: a move

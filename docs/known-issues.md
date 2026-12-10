@@ -1,5 +1,12 @@
 # Known issues and limitations
 
+## Camera hand steering prototype (decision 0030)
+
+- Not yet tried with a real hand on an iPhone or iPad; thresholds (flick ring 0.45 hand lengths, 350 ms to re-home)
+  are first guesses. Latency on a device is unmeasured until Josh reads the preview's numbers.
+- The hand model (about 7.5 MB) downloads from Google's model bucket the first time the camera is turned on.
+- The controls plate has no camera tile yet. The preview covers a corner of the board on upright phones.
+
 ## Two-panel prototype (plan step 3.3)
 
 - Gamepad two-panel steering (both modes) is checked only in unit tests. The AI plans at most two junctions ahead,

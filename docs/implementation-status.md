@@ -53,6 +53,8 @@ again (Josh, 2026-12-10); it opens only from a link.
 
 Play-test 1 (Codex, 2026-12-09) fixes are in: How to play keeps a match under way, untimed and time-held rule text,
 the desktop button pad and the phone lesson layout (`docs/reviews/2026-12-codex-playtest-1-response.md`).
+- Camera hand steering prototype (decision 0030): opt-in front-camera fingertip flicks steer, open hand or pinch
+  stops; gesture logic unit-tested with synthetic hands (`apps/web/test/hand-gesture.test.ts`).
 
 ## Measured AI ladder (`pnpm sim:ladder`: ramp rules, 1-minute matches, 320 games per pairing)
 

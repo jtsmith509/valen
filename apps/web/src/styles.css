@@ -1775,3 +1775,40 @@ button.link.coach-more {
     background: var(--bg, #0b0f14);
   }
 }
+
+/* Camera steering preview (prototype, decision 0030): a small mirror of the player in the bottom-right corner. */
+.camera-preview {
+  position: fixed;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 30;
+  width: clamp(120px, 20vw, 240px);
+  pointer-events: none;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(11, 14, 18, 0.85);
+  border: 1px solid var(--edge);
+}
+.camera-preview canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+.camera-readout {
+  padding: 4px 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+  color: #c9d4de;
+}
+/* Upright phones: smaller, and above the match buttons so they stay readable. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .camera-preview {
+    width: 104px;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 44px);
+  }
+  .camera-readout {
+    font-size: 10px;
+  }
+}
