@@ -12,6 +12,7 @@
  *   boards:   1 minute games on each board style (beginner, advanced, expert, hubs), human limits off and on.
  *   compression: controlled compression (play safe when ahead, chaos when behind) and its two halves.
  *   rules:    every strategy under fortify, time-held scoring, neutral enclosure and slower raids, each with the ramp.
+ *   plateaus: every strategy under the ten timed plateaus, without and with fortify (the current default).
  *   flood:    attention sensitivity: how strongly must a human slow down per extra trouble spot for flooding to pay?
  *   fortress: stamina asymmetry and long games.
  */
@@ -288,6 +289,28 @@ async function main() {
             human,
             strategies,
             rules: rampWith(key),
+            situations: true,
+          },
+          seeds,
+          out,
+        );
+  }
+  if (part === "plateaus" || part === "all") {
+    // Decision 0022/0021: the ten timed plateaus, without and with fortify (the web default since decision 0021).
+    const strategies = [...ALL, "compression"];
+    for (const key of ["micro-ramp@0.3.0", "micro-ramp-fortify@0.1.0"])
+      for (const [durationTicks, human] of [
+        [3000, undefined],
+        [3000, HUMAN_LIMITS],
+        [6000, undefined],
+      ] as const)
+        await runCondition(
+          {
+            name: `${key}: ${fmtTicks(durationTicks)} games, human limits ${human ? "on" : "off"}`,
+            durationTicks,
+            human,
+            strategies,
+            rules: getRuleset(key),
             situations: true,
           },
           seeds,

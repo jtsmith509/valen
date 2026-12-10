@@ -27,7 +27,8 @@ when ahead, invite chaos when behind), doesn't work either (−4 to −7 points;
 **Under a rule change, one becomes viable:** with **fortify** (a square held for 2 s takes two passes to capture),
 the fortress lock that marks the opposing piece beats the plain player by 6 to 9 points, most against the
 strongest opponents. Neutral enclosure brings scaffolding to about even, and slower raids the counter-trap; nothing
-else turns positive. See "Rules that make holding ground pay".
+else turns positive. See "Rules that make holding ground pay". Under the ten timed plateaus that are now the
+default, fortify still lifts the marking fortress by about 7 points, but only to level or slightly ahead (−0.5 to +3).
 
 ## Question
 
@@ -255,6 +256,33 @@ Nothing else changes sign. Neutral enclosure brings scaffolding to about even (�
 counter-trap to even without human limits (+0.2), but neither turns into a gain. Time-held scoring hurts every
 strategy, compression included: a lead is worth more under it, but slowing down to protect it costs more than it
 saves, because the trailing player keeps taking squares and those squares count for the rest of the game.
+
+## Re-run under the ten timed plateaus (decision 0022)
+
+While this work was under way the default became ten timed plateaus (`micro-ramp@0.3.0`, 300 → 60 ms per square),
+and fortify was then put on top of it as the new default (`micro-ramp-fortify@0.1.0`). Every strategy was re-run
+under both. Raw: [plateaus](advanced-strategies-plateaus.md).
+
+Points added over the control, all six opponents pooled:
+
+| Strategy | Plateaus, 1 min | Plateaus, 1 min, human | Plateaus, 2 min | + fortify, 1 min | + fortify, 1 min, human | + fortify, 2 min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scaffolding | −4.6 | −0.3 | −1.9 | −0.9 | −1.6 | −1.1 |
+| Counter-trap | −3.6 | −2.4 | −3.0 | −3.7 | −5.3 | −6.2 |
+| Cognitive flooding | −7.0 | −5.7 | −6.2 | −3.4 | −1.3 | −1.7 |
+| Fortress (guarding) | −27.0 | −30.3 | −27.2 | −25.2 | −28.1 | −23.8 |
+| **Fortress (marking)** | −7.8 | −5.4 | −3.9 | **−0.5** | **+2.3** | **+3.1 [+0.1, +6.2]** |
+| Controlled compression | −5.7 | −5.2 | −3.5 | −1.5 | +0.1 | −0.3 |
+
+Intervals are about ±3.3 points.
+
+**The finding holds, but weaker.** Fortify still moves the marking fortress up by about 7 points against the same
+opponents (from −4 to −8 without fortify to −0.5 to +3 with it), and it is still the best strategy under the new
+default, with its biggest gains against the strongest opponents (+11 points against the raider with marking in 2
+minute games). But it is now only about level with the plain player in 1 minute games and slightly ahead in 2
+minute games, where under the old ramp it was 6 to 9 points ahead. The reason is the fast end of the ten plateaus
+(down to 60 ms per square): the last plateaus are a reflex race, which the 80 and 40 ms bots win whatever the
+strategy (the control scores 2–8% against them), so fewer games are decided by strategy at all.
 
 ## What would make these strategies pay
 
