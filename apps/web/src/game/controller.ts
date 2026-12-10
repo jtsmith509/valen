@@ -73,6 +73,7 @@ export const TWO_PANEL_RULES = "duo-easy@0.1.0";
 /** Two-panel Rules menu, easiest first. */
 export const TWO_PANEL_MENU_RULES: readonly string[] = [
   TWO_PANEL_RULES,
+  "duo-chain@0.1.0",
   "duo-straight@0.1.0",
   "duo-slow@0.1.0",
   "duo@0.2.0",

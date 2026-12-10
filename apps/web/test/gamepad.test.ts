@@ -70,4 +70,20 @@ describe("gamepad steering", () => {
     const r = new PadReader();
     expect(r.read(pad([], [0, 0, 0.9, 0])).commands).toEqual([]);
   });
+
+  it("switch mode: bumpers pick the board, every stick and the D-pad steer it, A stops it", () => {
+    const r = new PadReader();
+    expect(r.read(pad([], [0.9, 0, 0, 0]), true, "switch").commands).toEqual([{ type: "move", dir: Dir.E, piece: 0 }]);
+    expect(r.read(pad([PAD_BUTTON.rb]), true, "switch").commands).toEqual([]); // picks the right board, no stop
+    expect(r.selected).toBe(1);
+    // Chaining: push, centre, push again.
+    expect(r.read(pad([], [0, 0.9, 0, 0]), true, "switch").commands).toEqual([{ type: "move", dir: Dir.S, piece: 1 }]);
+    r.read(pad());
+    expect(r.read(pad([], [0, 0, 0, 0.9]), true, "switch").commands).toEqual([{ type: "move", dir: Dir.S, piece: 1 }]);
+    expect(r.read(pad([PAD_BUTTON.up]), true, "switch").commands).toEqual([{ type: "move", dir: Dir.N, piece: 1 }]);
+    expect(r.read(pad([PAD_BUTTON.a]), true, "switch").commands).toEqual([{ type: "stop", piece: 1 }]);
+    expect(r.read(pad([PAD_BUTTON.lt]), true, "switch").commands).toEqual([{ type: "stop", piece: 0 }]);
+    r.read(pad([PAD_BUTTON.lb]), true, "switch");
+    expect(r.selected).toBe(0);
+  });
 });

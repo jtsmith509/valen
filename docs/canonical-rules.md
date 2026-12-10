@@ -305,6 +305,15 @@ All three are `duo@0.2.0` (two panels, ten timed plateaus, no fortify) with one 
 
 `duo-easy@0.1.0` has both and is the web client's two-panel default; `duo-straight` keeps half speed.
 
+## Chains of turns (`turnQueue` 3 or 4) and `duo-chain@0.1.0` (decision 0029)
+
+With `turnQueue` 3 or 4 a sliding piece carries that many turns: the first for the next junction, each further one
+for the junction after the one before. A move adds a turn at the end of the chain; once the chain is full, a move
+replaces the last turn (as the two-turn queue replaces its second). Stop and an immediate reversal clear the whole
+chain. At a junction the first turn is taken if that exit exists and the rest move up; if it can't be taken, the
+whole chain is dropped and the junction rule applies (stop, or straight on). `duo-chain@0.1.0` is
+`duo-easy@0.1.0` with `turnQueue` 4.
+
 ## Not yet implemented
 
 Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces per panel, deployment,

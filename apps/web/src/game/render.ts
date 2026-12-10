@@ -30,6 +30,8 @@ export interface RenderOptions {
    * edge lights up, so a piece left stopped on the panel you are not watching is easy to spot.
    */
   waiting?: readonly number[];
+  /** The panel a gamepad in "switch boards" mode is steering: drawn with a bright frame. */
+  selectedPanel?: number;
 }
 
 /** Space between two panels, in squares. */
@@ -106,6 +108,22 @@ export function renderBoard(
     ctx.strokeStyle = lit ? THEME.player[0] : THEME.panelEdge;
     ctx.lineWidth = lit ? Math.max(2, cell * 0.08) : 1;
     ctx.stroke();
+    if (opts.selectedPanel === p) {
+      // Switch-boards gamepad mode: a white frame just outside the panel marks the board the sticks steer.
+      roundRect(
+        ctx,
+        colX(p * panelW) - pad * 0.95,
+        oy - pad * 0.95,
+        cell * panelW + pad * 1.9,
+        cell * height + pad * 1.9,
+        pad * 1.2,
+      );
+      ctx.save();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = Math.max(2, cell * 0.06);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // Territory tiles.
@@ -238,7 +256,7 @@ export function renderBoard(
     for (const pc of mine) {
       turnPreviewsFor(s, pc).forEach((t, i) => {
         const at = center(t.site);
-        const alpha = i === 0 ? 1 : 0.5;
+        const alpha = i === 0 ? 1 : Math.max(0.3, 0.6 - 0.1 * i);
         // Keep-straight rules: a turn that cannot be taken lets the piece carry straight on, so show that way too.
         if (t.instead !== null) drawTurnArrow(ctx, at.x, at.y, t.instead, cell, true, alpha * 0.45, opts.reducedMotion);
         drawTurnArrow(ctx, at.x, at.y, t.dir, cell, t.ok, alpha, opts.reducedMotion, t.instead === null);

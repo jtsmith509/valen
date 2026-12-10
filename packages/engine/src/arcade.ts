@@ -39,8 +39,10 @@ export interface Piece {
   progress: number;
   /** Buffered turn to take at the next decision point (spec 7.4). */
   buffered: Direction | null;
-  /** Turn for the junction after that (only when the ruleset's turnQueue is 2). */
+  /** Turn for the junction after that (only when the ruleset's turnQueue is 2 or more). */
   queued: Direction | null;
+  /** Turns for the junctions after those, in order (only when turnQueue is 3 or 4: a chain of turns). */
+  later: Direction[];
   /** Ticks left of a junction grace hold (stopped piece; 0 = none). */
   grace: number;
   /**
@@ -143,8 +145,8 @@ export function compatibilityProblems(rules: ArcadeRules, board: Board): string[
   if (rules.fortify !== undefined && !posInt(rules.fortify.afterTicks))
     problems.push("fortify.afterTicks must be a positive integer");
   if (rules.control !== undefined) problems.push(...controlProblems(rules));
-  if (rules.turnQueue !== undefined && rules.turnQueue !== 1 && rules.turnQueue !== 2)
-    problems.push("turnQueue must be 1 or 2");
+  if (rules.turnQueue !== undefined && ![1, 2, 3, 4].includes(rules.turnQueue))
+    problems.push("turnQueue must be 1, 2, 3 or 4");
   const tp = rules.timedPlateaus;
   if (tp !== undefined && !(posInt(tp.count) && tp.count <= 10 && posInt(tp.untimedTicks)))
     problems.push("timedPlateaus needs a count from 1 to 10 and positive untimedTicks");
@@ -193,6 +195,7 @@ export function createMatch(rules: ArcadeRules, board: Board, options: MatchOpti
         progress: 0,
         buffered: null,
         queued: null,
+        later: [],
         grace: 0,
         chain: 0,
       });
@@ -230,7 +233,7 @@ export function cloneState(s: ArcadeState): ArcadeState {
     provisional: [...s.provisional],
     prevOwner: [...s.prevOwner],
     cutAt: [...s.cutAt],
-    pieces: s.pieces.map((p) => ({ ...p })),
+    pieces: s.pieces.map((p) => ({ ...p, later: [...p.later] })),
     stats: [{ ...s.stats[0] }, { ...s.stats[1] }],
     dominance: { ...s.dominance },
     held: [s.held[0], s.held[1]],
@@ -300,6 +303,7 @@ function applyCommand(s: ArcadeState, player: PlayerId, cmd: Command): void {
       if (piece.buffered !== null) s.stats[player].commands++;
       piece.buffered = null;
       piece.queued = null;
+      piece.later = [];
       return;
     }
     if (piece.heading !== null || piece.buffered !== null) s.stats[player].commands++;
@@ -328,12 +332,27 @@ function applyCommand(s: ArcadeState, player: PlayerId, cmd: Command): void {
     piece.progress = 0;
     piece.buffered = null;
     piece.queued = null;
+    piece.later = [];
     s.stats[player].commands++;
     return;
   }
   // Queue a turn (the current heading means "straight on" at that junction).
-  if ((s.rules.turnQueue ?? 1) >= 2 && piece.buffered !== null) {
-    // Two-junction queue: the first slot is kept; a later command sets the turn for the junction after.
+  const depth = s.rules.turnQueue ?? 1;
+  if (depth >= 2 && piece.buffered !== null) {
+    if (piece.queued !== null && depth > 2 && piece.later.length < depth - 2) {
+      // A chain of turns: each command adds the turn for the junction after the last one given.
+      piece.later.push(dir);
+      s.stats[player].commands++;
+      return;
+    }
+    // The queue is full (or two deep): the first slot is kept; a later command sets the last turn.
+    if (piece.later.length > 0) {
+      if (piece.later[piece.later.length - 1] !== dir) {
+        piece.later[piece.later.length - 1] = dir;
+        s.stats[player].commands++;
+      }
+      return;
+    }
     if (piece.queued !== dir) {
       piece.queued = dir;
       s.stats[player].commands++;
@@ -354,6 +373,7 @@ function stopPiece(s: ArcadeState, piece: Piece): void {
   piece.progress = 0;
   piece.buffered = null;
   piece.queued = null;
+  piece.later = [];
   piece.grace = 0;
   piece.chain = 0;
   s.stats[piece.owner].currentChain = longestChainNow(s, piece.owner);
@@ -706,10 +726,11 @@ function nextHeading(b: Board, pc: Piece, heading: Direction, junctionDefault: J
     pc.buffered = null;
     if (buffered !== null && onward.includes(buffered)) {
       pc.buffered = pc.queued; // the next queued turn moves up
-      pc.queued = null;
+      pc.queued = pc.later.shift() ?? null;
       return buffered;
     }
     pc.queued = null;
+    pc.later = [];
     return junctionDefault === "straight" && onward.includes(heading) ? heading : null;
   }
   return autoContinue(b, pc.cell, heading);
@@ -776,6 +797,8 @@ export function canonicalState(s: ArcadeState): string {
   const pcs = s.pieces.map(
     (p) =>
       `${p.id}.${p.owner}.${p.cell}.${p.heading ?? 0}.${p.progress}.${p.buffered ?? 0}.${p.queued ?? 0}.${p.grace}` +
+      // A chain of turns exists only under turnQueue 3 or 4, so pinned replays of other rulesets are unchanged.
+      ((s.rules.turnQueue ?? 1) > 2 ? `.L${p.later.join("")}` : "") +
       // On one panel a piece's chain is its player's currentChain (already below), so it is added only on a field.
       (s.board.panelWidth !== undefined ? `.${p.chain}` : ""),
   );

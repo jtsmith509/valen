@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Gamepad "switch boards" mode and chains of turns (decision 0029)
+
+- Engine: `turnQueue` 3 or 4 chains turns for the next junctions (each move adds the next turn; full chain: a move
+  replaces the last). Experimental `duo-chain@0.1.0` is `duo-easy` with a four-turn chain. Pinned replays unchanged.
+- Web: Settings > Gamepad, two panels: one stick per board, or bumpers switch boards (LB left, RB right) while both
+  sticks and the D-pad steer the picked board, A stops it, triggers stop each side; the picked board is framed.
+- Web: every queued turn of a chain is drawn on its junction.
+
 ### Two panels: easier rules, left-hand layout, two-stick gamepad (decision 0028)
 
 - Engine: experimental `duo-easy@0.1.0` (slower, 1 s to 240 ms per square, and pieces keep going straight at
