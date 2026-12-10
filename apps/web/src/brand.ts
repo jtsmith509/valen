@@ -3,6 +3,5 @@
  */
 export const BRAND = {
   name: "Valen",
-  tagline: "Master the field.",
   players: ["Blue", "Amber"] as const,
 } as const;
