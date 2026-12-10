@@ -2,7 +2,7 @@ import { Dir } from "@valen/engine";
 import { describe, expect, it } from "vitest";
 import { PAD_BUTTON, PadReader, type PadSnapshot } from "../src/game/gamepad";
 
-const pad = (pressed: number[] = [], axes: [number, number] = [0, 0]): PadSnapshot => ({
+const pad = (pressed: number[] = [], axes: number[] = [0, 0]): PadSnapshot => ({
   buttons: Array.from({ length: 17 }, (_, i) => pressed.includes(i)),
   axes,
 });
@@ -48,5 +48,26 @@ describe("gamepad steering", () => {
     r.read(pad([PAD_BUTTON.left]));
     r.reset();
     expect(r.read(pad([PAD_BUTTON.left])).commands).toEqual([{ type: "move", dir: Dir.W }]);
+  });
+
+  it("two panels: left stick and D-pad steer the left piece, right stick the right one", () => {
+    const r = new PadReader();
+    expect(r.read(pad([PAD_BUTTON.up]), true).commands).toEqual([{ type: "move", dir: Dir.N, piece: 0 }]);
+    expect(r.read(pad([], [0, 0, 0.9, 0]), true).commands).toEqual([{ type: "move", dir: Dir.E, piece: 1 }]);
+    expect(r.read(pad([], [0, 0, 0.9, 0]), true).commands).toEqual([]); // held: once
+    expect(r.read(pad([], [-0.9, 0, 0, 0]), true).commands).toEqual([{ type: "move", dir: Dir.W, piece: 0 }]);
+  });
+
+  it("two panels: left bumper or trigger stops the left piece, right ones the right piece", () => {
+    const r = new PadReader();
+    expect(r.read(pad([PAD_BUTTON.lb]), true).commands).toEqual([{ type: "stop", piece: 0 }]);
+    expect(r.read(pad([PAD_BUTTON.rb]), true).commands).toEqual([{ type: "stop", piece: 1 }]);
+    expect(r.read(pad([PAD_BUTTON.rt]), true).commands).toEqual([{ type: "stop", piece: 1 }]);
+    expect(r.read(pad([PAD_BUTTON.a]), true).commands).toEqual([{ type: "stop", piece: 0 }]);
+  });
+
+  it("one panel ignores the right stick", () => {
+    const r = new PadReader();
+    expect(r.read(pad([], [0, 0, 0.9, 0])).commands).toEqual([]);
   });
 });

@@ -384,6 +384,43 @@ export const DUO_RULES_V0_2 = experimental(
   },
   "0.2.0",
 );
+/**
+ * Easier two-panel rules (Josh, 2026-12-10: two panels at half speed "seems impossible"). duo@0.2.0 with:
+ * slower: 1000 ms per square at the start, 240 ms at the end; keep going: pieces carry straight on through
+ * junctions unless you turned them, so a piece you are not watching keeps moving; easy: both.
+ */
+const DUO_SLOW_PLATEAUS = [50, 44, 38, 32, 28, 24, 20, 16, 14, 12];
+export const DUO_SLOW_RULES_V0_1 = experimental("duo-slow", "Valen Duo, two panels, slower (experimental)", {
+  traversalTicks: 50,
+  plateauTraversalTicks: DUO_SLOW_PLATEAUS,
+  timedPlateaus: { count: 10, untimedTicks: 18000 },
+  panels: 2,
+  dominanceCells: 116,
+});
+export const DUO_STRAIGHT_RULES_V0_1 = experimental(
+  "duo-straight",
+  "Valen Duo, two panels, pieces keep going at junctions (experimental)",
+  {
+    traversalTicks: 30,
+    plateauTraversalTicks: [30, 26, 22, 18, 16, 14, 12, 10, 8, 6],
+    timedPlateaus: { count: 10, untimedTicks: 18000 },
+    panels: 2,
+    dominanceCells: 116,
+    junctionDefault: "straight",
+  },
+);
+export const DUO_EASY_RULES_V0_1 = experimental(
+  "duo-easy",
+  "Valen Duo, two panels, slower and pieces keep going (experimental)",
+  {
+    traversalTicks: 50,
+    plateauTraversalTicks: [...DUO_SLOW_PLATEAUS],
+    timedPlateaus: { count: 10, untimedTicks: 18000 },
+    panels: 2,
+    dominanceCells: 116,
+    junctionDefault: "straight",
+  },
+);
 /** Slower pieces with turns queued for the next two junctions. */
 export const MICRO_SLOWQUEUE_RULES_V0_1 = experimental(
   "micro-slowqueue",
@@ -514,6 +551,9 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_CONTROL_PRESENCE_RULES_V0_1,
       DUO_RULES_V0_1,
       DUO_RULES_V0_2,
+      DUO_SLOW_RULES_V0_1,
+      DUO_STRAIGHT_RULES_V0_1,
+      DUO_EASY_RULES_V0_1,
     ].map((r) => [`${r.id}@${r.version}`, r]),
   ),
 );

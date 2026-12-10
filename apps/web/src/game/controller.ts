@@ -64,9 +64,19 @@ export const MENU_RULES: readonly string[] = [DEFAULT_RULES, "micro@0.1.0", "mic
 
 /**
  * Two-panel mode (plan step 3.3, decision 0024): two boards side by side, one piece each per player, one hand per
- * piece. A prototype behind the Panels setting; one panel stays the default. Half speed, Josh's pick (2026-12-10).
+ * piece. A prototype behind the Panels setting; one panel stays the default. Josh found half speed (duo@0.2.0)
+ * "impossible" (2026-12-10): watching both sides back and forth was the hard part. So two-panel play now opens on
+ * the easiest version, slower and with pieces that keep going straight at junctions, and the Rules menu offers the
+ * steps up to half speed.
  */
-export const TWO_PANEL_RULES = "duo@0.2.0";
+export const TWO_PANEL_RULES = "duo-easy@0.1.0";
+/** Two-panel Rules menu, easiest first. */
+export const TWO_PANEL_MENU_RULES: readonly string[] = [
+  TWO_PANEL_RULES,
+  "duo-straight@0.1.0",
+  "duo-slow@0.1.0",
+  "duo@0.2.0",
+];
 /** The most panels the web client can show. */
 export const MAX_WEB_PANELS = 2;
 

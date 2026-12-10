@@ -294,6 +294,17 @@ Everything else below applies to both.
   on the order pieces are processed in.
 - **Replays:** format 2 unchanged; the replay's board carries the panels and its commands carry the slots.
 
+## Experimental rulesets `duo-easy@0.1.0`, `duo-straight@0.1.0`, `duo-slow@0.1.0`: easier two panels (decision 0028)
+
+All three are `duo@0.2.0` (two panels, ten timed plateaus, no fortify) with one or both of these changes:
+
+- **Slower** (`duo-slow`, `duo-easy`): 1000, 880, 760, 640, 560, 480, 400, 320, 280, 240 ms per square.
+- **Keep going at junctions** (`duo-straight`, `duo-easy`): `junctionDefault: "straight"`, as in
+  `micro-straight@0.1.0`. A piece with no queued turn goes straight through a junction where it can, and stops
+  only where it can't go straight (or at a dead end).
+
+`duo-easy@0.1.0` has both and is the web client's two-panel default; `duo-straight` keeps half speed.
+
 ## Not yet implemented
 
 Standard (turn-based three-panel) rules, three-panel Arcade, gateways, multiple pieces per panel, deployment,
