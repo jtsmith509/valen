@@ -1,4 +1,4 @@
-# 0031: A handoff drill before the first two-panel match
+# 0032: A handoff drill before the first two-panel match
 
 Date: 2026-12-10. Status: proposed (awaiting Josh's hands-on).
 
