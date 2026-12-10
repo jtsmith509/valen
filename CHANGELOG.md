@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Two panels: AI attention model and first sims (plan step 3.2)
+
+- AI: `FieldAi` plays any number of panels: one `ArcadeAi` per panel and one shared focus (decisions one at a
+  time, 200 ms to move focus by default), or unlimited attention for comparison. On one panel it is exactly
+  `ArcadeAi`. `ArcadeAi.interrupt()` drops a decision that has not landed when attention moves away.
+- Sim: `pnpm sim:duo <sanity|reflex|speed>`; report `docs/experiments/2026-12-two-panels.md`. Today's speed curve
+  overloads two panels; half speed works; reflexes still matter, through decision throughput.
+
 ### Time-weighted control experiment (decision 0026)
 
 - Engine: optional `control` ruleset field: each owned square has a strength in passes (own passes lock it deeper,
