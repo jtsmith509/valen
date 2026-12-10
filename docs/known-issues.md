@@ -7,6 +7,8 @@
 - Kept in one browser's storage: no account, no sync, cleared with site data. A rated match in a tab that is closed
   counts as left after 3 minutes without its heartbeat; a phone browser that freezes a hidden tab for that long can
   have its match counted as left by another tab.
+- Two tabs that finish rated matches within the same few milliseconds can overwrite each other's save (no lock
+  across tabs; Codex review on PR 48). Server-side records with multiplayer replace this.
 - Title thresholds are copied from the chess-style spec while the steeper curve compresses the scale; they need
   recalibrating once real players' ratings exist.
 
