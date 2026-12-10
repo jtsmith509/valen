@@ -29,7 +29,7 @@ Last updated: 2026-12-10 (two-panel web prototype, plan step 3.3).
 | Two-panel web prototype (plan step 3.3): Settings > Panels, `duo@0.2.0` (half speed), panels side by side with a gap, one hand per piece (WASD + Space / Left Shift, arrows + Right Shift / Enter), one thumb per half with multi-touch, a pad per piece, waiting cue (pulse + lit panel edge), landscape-phone layout, "turn your phone" note on upright phones, `FieldAi` opponent | `apps/web/src/{App.tsx,game/*}` | `two-panels.test.ts`; browser checks for fit at four sizes, keys, two thumbs, upright phone |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 484 passing (`pnpm test`), plus 146 browser checks (`pnpm e2e`).
+Test count: 484 passing (`pnpm test`), plus 147 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;

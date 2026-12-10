@@ -319,6 +319,8 @@ export function App() {
   const appRef = useRef<HTMLDivElement>(null);
   const wide = useMediaQuery(WIDE_LAYOUT);
   const portraitPhone = useMediaQuery(PORTRAIT_PHONE);
+  const portraitRef = useRef(portraitPhone);
+  portraitRef.current = portraitPhone;
   /** Until when (performance.now) the "Speed up" cue shows, and the piece speed it last saw. */
   const speedCueUntil = useRef(0);
   const lastPace = useRef<{ tick: number; ticks: number } | null>(null);
@@ -341,6 +343,9 @@ export function App() {
     const loop = (now: number) => {
       const dt = now - last;
       last = now;
+      // Two panels on an upright phone: the match holds while the "turn your phone" note covers it, checked every
+      // frame so nothing (a new match, closing Settings) can run it underneath the note (Codex review).
+      if (portraitRef.current && panelCount(game.state.board) > 1) game.pauseForBackground();
       if (viewRef.current === "play") game.advance(dt); // the lessons screen runs its own clock
       const canvas = canvasRef.current;
       const wrap = wrapRef.current;
@@ -389,12 +394,6 @@ export function App() {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [game]);
-
-  // Two panels on an upright phone: hold the match while the "turn your phone" note covers it.
-  const duoBoard = panelCount(game.state.board) > 1;
-  useEffect(() => {
-    if (duoBoard && portraitPhone) game.pauseForBackground();
-  }, [game, duoBoard, portraitPhone]);
 
   // Pause when the page is hidden instead of letting the clock skew (tab switch, phone lock).
   useEffect(() => {

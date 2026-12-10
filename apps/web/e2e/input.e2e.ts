@@ -856,6 +856,23 @@ async function run(browser: Browser) {
       check(Math.abs(one.width - one.height) < 2, "two panels, upright phone: one panel instead is the square board");
       await page.close();
     }
+
+    {
+      // Codex review: choosing two panels in Settings on an upright phone and closing Settings keeps the match held.
+      const page = await browser.newPage({ viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
+      await page.goto(url("micro@0.1.0"));
+      await menu(page, "Panels").selectOption("2");
+      await closeSettings(page);
+      await page.waitForTimeout(3500);
+      const tick = async () => (await page.locator(".clock .time").textContent()) ?? "";
+      const before = await tick();
+      await page.waitForTimeout(1500);
+      check(
+        (await page.getByText("Paused", { exact: true }).count()) > 0 && (await tick()) === before,
+        `two panels, upright phone: the match stays paused after Settings closes (clock ${before})`,
+      );
+      await page.close();
+    }
   }
 
   // M5: short and narrow screens keep a playable board and no sideways scrolling.
