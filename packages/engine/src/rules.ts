@@ -78,6 +78,13 @@ export interface ArcadeRules {
    * share one speed.
    */
   readonly plateauTraversalTicks?: readonly number[];
+  /**
+   * Timed plateaus (decision 0022): when set, plateaus come from the match clock instead of combined traversals.
+   * A timed match has `count` plateaus, each an equal share of its time limit (plateau i from tick
+   * floor(i * limit / count)); an untimed match climbs one plateau every `untimedTicks`, up to the last.
+   * `plateauTraversalTicks` then needs `count` entries and `plateauThresholds` is unused.
+   */
+  readonly timedPlateaus?: { readonly count: number; readonly untimedTicks: number };
   /** Match length in ticks; null = untimed exhibition (spec 8.6). */
   readonly durationTicks: number | null;
   /** Cells one player must hold for sustained dominance (spec 8.4). */
@@ -97,7 +104,7 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-export const PLATEAU_NAMES = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"] as const;
+export const PLATEAU_NAMES = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"] as const;
 
 /** Single 8x8 panel, one piece each. Used for Milestone 1 (one-panel Arcade) and Valen Micro. */
 export const MICRO_RULES_V0_1: ArcadeRules = deepFreeze({
@@ -253,16 +260,36 @@ export const MICRO_RAMP_RULES_V0_2 = experimental(
   "0.2.0",
 );
 /**
- * The default ramp with fortified squares (decision 0021): the strategy experiment found that under fortify, a player
- * who repairs held ground and marks the opposing piece beats a plain attacker. Josh tried it and made it the web
- * app's default (2026-12-09).
+ * Ten timed plateaus (Josh, 2026-12-09: "in a time limit game, there are ten plateaus, and they represent 10% of
+ * the game … the speed difference between the plateaus needs to be more noticeable and dramatic"). Each plateau
+ * is a tenth of the match's time limit (6 s in a one-minute game); untimed matches climb one every 6 min, as
+ * if they ran the 60-minute maximum (Josh). Pieces
+ * get about 15% faster each plateau: 300, 260, 220, 180, 160, 140, 120, 100, 80, 60 ms per square. Standard
+ * rules otherwise. The web app's default (decision 0022).
+ */
+export const MICRO_RAMP_RULES_V0_3 = experimental(
+  "micro-ramp",
+  "Valen Micro, ten timed plateaus",
+  {
+    traversalTicks: 15,
+    plateauTraversalTicks: [15, 13, 11, 9, 8, 7, 6, 5, 4, 3],
+    timedPlateaus: { count: 10, untimedTicks: 18000 },
+    maturity: "stable",
+  },
+  "0.3.0",
+);
+/**
+ * The ten timed plateaus of micro-ramp@0.3.0 with fortified squares (decision 0021): the strategy experiment found
+ * that under fortify, a player who repairs held ground and marks the opposing piece beats a plain attacker. Josh
+ * tried it and made it the web app's default (2026-12-09).
  */
 export const MICRO_RAMP_FORTIFY_RULES_V0_1 = experimental(
   "micro-ramp-fortify",
-  "Valen Micro, slow start with fortified squares",
+  "Valen Micro, ten timed plateaus with fortified squares",
   {
-    traversalTicks: 12,
-    plateauTraversalTicks: [12, 11, 9, 7, 6, 6, 6, 6],
+    traversalTicks: 15,
+    plateauTraversalTicks: [15, 13, 11, 9, 8, 7, 6, 5, 4, 3],
+    timedPlateaus: { count: 10, untimedTicks: 18000 },
     fortify: { afterTicks: 100 },
     maturity: "stable",
   },
@@ -355,6 +382,7 @@ export const MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1 = experimental(
 export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
   Object.fromEntries(
     [
+      MICRO_RAMP_RULES_V0_3,
       MICRO_RAMP_RULES_V0_2,
       MICRO_RULES_V0_1,
       MICRO_RAMP_FORTIFY_RULES_V0_1,

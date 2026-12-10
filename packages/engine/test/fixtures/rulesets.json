@@ -1,4 +1,41 @@
 {
+  "micro-ramp@0.3.0": {
+    "id": "micro-ramp",
+    "version": "0.3.0",
+    "name": "Valen Micro, ten timed plateaus",
+    "maturity": "stable",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 15,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      15,
+      13,
+      11,
+      9,
+      8,
+      7,
+      6,
+      5,
+      4,
+      3
+    ],
+    "timedPlateaus": {
+      "count": 10,
+      "untimedTicks": 18000
+    }
+  },
   "micro-ramp@0.2.0": {
     "id": "micro-ramp",
     "version": "0.2.0",
@@ -54,11 +91,11 @@
   "micro-ramp-fortify@0.1.0": {
     "id": "micro-ramp-fortify",
     "version": "0.1.0",
-    "name": "Valen Micro, slow start with fortified squares",
+    "name": "Valen Micro, ten timed plateaus with fortified squares",
     "maturity": "stable",
     "junctionDefault": "stop",
     "tickMs": 20,
-    "traversalTicks": 12,
+    "traversalTicks": 15,
     "durationTicks": 6000,
     "dominanceCells": 58,
     "dominanceTicks": 150,
@@ -72,15 +109,21 @@
       3200
     ],
     "plateauTraversalTicks": [
-      12,
+      15,
+      13,
       11,
       9,
+      8,
       7,
       6,
-      6,
-      6,
-      6
+      5,
+      4,
+      3
     ],
+    "timedPlateaus": {
+      "count": 10,
+      "untimedTicks": 18000
+    },
     "fortify": {
       "afterTicks": 100
     }

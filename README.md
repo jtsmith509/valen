@@ -34,8 +34,8 @@ Open http://localhost:5173.
 Every game deals a new random board (see docs/canonical-rules.md, "Legal boards"). Useful URL parameters:
 `?seed=1234` (replay that exact board), `&board=beginner|advanced|expert&ai=beginner|novice|intermediate|advanced|expert`,
 `&rules=<ruleset key>` and `&time=60|120|180|300|none` (seconds, or no limit). The Time menu sets the limit;
-the default rules against every opponent are a slow start speeding up to the standard speed, with fortified
-squares (`micro-ramp-fortify@0.1.0`).
+the default rules against every opponent are ten plateaus, each a tenth of the game, going from 300 to 60 ms per square,
+with fortified squares (`micro-ramp-fortify@0.1.0`).
 
 ## How a match works
 
