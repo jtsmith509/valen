@@ -1,6 +1,7 @@
 # Plan: multi-panel Arcade, two panels first
 
-Status: **proposed** (2026-12-10). Nothing here is built yet. This plan covers Milestone 3 of `docs/roadmap.md`
+Status: **accepted in part** (2026-12-10): Josh chose two separate panels with a shared score as the first version
+(decision 0024). Nothing here is built yet. This plan covers Milestone 3 of `docs/roadmap.md`
 ("Full-size Arcade: three panels, gateways, multiple pieces"). It proposes getting there in steps, starting with
 two panels, and says what to measure before each step.
 
@@ -235,9 +236,9 @@ Each step is its own PR with green CI, a Codex review and Josh's approval to mer
 ## Decisions for Josh
 
 1. **Two panels, one piece each, one hand each, as the next mode; three panels later and only as three panels
-   with two pieces.** (Recommended.)
-2. **First version: separate panels, one shared score.** Gateways and linked squares come later as experiments.
-   (Recommended over starting with gateways, which change the controls and the fairness checks.)
+   with two pieces.** Chosen by Josh, 2026-12-10 (decision 0024).
+2. **First version: separate panels, one shared score.** Chosen by Josh, 2026-12-10 (decision 0024). Gateways and
+   linked squares come later as experiments.
 3. **Playable prototype early** (step 3.3 right after the first sims), keyboard plus landscape phone, rather than
    waiting for the full sim programme. (Recommended: hands-on has decided every rule so far.)
 4. **Phones play two panels in landscape**, with portrait falling back to one panel. (Recommended.)
