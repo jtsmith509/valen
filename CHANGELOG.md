@@ -8,7 +8,8 @@
   the game takes the input. If that junction has no path that way, the ring and arrow turn red with a cross: your
   piece will stop there. Under a two-turn queue the second turn shows, fainter, on the junction after. It replaces the
   small chevrons beside the piece. A browser-free test checks the drawing's prediction against the engine on 300
-  boards (Codex play-test 1, suggestion 2).
+  boards (Codex play-test 1, suggestion 2). Under keep-straight junction rules a turn that cannot be taken shows
+  red without the cross, beside a fainter arrow straight on.
 
 ### Match screen design pass (decision 0023)
 

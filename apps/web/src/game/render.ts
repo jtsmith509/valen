@@ -209,7 +209,10 @@ export function renderBoard(
   if (!opts.hidePieces?.includes(0) && game.countdownMs === 0) {
     turnPreviews(s, 0).forEach((t, i) => {
       const at = center(t.site);
-      drawTurnArrow(ctx, at.x, at.y, t.dir, cell, t.ok, i === 0 ? 1 : 0.5, opts.reducedMotion);
+      const alpha = i === 0 ? 1 : 0.5;
+      // Keep-straight rules: a turn that cannot be taken lets the piece carry straight on, so show that way too.
+      if (t.instead !== null) drawTurnArrow(ctx, at.x, at.y, t.instead, cell, true, alpha * 0.45, opts.reducedMotion);
+      drawTurnArrow(ctx, at.x, at.y, t.dir, cell, t.ok, alpha, opts.reducedMotion, t.instead === null);
     });
   }
 
@@ -233,6 +236,8 @@ function drawTurnArrow(
   ok: boolean,
   alpha: number,
   reducedMotion: boolean,
+  /** A blocked turn where the piece stops: a cross in the ring. */
+  stops = true,
 ): void {
   const color = ok ? THEME.player[0] : THEME.blocked;
   const { dx, dy } = delta(d);
@@ -267,7 +272,7 @@ function drawTurnArrow(
   ctx.lineTo(x + dx * (tip - head) - px * head * 0.7, y + dy * (tip - head) - py * head * 0.7);
   ctx.closePath();
   ctx.fill();
-  if (!ok) {
+  if (!ok && stops) {
     // A cross in the junction's ring: this turn will not be taken here, the piece stops.
     const mx = x;
     const my = y;

@@ -5,8 +5,8 @@ import { turnPreviews } from "../src/game/turn-preview";
 const none: Command[] = [];
 
 describe("queued-turn preview", () => {
-  it("predicts where the engine tries a queued turn, and whether the piece takes it or stops", () => {
-    const rules = getRuleset("micro@0.1.0")!;
+  it.each(["micro@0.1.0", "micro-straight@0.1.0"])("predicts where %s tries a queued turn, and what the piece does there", (key) => {
+    const rules = getRuleset(key)!;
     let taken = 0;
     let blocked = 0;
     for (let seed = 0; seed < 300; seed++) {
@@ -38,7 +38,7 @@ describe("queued-turn preview", () => {
         expect(me.heading, `seed ${seed}: the turn is taken`).toBe(dir);
         taken++;
       } else {
-        expect(me.heading, `seed ${seed}: the piece stops`).toBe(null);
+        expect(me.heading, `seed ${seed}: the piece stops or carries straight on`).toBe(preview!.instead);
         blocked++;
       }
     }
