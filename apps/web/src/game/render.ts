@@ -14,6 +14,7 @@ import {
 } from "@valen/engine";
 import { THEME } from "../theme.js";
 import type { GameController } from "./controller.js";
+import { turnPreviews } from "./turn-preview.js";
 
 export interface RenderOptions {
   reducedMotion: boolean;
@@ -190,8 +191,6 @@ export function renderBoard(
     ctx.fillStyle = "#f4fbff";
     ctx.fill();
     if (pc.heading !== null) drawChevron(ctx, p.x, p.y, pc.heading, r * 1.45, r * 0.42, color, 1);
-    if (pc.buffered !== null && pc.owner === 0) drawChevron(ctx, p.x, p.y, pc.buffered, r * 2.1, r * 0.36, color, 0.55);
-    if (pc.queued !== null && pc.owner === 0) drawChevron(ctx, p.x, p.y, pc.queued, r * 2.75, r * 0.3, color, 0.3);
     const hold = s.rules.junctionGraceTicks ?? 0;
     if (pc.grace > 0 && hold > 0) {
       // Grace hold: a ring that empties as the hold runs out.
@@ -205,6 +204,18 @@ export function renderBoard(
     }
   }
 
+  // Your queued turns, drawn on the junction where each will be tried: a bright exit arrow, or a red crossed arrow
+  // when that junction has no path that way (the piece will stop there).
+  if (!opts.hidePieces?.includes(0) && game.countdownMs === 0) {
+    turnPreviews(s, 0).forEach((t, i) => {
+      const at = center(t.site);
+      const alpha = i === 0 ? 1 : 0.5;
+      // Keep-straight rules: a turn that cannot be taken lets the piece carry straight on, so show that way too.
+      if (t.instead !== null) drawTurnArrow(ctx, at.x, at.y, t.instead, cell, true, alpha * 0.45, opts.reducedMotion);
+      drawTurnArrow(ctx, at.x, at.y, t.dir, cell, t.ok, alpha, opts.reducedMotion, t.instead === null);
+    });
+  }
+
   // Exit hints for the stopped human piece.
   const me = s.pieces[0];
   if (me && me.heading === null && !s.result && game.countdownMs === 0) {
@@ -213,6 +224,70 @@ export function renderBoard(
       drawChevron(ctx, p.x, p.y, d, cell * 0.62, cell * 0.1, THEME.player[0], 0.5);
     }
   }
+}
+
+/** A queued turn at its junction: a ring on the junction and an arrow along the exit, or a crossed arrow if blocked. */
+function drawTurnArrow(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  d: Direction,
+  cell: number,
+  ok: boolean,
+  alpha: number,
+  reducedMotion: boolean,
+  /** A blocked turn where the piece stops: a cross in the ring. */
+  stops = true,
+): void {
+  const color = ok ? THEME.player[0] : THEME.blocked;
+  const { dx, dy } = delta(d);
+  const px = -dy;
+  const py = dx;
+  const w = Math.max(2, cell * 0.09);
+  const start = cell * (ok ? 0.18 : 0.27);
+  // A blocked turn often points at the board's edge: keep it inside its own square.
+  const tip = cell * (ok ? 0.62 : 0.5);
+  const head = cell * 0.2;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (!reducedMotion) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = cell * 0.35;
+  }
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineCap = "round";
+  ctx.lineWidth = Math.max(1.5, cell * 0.06);
+  ctx.beginPath();
+  ctx.arc(x, y, cell * 0.24, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = w;
+  ctx.beginPath();
+  ctx.moveTo(x + dx * start, y + dy * start);
+  ctx.lineTo(x + dx * (tip - head * 0.6), y + dy * (tip - head * 0.6));
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + dx * tip, y + dy * tip);
+  ctx.lineTo(x + dx * (tip - head) + px * head * 0.7, y + dy * (tip - head) + py * head * 0.7);
+  ctx.lineTo(x + dx * (tip - head) - px * head * 0.7, y + dy * (tip - head) - py * head * 0.7);
+  ctx.closePath();
+  ctx.fill();
+  if (!ok && stops) {
+    // A cross in the junction's ring: this turn will not be taken here, the piece stops.
+    const mx = x;
+    const my = y;
+    const k = cell * 0.1;
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = Math.max(2, cell * 0.07);
+    ctx.strokeStyle = "#f4fbff";
+    ctx.beginPath();
+    ctx.moveTo(mx - k, my - k);
+    ctx.lineTo(mx + k, my + k);
+    ctx.moveTo(mx + k, my - k);
+    ctx.lineTo(mx - k, my + k);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawChevron(

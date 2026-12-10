@@ -11,4 +11,6 @@ export const THEME = {
   player: ["#36d6ff", "#ffb13b"] as const,
   playerSoft: ["rgba(54, 214, 255, 0.16)", "rgba(255, 177, 59, 0.16)"] as const,
   playerPath: ["rgba(54, 214, 255, 0.85)", "rgba(255, 177, 59, 0.85)"] as const,
+  /** A queued turn the next junction cannot take (drawn with a cross, so it does not rely on colour alone). */
+  blocked: "#ff5470",
 } as const;

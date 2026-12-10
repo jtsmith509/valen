@@ -13,6 +13,15 @@
 - Engine: experimental `duo@0.1.0`: two 8x8 panels, ten timed plateaus, fortify, dominance 116 of 128.
 - Web: links with two-panel rules fall back to the default rules until the two-panel client exists.
 
+### Your queued turn, shown where it happens
+
+- A turn pressed early is drawn on the junction where it will be tried: a bright blue ring and exit arrow as soon as
+  the game takes the input. If that junction has no path that way, the ring and arrow turn red with a cross: your
+  piece will stop there. Under a two-turn queue the second turn shows, fainter, on the junction after. It replaces the
+  small chevrons beside the piece. A browser-free test checks the drawing's prediction against the engine on 300
+  boards (Codex play-test 1, suggestion 2). Under keep-straight junction rules a turn that cannot be taken shows
+  red without the cross, beside a fainter arrow straight on.
+
 ### Lessons on phones: full-width board, coach sheet (decision 0025)
 
 - Web: on phones the lesson board is full width (369 px at 393 × 659, was about 300) and keeps its size. Below it
