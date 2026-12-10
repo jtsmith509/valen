@@ -60,6 +60,10 @@ export class PracticeRatings {
   private cached: RatingRecord;
   /** The last rated result, by match id, for the result screen. */
   private outcomes = new Map<string, Applied>();
+  /** Matches a reset happened during or after: never rated (Codex review). */
+  private ignored = new Set<string>();
+  /** The match last passed to observe. */
+  private lastSeen: string | null = null;
   /** Forfeits settled since the page loaded that the player has not been told about. */
   forfeit: Applied | null = null;
 
@@ -85,12 +89,14 @@ export class PracticeRatings {
    * a loss, marks this one pending once play starts, and rates it once when it ends.
    */
   observe(match: MatchView): void {
+    this.lastSeen = match.id;
     const pending = this.readPending();
     if (pending && pending.id !== match.id) {
       this.forfeit = this.apply({ ...pending, score: 0, reason: "abandoned" });
       this.store.removeItem(PENDING_KEY);
     }
-    if (unratedReason(match, this.ratedRules) !== null || this.outcomes.has(match.id)) return;
+    if (unratedReason(match, this.ratedRules) !== null || this.outcomes.has(match.id) || this.ignored.has(match.id))
+      return;
     const opponentRating = AI_LEVEL_RATINGS[match.opponent]!;
     if (match.score !== null) {
       this.outcomes.set(
@@ -113,9 +119,14 @@ export class PracticeRatings {
     }
   }
 
-  /** Start the practice record afresh (and drop any pending match without a result). */
+  /**
+   * Start the practice record afresh. The match on screen (finished or not) and any pending match are left out of the
+   * new record, so a result from before the reset is never counted after it.
+   */
   reset(): void {
     this.cached = newRecord(PRACTICE_POOL);
+    if (this.lastSeen !== null) this.ignored.add(this.lastSeen);
+    for (const id of this.outcomes.keys()) this.ignored.add(id);
     this.outcomes.clear();
     this.forfeit = null;
     this.store.removeItem(PENDING_KEY);

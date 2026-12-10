@@ -87,6 +87,28 @@ describe("practice ratings", () => {
     expect(new PracticeRatings(store, RULES).record.games).toBe(0);
   });
 
+  it("do not re-rate the finished match on screen after a reset (Codex review)", () => {
+    const store = memoryStore();
+    const r = new PracticeRatings(store, RULES);
+    r.observe(match({ started: true, score: 0 }));
+    r.reset();
+    r.observe(match({ started: true, score: 0 }));
+    expect(r.record.games).toBe(0);
+  });
+
+  it("leave a match in progress during a reset out of the new record, without a forfeit", () => {
+    const store = memoryStore();
+    const r = new PracticeRatings(store, RULES);
+    r.observe(match({ started: true }));
+    r.reset();
+    r.observe(match({ started: true }));
+    r.observe(match({ started: true, score: 1 }));
+    r.observe(match({ id: "m2" }));
+    expect(r.record.games).toBe(0);
+    r.observe(match({ id: "m2", started: true, score: 1 }));
+    expect(r.record.games).toBe(1);
+  });
+
   it("maps winners to scores", () => {
     expect(scoreOf(0)).toBe(1);
     expect(scoreOf(1)).toBe(0);
