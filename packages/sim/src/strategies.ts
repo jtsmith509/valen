@@ -7,7 +7,8 @@
  * Every strategy is compared with the control on the same seeds against the same opponent (a paired effect), so the
  * number that matters is "what the strategy adds", not the raw score.
  *
- * Run: pnpm sim:strategies [seeds] [--part=main|flood|fortress|all]
+ * Run: pnpm sim:strategies [seeds] [--part=main|boards|flood|fortress|compression|rules|plateaus|all] [--only=key,…]
+ * (--only keeps just the named rulesets in the rules and plateaus parts)
  *   main:     4 conditions: 1 and 2 minute games, with and without the human-limits model (advanced boards).
  *   boards:   1 minute games on each board style (beginner, advanced, expert, hubs), human limits off and on.
  *   compression: controlled compression (play safe when ahead, chaos when behind) and its two halves.
@@ -223,6 +224,11 @@ async function main() {
   const positional = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const n = Number(positional[0] ?? 100);
   const part = process.argv.find((a) => a.startsWith("--part="))?.slice("--part=".length) ?? "main";
+  const only = process.argv
+    .find((a) => a.startsWith("--only="))
+    ?.slice("--only=".length)
+    .split(",");
+  const keep = (keys: string[]) => (only ? keys.filter((k) => only.includes(k)) : keys);
   // Random legal boards, as the game deals them: fixed here so the run is reproducible.
   const seeds = Array.from({ length: n }, (_, i) => deriveSeed(0x57a7, i));
   const ALL = ["control", "scaffold", "countertrap", "flood", "fortress", "fortress-mark"];
@@ -280,7 +286,7 @@ async function main() {
   }
   if (part === "rules" || part === "all") {
     const strategies = [...ALL, "compression"];
-    for (const key of ["micro-fortify@0.1.0", "micro-held@0.1.0", "micro-enclose@0.1.0", "micro-slowraid@0.1.0"])
+    for (const key of keep(["micro-fortify@0.1.0", "micro-held@0.1.0", "micro-enclose@0.1.0", "micro-slowraid@0.1.0"]))
       for (const human of [undefined, HUMAN_LIMITS])
         await runCondition(
           {
@@ -298,7 +304,7 @@ async function main() {
   if (part === "plateaus" || part === "all") {
     // Decision 0022/0021: the ten timed plateaus, without and with fortify (the web default since decision 0021).
     const strategies = [...ALL, "compression"];
-    for (const key of ["micro-ramp@0.3.0", "micro-ramp-fortify@0.1.0"])
+    for (const key of keep(["micro-ramp@0.3.0", "micro-ramp-fortify@0.1.0"]))
       for (const [durationTicks, human] of [
         [3000, undefined],
         [3000, HUMAN_LIMITS],

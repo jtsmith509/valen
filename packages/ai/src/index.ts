@@ -677,7 +677,7 @@ export class ArcadeAi {
         return this.guardedByOpponent.has(c) ? 0 : w * this.enemyFactor(s, c);
       case "fortified":
         // Half the value per pass: the first breaches it, a second pass in the same plan takes it.
-        return w * 0.5;
+        return w * 0.5 * this.enemyFactor(s, c);
     }
   }
 

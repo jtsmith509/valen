@@ -11,7 +11,10 @@
   --part=compression|rules` (the second re-runs every strategy under fortify, time-held, enclosure and slower raids
   with the ramp, simulation only).
 - Result: none of the strategies beats a plain player of the same skill on any board style under the default
-  rules; under fortify, the fortress that marks the opposing piece does (docs/experiments/2026-12-advanced-strategies.md).
+  rules; under fortify, the fortress that marks the opposing piece comes level overall, gaining against the strongest
+  attacker and losing against an equal (docs/experiments/2026-12-advanced-strategies.md).
+- AI fix (Codex review): strategy terms now also apply to fortified enemy squares, so the fortress no longer breaks
+  into fortified ground it never owned; the fortify sims were re-run (`--only=` filter added to `sim:strategies`).
 - Engine/web: new default ruleset `micro-ramp-fortify@0.1.0` (the ten timed plateaus of `micro-ramp@0.3.0` +
   fortified squares) against every opponent; the plateaus without fortify stay in the Rules menu. How to play mentions fortified squares.
   Fortified squares now show a brighter fill and corner marks instead of a frame, so paths and exits stay readable;
