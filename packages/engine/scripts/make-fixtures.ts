@@ -12,7 +12,7 @@ import {
   createMatch,
   createRng,
   Dir,
-  generateBoard,
+  generateMatchBoard,
   MatchRecorder,
   type Replay,
   RULESETS,
@@ -31,7 +31,8 @@ const kept = new Map(pinned.map((p) => [p.key, p]));
 const replays = Object.entries(RULESETS).map(([key, rules], i) => {
   const existing = kept.get(key);
   if (existing) return existing;
-  const board = generateBoard(1000 + i, { complexity: i % 2 ? "expert" : "advanced" });
+  const board = generateMatchBoard(rules, 1000 + i, { complexity: i % 2 ? "expert" : "advanced" });
+  const panels = rules.panels ?? 1;
   const s = createMatch(rules, board);
   const rec = new MatchRecorder(rules, board);
   const rng = createRng(77 + i);
@@ -39,8 +40,10 @@ const replays = Object.entries(RULESETS).map(([key, rules], i) => {
     const inputs: [Command[], Command[]] = [[], []];
     for (const p of [0, 1] as const) {
       const r = rng.next();
-      if (r < 0.04) inputs[p].push({ type: "move", dir: dirs[rng.int(4)] as (typeof dirs)[number] });
-      else if (r < 0.045) inputs[p].push({ type: "stop" });
+      // Single-panel commands carry no slot, so the replays pinned before fields existed are reproduced exactly.
+      const slot = panels > 1 ? { piece: rng.int(panels) } : {};
+      if (r < 0.04) inputs[p].push({ type: "move", dir: dirs[rng.int(4)] as (typeof dirs)[number], ...slot });
+      else if (r < 0.045) inputs[p].push({ type: "stop", ...slot });
     }
     rec.record(s.tick, inputs);
     stepMatch(s, inputs);

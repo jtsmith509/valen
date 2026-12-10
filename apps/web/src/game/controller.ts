@@ -93,7 +93,9 @@ export function randomSeed(): number {
  */
 function buildMatch(requested: MatchSetup): { setup: MatchSetup; rules: ArcadeRules; state: ArcadeState } {
   const setup = { ...requested, difficulty: resolveAiProfileId(requested.difficulty) };
-  const rules = getRuleset(setup.rules) ?? MICRO_RULES_V0_1;
+  const found = getRuleset(setup.rules);
+  // Only one-panel rules are playable here until the two-panel client exists (decision 0024).
+  const rules = found && (found.panels ?? 1) === 1 ? found : MICRO_RULES_V0_1;
   setup.rules = `${rules.id}@${rules.version}`;
   let lastError: unknown;
   for (let k = 0; k < 8; k++) {

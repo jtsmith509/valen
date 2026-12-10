@@ -114,6 +114,11 @@ function readInitialSetup(): MatchSetup {
   const complexity = q.get("board") as BoardComplexity | null;
   const difficulty = q.has("ai") ? resolveAiProfileId(q.get("ai")) : "novice";
   let rules = q.get("rules") ?? (q.get("junctions") === "straight" ? "micro-straight@0.1.0" : null);
+  if (rules !== null && (getRuleset(rules)?.panels ?? 1) !== 1) {
+    // Two-panel rules exist in the engine but the web client does not play them yet (decision 0024).
+    linkNotice = `The link's rules ${rules} need two panels, which this version can't show yet. Playing the default rules.`;
+    rules = null;
+  }
   if (rules !== null && !getRuleset(rules)) {
     // A withdrawn or unknown ruleset is not an explicit choice of other rules: say why, use the opponent default.
     const withdrawn = Object.hasOwn(WITHDRAWN_RULESETS, rules) ? WITHDRAWN_RULESETS[rules] : null;

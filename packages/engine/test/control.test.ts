@@ -187,6 +187,7 @@ describe("time-weighted control (decision 0026)", () => {
     expect(bad({ ...PASS, holdPerSecond: 1, holdCap: 4 })).toThrow(/holdCap/);
     expect(bad({ ...PASS, presencePerSecond: 1 })).toThrow(/presenceRadius/);
     expect(bad(PASS, { fortify: { afterTicks: 100 } })).toThrow(/combined/);
+    expect(bad(PASS, { panels: 2 })).toThrow(/one panel/);
     expect(bad(PASS)).not.toThrow();
   });
 });

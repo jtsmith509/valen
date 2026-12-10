@@ -7,12 +7,14 @@ import {
   type Command,
   canonicalState,
   cellCount,
+  combinePanels,
   compatibilityProblems,
   createMatch as createMatchStrict,
   Dir,
   type Direction,
   dominanceCellsFor,
   generateBoard,
+  generateMatchBoard,
   MICRO_ANTISNOWBALL_RULES_V0_1,
   MICRO_FORTIFY_RULES_V0_1,
   MICRO_RAMP_RULES_V0_1,
@@ -224,7 +226,7 @@ describe("collision resolution (spec 7.9)", () => {
 });
 
 /** Rotate a command by 180 degrees (stop and resign are orientation-free). */
-const mirrorCmd = (c: Command): Command => (c.type === "move" ? move(rotate180(c.dir)) : c);
+const mirrorCmd = (c: Command): Command => (c.type === "move" ? { ...c, dir: rotate180(c.dir) } : c);
 const rotH = (d: Direction | null) => (d === null ? null : rotate180(d));
 const swapP = <T extends number | null>(p: T): T => (p === null ? p : ((1 - p) as T));
 
@@ -237,16 +239,17 @@ function expectMirrored(a: ArcadeState, b: ArcadeState) {
     throw new Error(`mirror mismatch at tick ${a.tick}: ${what}`);
   };
   if (a.tick !== b.tick) fail("tick");
-  for (const p of [0, 1] as const) {
+  for (let p = 0; p < a.pieces.length; p++) {
     const pa = a.pieces[p]!;
-    const pb = b.pieces[1 - p]!;
+    const pb = b.pieces[p ^ 1]!;
     if (pb.cell !== rotateCell180(a.board, pa.cell)) fail(`piece ${p} cell`);
     if (pb.heading !== rotH(pa.heading)) fail(`piece ${p} heading`);
     if (pb.progress !== pa.progress) fail(`piece ${p} progress`);
     if (pb.buffered !== rotH(pa.buffered)) fail(`piece ${p} buffered`);
     if (pb.queued !== rotH(pa.queued)) fail(`piece ${p} queued`);
     if (pb.grace !== pa.grace) fail(`piece ${p} grace`);
-    if (JSON.stringify(a.stats[p]) !== JSON.stringify(b.stats[1 - p])) fail(`stats ${p}`);
+    const owner = pa.owner;
+    if (JSON.stringify(a.stats[owner]) !== JSON.stringify(b.stats[1 - owner])) fail(`stats ${owner}`);
     if (a.counts[p] !== b.counts[1 - p]) fail(`counts ${p}`);
   }
   for (let c = 0; c < a.owner.length; c++) {
@@ -352,16 +355,23 @@ describe("mirrored fairness (property)", () => {
   });
   it.each(Object.keys(RULESETS))("holds under %s on generated and open boards", (key) => {
     const rules = RULESETS[key] as ArcadeRules;
+    const panels = rules.panels ?? 1;
+    const open = fullGrid(8, 8, [0, 63]);
+    // On a field, each command steers the piece in a slot chosen from its tick, so every piece gets commands.
+    const withSlots = (sch: Schedule): Schedule =>
+      panels === 1
+        ? sch
+        : sch.map(({ at, cmd }) => ({ at, cmd: cmd.type === "resign" ? cmd : { ...cmd, piece: at % panels } }));
     fc.assert(
       fc.property(
         fc.oneof(
-          fc.integer({ min: 0, max: 100000 }).map((seed) => generateBoard(seed)),
-          fc.constant(fullGrid(8, 8, [0, 63])),
+          fc.integer({ min: 0, max: 100000 }).map((seed) => generateMatchBoard(rules, seed)),
+          fc.constant(panels === 1 ? open : combinePanels(Array(panels).fill(open), 0, "test")),
         ),
         busySchedule,
         busySchedule,
         (board, s0, s1) => {
-          playMirroredPair(rules, board, s0, s1, 1000);
+          playMirroredPair(rules, board, withSlots(s0), withSlots(s1), 1000);
         },
       ),
       { numRuns: 25 },
