@@ -118,11 +118,29 @@ async function runCondition(c: Condition, seeds: number[], out: string[]) {
       `sides swapped: ${all.length.toLocaleString()} games in ${((Date.now() - started) / 1000).toFixed(0)} s. ` +
       `Human-limits model: ${c.human ? "on" : "off"}${sh !== c.human ? " (strategy players: different limits, see below)" : ""}.`,
   );
+  // Speeds come from the ruleset: the first plateau at standard speed (120 ms per square) and at its top speed.
   const plateaus = all.map((g) => g.plateau ?? 0);
-  const fullSpeed = plateaus.filter((p) => p >= 4).length / plateaus.length;
+  const steps = rules.plateauTraversalTicks ?? [rules.traversalTicks];
+  const roman = (i: number) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][i] ?? String(i + 1);
+  const reached = (ticks: number) => {
+    const at = steps.findIndex((t) => t <= ticks);
+    return at < 0 ? null : { at, share: plateaus.filter((p) => p >= at).length / plateaus.length };
+  };
+  const std = reached(6);
+  const top = reached(Math.min(...steps));
+  const ms = (at: number) => (steps[at] ?? 0) * rules.tickMs;
+  const speeds =
+    std && top && std.at === top.at
+      ? `Games that reached full speed (plateau ${roman(std.at)}, ${ms(std.at)} ms per square) before ending: ${pct(std.share)}`
+      : [
+          std &&
+            `Games that reached standard speed (plateau ${roman(std.at)}, ${ms(std.at)} ms per square): ${pct(std.share)}`,
+          top && `top speed (plateau ${roman(top.at)}, ${ms(top.at)} ms per square): ${pct(top.share)}`,
+        ]
+          .filter(Boolean)
+          .join("; ");
   out.push(
-    `Games that reached full speed (plateau V) before ending: ${pct(fullSpeed)}. ` +
-      `Ended by dominance: ${pct(all.filter((g) => g.reason === "dominance").length / all.length)}.`,
+    `${speeds}. ` + `Ended by dominance: ${pct(all.filter((g) => g.reason === "dominance").length / all.length)}.`,
   );
   if (c.human) {
     const loads = all.flatMap((g) => [g.loadA, g.loadB]).filter((x) => x !== undefined);

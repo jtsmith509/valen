@@ -29,7 +29,7 @@ export type TerritoryRule =
   | { readonly kind: "enclosure"; readonly maxCells: number; readonly takesEnemy: boolean };
 
 /**
- * Time-weighted control (decision 0024, experimental). Each owned square has a strength, in passes. Claiming a square
+ * Time-weighted control (decision 0026, experimental). Each owned square has a strength, in passes. Claiming a square
  * gives it strength 1. Passing your own square again adds 1 (up to `cap`): a lock. An opposing pass removes 1, and
  * takes the square when that leaves nothing (strength 0), so a square of strength 2 takes two passes. Strength drifts
  * toward a rest level over time, so early control loses its value: a lock fades down at `fadePerSecond`, and damage
@@ -318,7 +318,7 @@ export const MICRO_RAMP_FORTIFY_RULES_V0_1 = experimental(
 /**
  * Time-weighted control (Josh, 2026-12-10: "control of a square is based not only on did you pass it most recently,
  * but a time-weighted control score … you could spend a bunch of time locking down certain squares securely, or do
- * quick passes … a decay function where early control loses its value over time"). Decision 0024. All three use the
+ * quick passes … a decay function where early control loses its value over time"). Decision 0026. All three use the
  * default speed curve (micro-ramp@0.3.0, ten timed plateaus) and locks fade by one pass every 5 s.
  * - pass: strength comes only from passes. Passing your own square again locks it one pass deeper (up to 3).
  * - hold: as pass, and a held square builds to strength 2 by itself in 2 s (like fortify, but gradual, and damage

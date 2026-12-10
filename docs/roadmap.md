@@ -8,7 +8,7 @@ not a requirement to build everything at once. Each milestone must leave `main` 
 | 0 | Repository, architecture, canonical docs, testing infrastructure | Done |
 | 1 | One-panel Arcade proof of concept (8×8, 1 piece each, AI, playable renderer) | Done, awaiting playtest |
 | 2 | Arcade depth and balancing: stronger AI, route planning, collision tuning, scoring experiments (model B), simulation harness, playtest tools | Next |
-| 3 | Full-size Arcade: three panels, gateways, multiple pieces, plateau unlocks, experimental capture, full presentation | |
+| 3 | Full-size Arcade: three panels, gateways, multiple pieces, plateau unlocks, experimental capture, full presentation | Planned: two panels first ([plan](plans/2026-12-multi-panel-arcade.md)) |
 | 4 | Standard: turn-based three-panel ruleset, meaningful actions (rotation validated or omitted), control meters, strong AI, replay | |
 | 5 | Product experience: navigation, onboarding, tutorials, puzzles, solo progression, coach analysis, profiles, accessibility, tablet/mobile | |
 | 6 | Multiplayer: accounts, private/casual/ranked matches, reconnect, correspondence, spectating, integrity | |

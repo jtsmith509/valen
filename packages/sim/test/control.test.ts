@@ -5,7 +5,7 @@ import { playPairing } from "../src/index.js";
 
 const strategy = (id: string) => ({ id, profile: STRATEGY_PROFILES.find((p) => p.id === id) as never });
 
-describe("time-weighted control in play (decision 0024)", () => {
+describe("time-weighted control in play (decision 0026)", () => {
   const rules = getRuleset("micro-control-pass@0.1.0");
   const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   const ownPasses = (id: string) =>

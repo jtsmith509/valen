@@ -743,7 +743,7 @@ function fnv1a64(text: string): string {
 }
 
 /**
- * Time-weighted control (decision 0024): one pass of strength in fixed point, so the simulation stays in exact
+ * Time-weighted control (decision 0026): one pass of strength in fixed point, so the simulation stays in exact
  * integer arithmetic.
  */
 export const CONTROL_UNIT = 1000;

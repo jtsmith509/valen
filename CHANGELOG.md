@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Time-weighted control experiment (decision 0024)
+### Time-weighted control experiment (decision 0026)
 
 - Engine: optional `control` ruleset field: each owned square has a strength in passes (own passes lock it deeper,
   opposing passes wear it down, locks fade and damage heals over time); `controlStrength`, `controlPassesToTake`.
@@ -27,10 +27,25 @@
 - AI fix (Codex review): strategy terms now also apply to fortified enemy squares, so the fortress no longer breaks
   into fortified ground it never owned; the fortify sims were re-run (`--only=` filter added to `sim:strategies`).
   Squares won by enclosure now count as the fortress's own, so it repairs them too; enclosure sims re-run.
+  The strategy reports take speed thresholds from the ruleset (standard and top speed under the ten plateaus).
 - Engine/web: new default ruleset `micro-ramp-fortify@0.1.0` (the ten timed plateaus of `micro-ramp@0.3.0` +
   fortified squares) against every opponent; the plateaus without fortify stay in the Rules menu. How to play mentions fortified squares.
   Fortified squares now show a brighter fill and corner marks instead of a frame, so paths and exits stay readable;
   a stopped piece's exit arrows are larger and brighter.
+
+### Lessons on phones: full-width board, coach sheet (decision 0025)
+
+- Web: on phones the lesson board is full width (369 px at 393 × 659, was about 300) and keeps its size. Below it
+  are the title, the task and "Your turn"; "More from the coach" opens the intro, Hint and the coach's numbers as a
+  sheet over the lower board.
+- Web: Hold or Stop, Play live, Start over and Skip are one compact row on every layout; touch screens drop the key
+  names. The coach's legend says "Dashed blue".
+
+### Plan: multi-panel Arcade, two panels first
+
+- Docs: `docs/plans/2026-12-multi-panel-arcade.md` proposes Milestone 3 in steps: two panels with one piece (and
+  one hand) each, an attention model for the AI, sims and an early prototype, and three panels only later as three
+  panels with two pieces and gateways. Nothing built yet.
 
 ### Match screen design pass (decision 0023)
 

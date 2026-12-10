@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Time-weighted control (decision 0024): does a control strength per square, built by passes (and by time held or
+ * Time-weighted control (decision 0026): does a control strength per square, built by passes (and by time held or
  * time nearby) and fading over time, make deep lockdown and quick passes into real choices?
  *
  * Compared under five rulesets, all on the default speed curve (micro-ramp@0.3.0, ten timed plateaus):

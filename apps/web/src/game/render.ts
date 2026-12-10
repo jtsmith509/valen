@@ -338,7 +338,7 @@ function drawSquareState(
 }
 
 /**
- * Time-weighted control (decision 0024), drawn in the corners so the paths through the middle stay clear:
+ * Time-weighted control (decision 0026), drawn in the corners so the paths through the middle stay clear:
  * - a lock (strength above 1): a wedge in the owner's colour in the top-left corner for the second pass and the
  *   bottom-right for the third; each wedge grows with its share of a pass, so a fading lock visibly shrinks;
  * - damage (strength below 1, after an opposing pass on a locked square): wedges in the attacker's colour in the

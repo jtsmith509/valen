@@ -37,7 +37,7 @@ it most recently, but a time-weighted control score. That means you could spend 
 certain squares securely, or do quick passes. Recently can mean something, and maybe there can be a decay function
 where early control loses its value over time."
 
-## The rule (decision 0024)
+## The rule (decision 0026)
 
 Each owned square has a **strength**, counted in passes:
 

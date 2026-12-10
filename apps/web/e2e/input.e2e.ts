@@ -246,44 +246,66 @@ async function run(browser: Browser) {
     }
     await page.close();
   }
-  // With the coach's numbers open on a phone, the lesson text scrolls inside its own column: the board stays
-  // whole and on screen, and the last button can still be reached.
-  // Play-test (Codex, 2026-12-09): with the hint open too, the board keeps a playable size and Start over / Skip
-  // stay on screen without scrolling the text.
+  // Phones (decision 0025): the lesson board is full width within the margins and stays that size. Below it the
+  // coach's key lines (title, task, your turn) and the step buttons are on screen; the rest of the coach (intro,
+  // the coach's numbers, Hint) opens as a sheet over the lower board and closes again.
   for (const [w, h] of [
+    [393, 659],
     [375, 667],
     [390, 844],
+    [320, 568],
   ] as const) {
-    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
     await page.goto(`${url("micro@0.1.0")}&view=lessons`);
     await page.waitForTimeout(800);
     await page.getByRole("button", { name: "Attack and defence" }).click();
     await page.waitForTimeout(2500);
+    const measure = () =>
+      page.evaluate(() => {
+        const c = document.querySelector("canvas.board")?.getBoundingClientRect();
+        const task = document.querySelector(".coach .task")?.getBoundingClientRect();
+        const b = [...document.querySelectorAll("button")]
+          .find((x) => x.textContent === "Skip")
+          ?.getBoundingClientRect();
+        const sheet = document.querySelector(".coach-panel.open")?.getBoundingClientRect();
+        return {
+          scroll: document.scrollingElement?.scrollHeight ?? 0,
+          inner: window.innerHeight,
+          board: Math.round(c?.width ?? 0),
+          boardTop: Math.round(c?.top ?? -1),
+          boardBottom: Math.round(c?.bottom ?? 1e9),
+          taskTop: Math.round(task?.top ?? -1),
+          taskBottom: Math.round(task?.bottom ?? 1e9),
+          skipBottom: Math.round(b?.bottom ?? 1e9),
+          sheetTop: Math.round(sheet?.top ?? -1),
+          sheetBottom: Math.round(sheet?.bottom ?? 1e9),
+        };
+      });
+    const closed = await measure();
+    check(
+      closed.scroll <= closed.inner + 1 &&
+        closed.board >= w - 32 &&
+        closed.boardTop >= 0 &&
+        closed.taskTop >= closed.boardBottom &&
+        closed.taskBottom <= closed.inner &&
+        closed.skipBottom <= closed.inner,
+      `${w}x${h} lesson: full-width board, then the task and the buttons, all on screen (${JSON.stringify(closed)})`,
+    );
+    await page.getByRole("button", { name: "More from the coach" }).click();
     await page.getByRole("button", { name: "Show the coach's numbers" }).click();
     await page.getByRole("button", { name: "Hint (H)" }).click();
     await page.waitForTimeout(300);
-    const fit = await page.evaluate(() => {
-      const c = document.querySelector("canvas.board")?.getBoundingClientRect();
-      const b = [...document.querySelectorAll("button")].find((x) => x.textContent === "Skip")?.getBoundingClientRect();
-      return {
-        scroll: document.scrollingElement?.scrollHeight ?? 0,
-        inner: window.innerHeight,
-        boardTop: c?.top ?? -1,
-        boardBottom: c?.bottom ?? 1e9,
-        boardHeight: c?.height ?? 0,
-        skipTop: b?.top ?? -1,
-        skipBottom: b?.bottom ?? 1e9,
-      };
-    });
+    const open = await measure();
     check(
-      fit.scroll <= fit.inner + 1 &&
-        fit.boardTop >= 0 &&
-        fit.boardBottom <= fit.inner + 1 &&
-        fit.boardHeight >= 240 &&
-        fit.skipBottom <= fit.boardTop + 1 &&
-        fit.skipTop >= 0,
-      `${w}x${h} coach's numbers and hint open: board whole and on screen, buttons on screen (${JSON.stringify(fit)})`,
+      (await page.locator(".coach .options").count()) === 1 &&
+        open.board === closed.board &&
+        open.sheetTop > open.boardTop &&
+        open.sheetBottom <= open.inner + 1 &&
+        open.scroll <= open.inner + 1,
+      `${w}x${h} lesson: the coach sheet opens over the lower board without shrinking it (${JSON.stringify(open)})`,
     );
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    check((await page.locator(".coach-panel.open").count()) === 0, `${w}x${h} lesson: Close puts the sheet away`);
     await page.close();
   }
 
@@ -500,7 +522,14 @@ async function run(browser: Browser) {
     const back = page.getByRole("button", { name: "Back to the match" });
     check((await back.count()) === 1, "How to play offers Back to the match while a match is under way");
     await back.click();
-    check((await page.locator(".time").textContent()) === before, `the match is kept (clock ${before})`);
+    // The clock can tick once between reading it and the click that pauses the match; a new match would read 1:00.
+    const secs = (t: string | null) => {
+      const [m, sec] = (t ?? "").split(":").map(Number);
+      return (m ?? 0) * 60 + (sec ?? 0);
+    };
+    const after = await page.locator(".time").textContent();
+    const kept = secs(before) - secs(after);
+    check(kept === 0 || kept === 1, `the match is kept (clock ${before}, then ${after})`);
     check((await page.locator(".overlay .title", { hasText: "Paused" }).count()) === 1, "the match waits, paused");
     await menu(page, "Time").selectOption("3600");
     await page.getByRole("button", { name: "How to play" }).click();

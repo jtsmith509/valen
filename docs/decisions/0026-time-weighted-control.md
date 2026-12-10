@@ -1,4 +1,4 @@
-# 0024: Time-weighted control as an experiment (not adopted)
+# 0026: Time-weighted control as an experiment (not adopted)
 
 Date: 2026-12-10. Status: experimental; not the default.
 
