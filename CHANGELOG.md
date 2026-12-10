@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Time-weighted control experiment (decision 0023)
+
+- Engine: optional `control` ruleset field: each owned square has a strength in passes (own passes lock it deeper,
+  opposing passes wear it down, locks fade and damage heals over time); `controlStrength`, `controlPassesToTake`.
+  Experimental rulesets `micro-control-pass`, `micro-control-hold`, `micro-control-presence` (@0.1.0), all on the
+  ten timed plateaus.
+- AI: plans with lock strength; experiment-only `lockWeight` / `lockThreatened` terms and `lockdown` players.
+- Sim: `pnpm sim:control`; capture, breach and own-pass counts per game.
+- Web: locks and damage drawn as corner wedges that keep paths clear; rule text in the help footer.
+- Result: no version makes lockdown or quick passes a clear choice (docs/experiments/2026-12-time-weighted-control.md).
+
 ### Ten timed plateaus (decision 0022)
 
 - Engine: optional `timedPlateaus` ruleset field: plateaus follow the match clock (each a tenth of a timed game,

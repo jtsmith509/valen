@@ -1,6 +1,6 @@
 import { autoContinue, type Board, cellCount, distancesFrom, exits, step as pathStep } from "./board.js";
 import { type Direction, opposite } from "./directions.js";
-import { type ArcadeRules, type JunctionDefault, plateauIndex } from "./rules.js";
+import { type ArcadeRules, type ControlRule, type JunctionDefault, plateauIndex } from "./rules.js";
 import { enclosedCells, unsuppliedCells } from "./territory.js";
 
 /** 0 = Blue, 1 = Amber. */
@@ -83,6 +83,11 @@ export interface ArcadeState {
   dominance: { player: PlayerId | null; ticks: number };
   /** Square-ticks held so far (each tick adds each player's square count). Used by "held" scoring. */
   held: [number, number];
+  /**
+   * Time-weighted control rules: each owned cell's strength in fixed point (`CONTROL_UNIT` = one pass); 0 when
+   * neutral. Unused (all 0) under other rules.
+   */
+  strength: number[];
   result: MatchResult | null;
   /** Events produced by the most recent tick (for presentation only). */
   events: GameEvent[];
@@ -111,6 +116,7 @@ export function compatibilityProblems(rules: ArcadeRules, board: Board): string[
   if (!nonNegInt(rules.guardRadius)) problems.push("guardRadius must be a non-negative integer");
   if (rules.fortify !== undefined && !posInt(rules.fortify.afterTicks))
     problems.push("fortify.afterTicks must be a positive integer");
+  if (rules.control !== undefined) problems.push(...controlProblems(rules));
   if (rules.turnQueue !== undefined && rules.turnQueue !== 1 && rules.turnQueue !== 2)
     problems.push("turnQueue must be 1 or 2");
   const tp = rules.timedPlateaus;
@@ -170,6 +176,7 @@ export function createMatch(rules: ArcadeRules, board: Board, options: MatchOpti
     stats: [emptyStats(), emptyStats()],
     dominance: { player: null, ticks: 0 },
     held: [0, 0],
+    strength: owner.map((o) => (rules.control && o !== NEUTRAL ? CONTROL_UNIT : 0)),
     result: null,
     events: [],
   };
@@ -189,6 +196,7 @@ export function cloneState(s: ArcadeState): ArcadeState {
     stats: [{ ...s.stats[0] }, { ...s.stats[1] }],
     dominance: { ...s.dominance },
     held: [s.held[0], s.held[1]],
+    strength: [...s.strength],
     events: [...s.events],
   };
 }
@@ -412,6 +420,7 @@ export function stepMatch(s: ArcadeState, inputs: readonly [readonly Command[], 
   }
 
   applyTerritory(s);
+  if (s.rules.control) updateControl(s, s.rules.control);
   if (s.rules.scoring === "held") {
     s.held[0] += s.counts[0];
     s.held[1] += s.counts[1];
@@ -547,6 +556,13 @@ export type SquareStatus =
 export function squareStatus(s: ArcadeState, player: PlayerId, cell: number, atTick = s.tick): SquareStatus {
   const o = s.owner[cell] as number;
   if (o === NEUTRAL) return "neutral";
+  if (s.rules.control) {
+    // Time-weighted control: "fortified" = it takes two or more passes; "breached" = the other side has some control.
+    const damaged = (s.strength[cell] as number) < CONTROL_UNIT;
+    if (o === player) return damaged ? "breached-by-enemy" : "own";
+    if (controlPassesToTake(s, player, cell, atTick) >= 2) return "fortified";
+    return damaged ? "breached-by-me" : "enemy";
+  }
   if (o === player) return s.breach[cell] === NEUTRAL ? "own" : "breached-by-enemy";
   const age = atTick - (s.claimedAt[cell] as number);
   if (s.rules.shieldTicks !== undefined && age < s.rules.shieldTicks) return "shielded";
@@ -563,6 +579,10 @@ export function shieldTicksLeft(s: ArcadeState, cell: number): number {
 
 /** Apply the effect of `player` entering `cell` (spec 7.5 plus experimental anti-snowball rules). */
 function claimSquare(s: ArcadeState, player: PlayerId, cell: number): void {
+  if (s.rules.control) {
+    controlPass(s, s.rules.control, player, cell);
+    return;
+  }
   const previous = s.owner[cell] as number;
   if (previous === player) {
     if (s.breach[cell] !== NEUTRAL) {
@@ -670,6 +690,7 @@ export function canonicalState(s: ArcadeState): string {
     ...(r.territory ? [`terr${JSON.stringify(r.territory)}`] : []),
     ...(r.guardRadius ? [`guard${r.guardRadius}${r.guardWhileStopped ? "still" : ""}`] : []),
     ...(r.scoring === "held" ? [`held${s.held[0]},${s.held[1]}`] : []),
+    ...(r.control ? [`ctl${JSON.stringify(r.control)}`] : []),
   ].join("/");
   const board = `${s.board.width}x${s.board.height}:${s.board.masks.map((m) => m.toString(16)).join("")}:${s.board.starts.join(",")}`;
   const pcs = s.pieces.map(
@@ -696,6 +717,7 @@ export function canonicalState(s: ArcadeState): string {
     ...(s.rules.territory
       ? [`${s.provisional.map((p) => p + 1).join("")}.${s.prevOwner.map((p) => p + 1).join("")}.${s.cutAt.join(",")}`]
       : []),
+    ...(s.rules.control ? [s.strength.join(",")] : []),
   ].join(";");
 }
 
@@ -718,4 +740,128 @@ function fnv1a64(text: string): string {
     b = (b ^ (b >>> 15)) >>> 0;
   }
   return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+
+/**
+ * Time-weighted control (decision 0023): one pass of strength in fixed point, so the simulation stays in exact
+ * integer arithmetic.
+ */
+export const CONTROL_UNIT = 1000;
+
+function controlProblems(rules: ArcadeRules): string[] {
+  const c = rules.control as ControlRule;
+  const out: string[] = [];
+  const pos = (x: number | undefined) => x !== undefined && Number.isFinite(x) && x > 0;
+  if (!(Number.isInteger(c.cap) && c.cap >= 1 && c.cap <= 8)) out.push("control.cap must be an integer from 1 to 8");
+  if (!pos(c.fadePerSecond)) out.push("control.fadePerSecond must be positive");
+  if (c.holdPerSecond !== undefined && !(pos(c.holdPerSecond) && pos(c.holdCap) && (c.holdCap as number) <= c.cap))
+    out.push("control.holdPerSecond needs a positive holdCap up to cap");
+  if (
+    c.presencePerSecond !== undefined &&
+    !(pos(c.presencePerSecond) && Number.isInteger(c.presenceRadius) && (c.presenceRadius as number) >= 0)
+  )
+    out.push("control.presencePerSecond needs a non-negative integer presenceRadius");
+  if (rules.fortify || rules.shieldTicks || rules.territory || rules.guardRadius)
+    out.push("control cannot be combined with fortify, shields, territory rules or guard zones");
+  return out;
+}
+
+/** A rate in passes per second as fixed-point strength per tick. */
+const perTick = (perSecond: number | undefined, tickMs: number): number =>
+  perSecond === undefined ? 0 : Math.round((CONTROL_UNIT * perSecond * tickMs) / 1000);
+
+/** The strength a square drifts to with nothing else happening (fixed point), and how fast it climbs there. */
+export function controlRest(c: ControlRule): { level: number; risePerSecond: number } {
+  return c.holdPerSecond !== undefined
+    ? { level: Math.round((c.holdCap as number) * CONTROL_UNIT), risePerSecond: c.holdPerSecond }
+    : { level: CONTROL_UNIT, risePerSecond: c.fadePerSecond };
+}
+
+/** A piece of `player` enters `cell`: a lock on its own square, one pass of damage on the opponent's. */
+function controlPass(s: ArcadeState, c: ControlRule, player: PlayerId, cell: number): void {
+  const previous = s.owner[cell] as number;
+  const m = s.strength[cell] as number;
+  if (previous === player) {
+    s.strength[cell] = Math.min(c.cap * CONTROL_UNIT, m + CONTROL_UNIT);
+    if (m < CONTROL_UNIT) s.events.push({ type: "repair", cell, player });
+    return;
+  }
+  if (previous !== NEUTRAL && m > CONTROL_UNIT) {
+    s.strength[cell] = m - CONTROL_UNIT;
+    s.events.push({ type: "breach", cell, player });
+    return;
+  }
+  if (previous !== NEUTRAL) s.counts[previous as PlayerId]--;
+  s.owner[cell] = player;
+  s.strength[cell] = CONTROL_UNIT;
+  s.claimedAt[cell] = s.tick;
+  s.counts[player]++;
+  s.events.push({ type: "claim", cell, player, previous });
+}
+
+/** End of tick: every owned square drifts toward rest, then presence builds squares near each piece. */
+function updateControl(s: ArcadeState, c: ControlRule): void {
+  const rest = controlRest(c);
+  const fall = perTick(c.fadePerSecond, s.rules.tickMs);
+  const rise = perTick(rest.risePerSecond, s.rules.tickMs);
+  for (let i = 0; i < s.strength.length; i++) {
+    if (s.owner[i] === NEUTRAL) continue;
+    const m = s.strength[i] as number;
+    if (m > rest.level) s.strength[i] = Math.max(rest.level, m - fall);
+    else if (m < rest.level) s.strength[i] = Math.min(rest.level, m + rise);
+  }
+  const presence = perTick(c.presencePerSecond, s.rules.tickMs);
+  if (presence > 0) {
+    const cap = c.cap * CONTROL_UNIT;
+    const r = c.presenceRadius ?? 0;
+    // Both pieces' squares are disjoint (each only builds its own), so the order of players cannot matter.
+    for (const p of [0, 1] as const)
+      for (const i of cellsWithin(s.board, pieceOf(s, p).cell, r)) {
+        if (s.owner[i] !== p) continue;
+        s.strength[i] = Math.min(cap, (s.strength[i] as number) + presence);
+      }
+  }
+}
+
+/** A square's strength in passes (0 when neutral or when control rules are off). */
+export function controlStrength(s: ArcadeState, cell: number): number {
+  return (s.strength[cell] as number) / CONTROL_UNIT;
+}
+
+/**
+ * Passes in a row `player` needs to own `cell` (0 if it already does), judged at `atTick` if only the drift toward
+ * rest happens in between (an estimate for planning: presence is ignored). 1 under rules without time-weighted control.
+ */
+export function controlPassesToTake(s: ArcadeState, player: PlayerId, cell: number, atTick = s.tick): number {
+  const o = s.owner[cell] as number;
+  if (o === player) return 0;
+  const c = s.rules.control;
+  if (!c || o === NEUTRAL) return 1;
+  const rest = controlRest(c);
+  const dt = Math.max(0, atTick - s.tick);
+  const m = s.strength[cell] as number;
+  const later =
+    m > rest.level
+      ? Math.max(rest.level, m - dt * perTick(c.fadePerSecond, s.rules.tickMs))
+      : Math.min(rest.level, m + dt * perTick(rest.risePerSecond, s.rules.tickMs));
+  return Math.max(1, Math.ceil(later / CONTROL_UNIT));
+}
+
+/** Cells within `r` path steps of `from` (itself included), by breadth-first search cut off at `r`. */
+function cellsWithin(b: Board, from: number, r: number): number[] {
+  const seen = [from];
+  let frontier = [from];
+  for (let k = 0; k < r; k++) {
+    const next: number[] = [];
+    for (const c of frontier)
+      for (const d of exits(b, c)) {
+        const n = pathStep(b, c, d);
+        if (n >= 0 && !seen.includes(n)) {
+          seen.push(n);
+          next.push(n);
+        }
+      }
+    frontier = next;
+  }
+  return seen;
 }

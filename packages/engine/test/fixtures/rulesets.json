@@ -893,5 +893,132 @@
     ],
     "scoring": "held",
     "guardRadius": 2
+  },
+  "micro-control-pass@0.1.0": {
+    "id": "micro-control-pass",
+    "version": "0.1.0",
+    "name": "Control strength from passes, fading (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 15,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      15,
+      13,
+      11,
+      9,
+      8,
+      7,
+      6,
+      5,
+      4,
+      3
+    ],
+    "timedPlateaus": {
+      "count": 10,
+      "untimedTicks": 18000
+    },
+    "control": {
+      "cap": 3,
+      "fadePerSecond": 0.2
+    }
+  },
+  "micro-control-hold@0.1.0": {
+    "id": "micro-control-hold",
+    "version": "0.1.0",
+    "name": "Control strength from passes and time held (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 15,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      15,
+      13,
+      11,
+      9,
+      8,
+      7,
+      6,
+      5,
+      4,
+      3
+    ],
+    "timedPlateaus": {
+      "count": 10,
+      "untimedTicks": 18000
+    },
+    "control": {
+      "cap": 3,
+      "fadePerSecond": 0.2,
+      "holdPerSecond": 0.5,
+      "holdCap": 2
+    }
+  },
+  "micro-control-presence@0.1.0": {
+    "id": "micro-control-presence",
+    "version": "0.1.0",
+    "name": "Control strength from passes and time nearby (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 15,
+    "durationTicks": 6000,
+    "dominanceCells": 58,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      15,
+      13,
+      11,
+      9,
+      8,
+      7,
+      6,
+      5,
+      4,
+      3
+    ],
+    "timedPlateaus": {
+      "count": 10,
+      "untimedTicks": 18000
+    },
+    "control": {
+      "cap": 3,
+      "fadePerSecond": 0.2,
+      "presencePerSecond": 1,
+      "presenceRadius": 1
+    }
   }
 }

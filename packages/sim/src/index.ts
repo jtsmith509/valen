@@ -69,6 +69,11 @@ export interface GameRecord {
    * "both" when both were first cut on the same tick.
    */
   readonly firstCut: "a" | "b" | "both" | null;
+  /**
+   * Squares each competitor took from the other, opposing passes that only weakened a square (breaches), and
+   * passes over its own squares (locks under time-weighted control).
+   */
+  readonly flow?: { captures: [number, number]; breaches: [number, number]; ownPasses: [number, number] };
   /** Plateau index (0 = I) reached when the game ended. */
   readonly plateau?: number;
   /** Human-limits model (decision 0021): decisions, misclicks and mean extra latency in ticks per decision. */
@@ -114,16 +119,29 @@ export function playGame(
   const halfTick = Math.floor((s.durationTicks ?? maxTicks) / 2);
   let half: readonly number[] | null = null;
   let firstCut: "0" | "1" | "both" | null = null;
+  const captures = [0, 0];
+  const breaches = [0, 0];
+  const ownPasses = [0, 0];
   while (!s.result && s.tick < maxTicks) {
     if (s.tick === halfTick) half = [...s.counts];
     const queuedBefore = s.pieces.map((p) => p.queued);
+    const cellsBefore = s.pieces.map((p) => p.cell);
+    const ownerBefore = s.pieces.map((p) => s.owner[p.cell] as number);
     stepMatch(s, [ai0.think(s), ai1.think(s)] as [Command[], Command[]]);
     for (const piece of missedDecisions(s.board, s.events)) stops[piece] = (stops[piece] as number) + 1;
     s.pieces.forEach((p, i) => {
       if (p.queued !== null && p.queued !== queuedBefore[i]) second[i] = (second[i] as number) + 1;
     });
+    s.pieces.forEach((p, i) => {
+      if (p.cell !== cellsBefore[i] && ownerBefore[i] !== undefined && s.claimedAt[p.cell] !== s.tick - 1) {
+        // Entered a square it already owned (no claim this tick).
+        if (s.owner[p.cell] === p.owner) ownPasses[p.owner] = (ownPasses[p.owner] as number) + 1;
+      }
+    });
     const cutThisTick = new Set<number>();
     for (const e of s.events) {
+      if (e.type === "claim" && e.previous === 1 - e.player) captures[e.player] = (captures[e.player] as number) + 1;
+      if (e.type === "breach") breaches[e.player] = (breaches[e.player] as number) + 1;
       if (e.type === "cut") {
         cutLoss[e.player] = (cutLoss[e.player] as number) + 1;
         cutThisTick.add(e.player);
@@ -169,6 +187,11 @@ export function playGame(
     reachedHalf,
     firstCut: firstCut === null || firstCut === "both" ? firstCut : Number(firstCut) === aSide ? "a" : "b",
     plateau: plateau(s),
+    flow: {
+      captures: [captures[aSide] as number, captures[1 - aSide] as number],
+      breaches: [breaches[aSide] as number, breaches[1 - aSide] as number],
+      ownPasses: [ownPasses[aSide] as number, ownPasses[1 - aSide] as number],
+    },
     ...(loads[aSide] ? { loadA: loads[aSide] } : {}),
     ...(loads[1 - aSide] ? { loadB: loads[1 - aSide] } : {}),
   };
