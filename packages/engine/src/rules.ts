@@ -284,6 +284,22 @@ export const MICRO_RAMP_RULES_V0_3 = experimental(
   "0.3.0",
 );
 /**
+ * The ten timed plateaus of micro-ramp@0.3.0 with fortified squares (decision 0021): held ground takes two passes
+ * to capture, which lets repairing and marking pay against a stronger attacker. Josh tried it and made it the web
+ * app's default (2026-12-09).
+ */
+export const MICRO_RAMP_FORTIFY_RULES_V0_1 = experimental(
+  "micro-ramp-fortify",
+  "Valen Micro, ten timed plateaus with fortified squares",
+  {
+    traversalTicks: 15,
+    plateauTraversalTicks: [15, 13, 11, 9, 8, 7, 6, 5, 4, 3],
+    timedPlateaus: { count: 10, untimedTicks: 18000 },
+    fortify: { afterTicks: 100 },
+    maturity: "stable",
+  },
+);
+/**
  * Two panels (decision 0024, experimental): two 8x8 panels side by side, one piece per player on each, one hand
  * per piece. Pieces never leave their panel; the score is squares across both panels, and dominance keeps
  * Micro's share (116 of 128 squares for 3 s). Speeds and plateaus as `micro-ramp@0.3.0`, with fortify (squares
@@ -389,6 +405,7 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_RAMP_RULES_V0_3,
       MICRO_RAMP_RULES_V0_2,
       MICRO_RULES_V0_1,
+      MICRO_RAMP_FORTIFY_RULES_V0_1,
       MICRO_SLOW_ENCLOSE_RULES_V0_1,
       MICRO_SLOWQUEUE_ENCLOSE_RULES_V0_1,
       MICRO_RUSH_RULES_V0_1,
