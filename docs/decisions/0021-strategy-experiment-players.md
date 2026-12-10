@@ -39,3 +39,10 @@ So:
    the paths (which cross each tile at its edge midpoints) or junctions (at its centre). A breach turns the corner
    marks the breaker's colour. The exit arrows of a stopped piece are a little larger and brighter in every mode. The
 human-limits model is uncalibrated; conclusions that depend on it are stated with sensitivity runs.
+
+## Addendum (2026-12-10): fortify off by default
+
+Josh played the fortify default and wrote: "Fortress mode does not work in practice. Turn it off in the live game."
+The web default is `micro-ramp@0.3.0` again and the Rules menu no longer offers `micro-ramp-fortify@0.1.0`, which
+stays registered (published rulesets are never removed) and opens from a `rules=` link. The fortified-square
+drawing stays for that link and the experimental `micro-fortify`.

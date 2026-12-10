@@ -159,7 +159,7 @@ function readInitialSetup(): MatchSetup {
 
 const RULE_LABELS: Record<string, string> = {
   "micro-ramp-fortify@0.1.0": "Ten plateaus + fortified squares",
-  "micro-ramp@0.3.0": "Ten plateaus, faster every tenth of the game (no fortify)",
+  "micro-ramp@0.3.0": "Ten plateaus, faster every tenth of the game",
   "micro-ramp@0.2.0": "Slow start, speeding up to standard",
   "micro@0.1.0": "Standard speed throughout",
   "micro-slow-enclose@0.1.0": "Slower pieces + enclosure of neutral squares",

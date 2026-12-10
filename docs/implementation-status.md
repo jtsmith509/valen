@@ -45,9 +45,8 @@ Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-str
 against every opponent, and the Rules menu offers only it, `micro` and `micro-slow` (decision 0018; `micro-ramp@0.2.0`
 stays registered).
 `micro-guard`, `micro-guard2`, `micro-guard3`, `micro-guard-still`, `micro-held`, `micro-held-guard2` (all @0.1.0), `micro-grace` and `micro-flow` (@0.2.0; @0.1.0 withdrawn, decision 0009).
-`micro-ramp-fortify@0.1.0` (ten timed plateaus, each a tenth of the game, 300 → 60 ms per square, plus fortified
-squares; decisions 0021 and 0022) is the default against every opponent, and the Rules menu offers it,
-`micro-ramp@0.3.0` (the plateaus without fortify), `micro` and `micro-slow`.
+`micro-ramp-fortify@0.1.0` (the plateaus plus fortified squares, decision 0021) was the default for a day and is off
+again (Josh, 2026-12-10); it opens only from a link.
 
 Play-test 1 (Codex, 2026-12-09) fixes are in: How to play keeps a match under way, untimed and time-held rule text,
 the desktop button pad and the phone lesson layout (`docs/reviews/2026-12-codex-playtest-1-response.md`).
