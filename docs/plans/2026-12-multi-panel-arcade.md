@@ -63,7 +63,7 @@ The risk is the opposite failure: two panels could feel like **two unrelated gam
 
 - **Score:** squares owned across both panels (model A), shown as one total plus a small per-panel bar.
 - **Time:** the player with more squares in total when time runs out wins; equal totals draw.
-- **Dominance:** the same share as Micro (58/64 is 90.6%), so 116 of 128 on 8×8 panels or 65 of 72 on 6×6, held
+- **Dominance:** the same share as Micro (58/64 is 90.6%), so 116 of 128 on 8×8 panels or 66 of 72 on 6×6, held
   for 3 s. Make it configurable as today.
 - **Not proposed:** "win each panel" or panel majorities. With two panels, majority ties at 1–1 too often, and it
   throws away a big lead on one panel. If panels later need weight of their own, try a small panel-control bonus as
@@ -216,6 +216,17 @@ existing harness does. The first three decide whether the mode is worth building
 Caveat carried from earlier work: sim effects have depended on the latency model (jitter changed the slow-piece
 result from 44% to 87–90%). The attention model is a bigger assumption than latency, so the sims rank options and
 hands-on decides.
+
+## First sim results (step 3.2, 2026-12-10)
+
+From [the two-panel experiment](../experiments/2026-12-two-panels.md), with one focus per bot:
+
+- Today's speed curve is too fast for two panels: pieces stand still 63% of the time and watching one panel is
+  as good as watching both. At half speed (600 to 120 ms per square) watching both wins 90%.
+- Two panels do not remove the reflex race; they turn it into decision throughput (reaction time plus focus
+  switches). At half speed the reflex edge is the same as on one panel (91% vs 90%).
+- Panel size (6x6 or 8x8) and a two-turn queue make little difference.
+- Recommended prototype ruleset: half-speed curve, 8x8 panels, one-turn queue.
 
 ## Milestone order
 

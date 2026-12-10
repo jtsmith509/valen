@@ -210,6 +210,15 @@ export class ArcadeAi {
   }
 
   /**
+   * Attention moved away (multi-panel play, `FieldAi`): drop any decision that has not landed yet, so it is not
+   * completed "in the background" and is perceived afresh when attention returns. Landed decisions are kept.
+   */
+  interrupt(): void {
+    if (this.decision && !this.decision.fired) this.decision = null;
+    if (this.next && !this.next.fired) this.next = null;
+  }
+
+  /**
    * Whether this junction visit is planned ahead (see `bufferChance`): rolled once per site and visit, so the roll
    * made when queueing a second turn is the one used when that junction becomes the current one.
    */
@@ -616,3 +625,5 @@ function distanceToUnowned(s: ArcadeState, player: PlayerId): number[] {
   }
   return dist.map((x) => (x < 0 ? 64 : x));
 }
+
+export * from "./field.js";

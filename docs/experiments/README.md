@@ -4,6 +4,7 @@ Designer simulation results (spec 37). Each experiment is reproducible from the 
 
 | Date | Experiment | Summary |
 | --- | --- | --- |
+| 2026-12-10 | [Two panels](2026-12-two-panels.md) | With one focus per player, two panels at today's speed overload (pieces stopped 63% of the time; watching one panel is as good as two). At half speed it works: watching both wins 90%. Reflexes still decide, now through decision throughput; switch speed matters as much. |
 | 2026-12-10 | [Ten timed plateaus](2026-12-timed-plateaus.md) | 300 → 60 ms per square over ten tenths of the game: games are decided later and judgement pays on advanced boards (+223 Elo), but the fast end is a reflex race (a 500 ms planner loses to an instant random bot). |
 | 2026-12-09 | [Attack and defence styles](2026-12-attack-defense-styles.md) | Pure attack (raider) beats every other style under every ruleset and on hub boards; pure defence beats only Beginner and Novice; guarding squares weakens a strong attacker. The defence that pays is marking the opposing piece: raider + marking beats the pure raider 56–71% under the standard rules. |
 | 2026-12-09 | [Speeding up all game](2026-12-blitz-ramp.md) | A ramp from 180 to 60 ms per square (`micro-blitz`, with the two-turn queue) brings the reflex race back: the faster bot wins every game on advanced boards and planning value disappears. |
