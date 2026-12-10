@@ -64,6 +64,20 @@ describe("two-panel web mode (plan step 3.3)", () => {
     expect(g.stoppedMs(left.id)).toBe(0);
   });
 
+  it("notes a reversal of your piece on the board, and not the opponent's", () => {
+    const g = new GameController(setup);
+    run(g, 0);
+    const left = pieceInSlot(g.state, 0, 0)!;
+    const dir = (g.state.board.masks[left.cell] as number) & -(g.state.board.masks[left.cell] as number);
+    g.input({ type: "move", dir: dir as 1 | 2 | 4 | 8, piece: 0 });
+    g.advance(g.rules.tickMs);
+    const back = ({ 1: 4, 4: 1, 2: 8, 8: 2 } as const)[dir as 1 | 2 | 4 | 8];
+    g.input({ type: "move", dir: back, piece: 0 });
+    g.advance(g.rules.tickMs);
+    expect(g.notes.map((n) => n.kind)).toContain("reversed");
+    expect(g.notes.every((n) => n.cell === left.cell || n.kind === "skipped")).toBe(true);
+  });
+
   it("previews each piece's own queued turn", () => {
     const rules = getRuleset(TWO_PANEL_RULES)!;
     const s = createMatch(rules, generateMatchBoard(rules, 3));

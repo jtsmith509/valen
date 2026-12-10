@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Two panels: readable at a glance (Codex playthrough, decision 0030)
+
+- Engine: `skipped` (a queued turn a junction could not take) and `reversed` events. Display only; no rule change.
+- Web: queued turns are numbered (1 is the next, drawn solid); "Turn skipped" and "Reversed" flash where they happen.
+- Web: under each panel, that board's squares (Blue, a small bar, Amber) and your piece's status: Moving, Moving · N
+  queued, or Stopped. In switch-boards gamepad mode the picked board shows LB or RB.
+- Web: the Controls plate follows the current settings (two panels per hand, ESDF, gamepad mode).
+- Web: a click (not only a tap) on a board half stops that half's piece; Settings scrolls inside itself so Close
+  stays in view on short screens.
+
 ### Gamepad "switch boards" mode and chains of turns (decision 0029)
 
 - Engine: `turnQueue` 3 or 4 chains turns for the next junctions (each move adds the next turn; full chain: a move

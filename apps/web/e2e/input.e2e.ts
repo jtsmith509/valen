@@ -960,6 +960,60 @@ async function run(browser: Browser) {
     }
 
     {
+      // Codex playthrough (2026-12-10): a landscape window with a mouse. A click (no drag) on a half stops that
+      // half's piece; Settings keeps Close in view while it scrolls; Controls shows the two-panel keys.
+      const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+      await page.goto(url("duo-chain@0.1.0"));
+      await afterCountdown(page);
+      const [l, r] = [exitsOf(0)[0] as number, exitsOf(1)[0] as number];
+      await page.keyboard.press(wasd[l] as string);
+      await page.keyboard.press(arrows[r] as string);
+      await page.waitForTimeout(100);
+      const box = (await page.locator("canvas.board").boundingBox())!;
+      await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.5);
+      await page.waitForTimeout(150);
+      const after = (await label(page)) ?? "";
+      check(
+        /left piece is at [^.]*stopped/.test(after),
+        `two panels, mouse: a click on the left half stops the left piece (${after})`,
+      );
+      check(/right piece is at [^.]*moving/.test(after), "two panels, mouse: the right piece keeps moving");
+      await openSettings(page);
+      await page.locator(".settings-panel").evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await page.waitForTimeout(100);
+      const close = await page.getByRole("button", { name: "Close", exact: true }).boundingBox();
+      check(
+        close !== null && close.y >= 0 && close.y + close.height <= 390,
+        `844x390: Settings keeps Close in view when scrolled to the bottom (${JSON.stringify(close)})`,
+      );
+      await closeSettings(page);
+      await page.close();
+    }
+
+    {
+      // The Controls plate describes the current settings: two panels, ESDF, switch-boards gamepad.
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      await page.goto(url("duo-chain@0.1.0"));
+      await page.waitForTimeout(300);
+      await menu(page, "Left hand").selectOption("esdf");
+      await menu(page, "Gamepad").selectOption("switch");
+      await page.getByRole("button", { name: "Controls", exact: true }).click();
+      const text = ((await page.locator(".plate").textContent()) ?? "").replace(/\s+/g, " ");
+      check(
+        text.includes("Left board:") && text.includes("Right Shift") && text.includes("picks the left board"),
+        "Controls: two panels show each hand's keys and the switch-boards gamepad",
+      );
+      check(
+        /E\s*up\s*S\s*left\s*D\s*down\s*F\s*right/.test(text),
+        `Controls: the ESDF layout is shown (${text.slice(0, 160)})`,
+      );
+      await page.keyboard.press("Escape");
+      await page.close();
+    }
+
+    {
       // Two thumbs at once: each finger steers the piece of the half it landed on.
       const page = await browser.newPage({ viewport: { width: 659, height: 393 }, hasTouch: true, isMobile: true });
       await page.goto(url("duo@0.2.0"));
