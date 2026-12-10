@@ -59,7 +59,13 @@ export function LessonView({ onExit, reducedMotion }: { onExit: () => void; redu
   const [index, setIndex] = useState(0);
   const [details, setDetails] = useState(false);
   /** Phones: the coach's full text and tools open as a sheet over the lower board (the board keeps its size). */
-  const [coachOpen, setCoachOpen] = useState(false);
+  const [coachOpen, setCoachOpenState] = useState(false);
+  /** Open or close the coach sheet. While it is open the board keeps the size it had (the sheet leaves the flow). */
+  const setCoachOpen = (open: boolean) => {
+    const wrap = wrapRef.current;
+    if (wrap) wrap.style.height = open ? `${wrap.clientHeight}px` : "";
+    setCoachOpenState(open);
+  };
   const [, setFrame] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);

@@ -513,7 +513,14 @@ async function run(browser: Browser) {
     const back = page.getByRole("button", { name: "Back to the match" });
     check((await back.count()) === 1, "How to play offers Back to the match while a match is under way");
     await back.click();
-    check((await page.locator(".time").textContent()) === before, `the match is kept (clock ${before})`);
+    // The clock can tick once between reading it and the click that pauses the match; a new match would read 1:00.
+    const secs = (t: string | null) => {
+      const [m, sec] = (t ?? "").split(":").map(Number);
+      return (m ?? 0) * 60 + (sec ?? 0);
+    };
+    const after = await page.locator(".time").textContent();
+    const kept = secs(before) - secs(after);
+    check(kept === 0 || kept === 1, `the match is kept (clock ${before}, then ${after})`);
     check((await page.locator(".overlay .title", { hasText: "Paused" }).count()) === 1, "the match waits, paused");
     await menu(page, "Time").selectOption("3600");
     await page.getByRole("button", { name: "How to play" }).click();

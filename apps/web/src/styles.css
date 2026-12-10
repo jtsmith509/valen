@@ -1275,6 +1275,21 @@ button.link.coach-more {
     padding: 5px 10px;
   }
 }
+/* The smallest phones: the three chapters stay on one row, so the board keeps its full width. */
+@media (max-width: 360px) {
+  .app.lessons .chapters {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .app.lessons .chapters button {
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+  .app.lessons .buttons-row button:not(.solid) {
+    padding: 8px 9px;
+    font-size: 14px;
+  }
+}
 /* The coach's legend is a paragraph, not the How to play key grid that shares its class name. */
 .coach .legend {
   display: block;
