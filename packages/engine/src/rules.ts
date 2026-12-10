@@ -366,6 +366,24 @@ export const DUO_RULES_V0_1 = experimental("duo", "Valen Duo, two panels (experi
   panels: 2,
   dominanceCells: 116,
 });
+/**
+ * Two panels at half speed (plan step 3.3): the duo@0.1.0 rules with every plateau twice as slow, 600 down to
+ * 120 ms per square. The two-panel sims found today's curve overloads two panels; Josh chose half speed for the
+ * first prototype (2026-12-10). No fortify: Josh found fortress mode "does not work in practice" and turned it off in
+ * the live game (2026-12-10). Played by the web client's two-panel mode.
+ */
+export const DUO_RULES_V0_2 = experimental(
+  "duo",
+  "Valen Duo, two panels at half speed (experimental)",
+  {
+    traversalTicks: 30,
+    plateauTraversalTicks: [30, 26, 22, 18, 16, 14, 12, 10, 8, 6],
+    timedPlateaus: { count: 10, untimedTicks: 18000 },
+    panels: 2,
+    dominanceCells: 116,
+  },
+  "0.2.0",
+);
 /** Slower pieces with turns queued for the next two junctions. */
 export const MICRO_SLOWQUEUE_RULES_V0_1 = experimental(
   "micro-slowqueue",
@@ -495,6 +513,7 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_CONTROL_HOLD_RULES_V0_1,
       MICRO_CONTROL_PRESENCE_RULES_V0_1,
       DUO_RULES_V0_1,
+      DUO_RULES_V0_2,
     ].map((r) => [`${r.id}@${r.version}`, r]),
   ),
 );

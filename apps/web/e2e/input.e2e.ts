@@ -6,7 +6,7 @@
  * Run: pnpm e2e   (set PW_CHROMIUM to a Chromium binary to skip Playwright's own download)
  */
 import { type ChildProcess, spawn } from "node:child_process";
-import { exits, generateBoard } from "@valen/engine";
+import { Dir, DUO_RULES_V0_2, exits, generateBoard, generateMatchBoard } from "@valen/engine";
 import { type Browser, chromium, type Page } from "playwright";
 
 const PORT = 4317;
@@ -831,6 +831,173 @@ async function run(browser: Browser) {
     const c = (await page.locator("canvas.board").boundingBox())!;
     check(c.width === 300 && c.height === 300, `a 300 px board is square (${c.width}x${c.height})`);
     await page.close();
+  }
+
+  // Two panels (plan step 3.3): layout, one hand per piece, one thumb per half, upright phones.
+  {
+    const field = generateMatchBoard(DUO_RULES_V0_2, SEED, { complexity: "advanced" });
+    const names: Record<number, string> = { [Dir.N]: "north", [Dir.E]: "east", [Dir.S]: "south", [Dir.W]: "west" };
+    const wasd: Record<number, string> = { [Dir.N]: "w", [Dir.E]: "d", [Dir.S]: "s", [Dir.W]: "a" };
+    const arrows: Record<number, string> = {
+      [Dir.N]: "ArrowUp",
+      [Dir.E]: "ArrowRight",
+      [Dir.S]: "ArrowDown",
+      [Dir.W]: "ArrowLeft",
+    };
+    // Blue's piece in slot 0 (left panel) and slot 1 (right panel): piece id = slot * 2 + owner.
+    const startOf = (slot: number) => field.panelStarts?.[slot]?.[0] as number;
+    const exitsOf = (slot: number) => exits(field, startOf(slot));
+    const label = (page: Page) => page.locator("canvas.board").getAttribute("aria-label");
+
+    for (const [w, h, touch] of [
+      [1280, 800, false],
+      [1024, 700, false],
+      [659, 393, true],
+      [568, 320, true],
+    ] as const) {
+      const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
+      await page.goto(url("duo@0.2.0"));
+      await page.waitForTimeout(300);
+      const c = (await page.locator("canvas.board").boundingBox())!;
+      const fit = await page.evaluate(() => {
+        const el = document.querySelector(".app.play") as HTMLElement;
+        return { content: el.scrollHeight, box: el.clientHeight, wide: document.documentElement.scrollWidth };
+      });
+      check(
+        c.width / c.height > 1.9,
+        `two panels ${w}x${h}: board is about twice as wide as tall (${c.width}x${c.height})`,
+      );
+      check(c.height >= 180, `two panels ${w}x${h}: board at least 180 px tall (${c.height.toFixed(0)})`);
+      check(
+        fit.content <= fit.box && fit.wide <= w,
+        `two panels ${w}x${h}: fits without scrolling (${JSON.stringify(fit)})`,
+      );
+      await page.close();
+    }
+
+    {
+      // Keyboard: WASD steers the left piece, the arrows the right one.
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.goto(url("duo@0.2.0"));
+      await afterCountdown(page);
+      const [l, r] = [exitsOf(0)[0] as number, exitsOf(1)[0] as number];
+      await page.keyboard.press(wasd[l] as string);
+      await page.keyboard.press(arrows[r] as string);
+      await page.waitForTimeout(150);
+      const text = (await label(page)) ?? "";
+      check(
+        text.includes(`left piece is at`) && new RegExp(`left piece is at [^.]*moving ${names[l]}`).test(text),
+        `two panels: ${wasd[l]} moves the left piece ${names[l]} (${text})`,
+      );
+      check(
+        new RegExp(`right piece is at [^.]*moving ${names[r]}`).test(text),
+        `two panels: ${arrows[r]} moves the right piece ${names[r]}`,
+      );
+      // Space stops the left piece only.
+      await page.keyboard.press(" ");
+      await page.waitForTimeout(150);
+      const after = (await label(page)) ?? "";
+      check(/left piece is at [^.]*stopped/.test(after), "two panels: Space stops the left piece");
+      check(/right piece is at [^.]*moving/.test(after), "two panels: Space leaves the right piece moving");
+      // Settings: back to one panel.
+      await menu(page, "Panels").selectOption("1");
+      await page.waitForTimeout(300);
+      const one = (await page.locator("canvas.board").boundingBox())!;
+      check(
+        Math.abs(one.width - one.height) < 2,
+        `Panels: One panel brings back the square board (${one.width}x${one.height})`,
+      );
+      await page.close();
+    }
+
+    {
+      // Two thumbs at once: each finger steers the piece of the half it landed on.
+      const page = await browser.newPage({ viewport: { width: 659, height: 393 }, hasTouch: true, isMobile: true });
+      await page.goto(url("duo@0.2.0"));
+      await afterCountdown(page);
+      const box = (await page.locator("canvas.board").boundingBox())!;
+      const [l, r] = [exitsOf(0)[0] as number, exitsOf(1)[0] as number];
+      const v = (d: number) => ({
+        x: d === Dir.E ? 40 : d === Dir.W ? -40 : 0,
+        y: d === Dir.S ? 40 : d === Dir.N ? -40 : 0,
+      });
+      const ly = box.y + box.height / 2;
+      const [lx, rx] = [box.x + box.width * 0.25, box.x + box.width * 0.75];
+      const [vl, vr] = [v(l), v(r)];
+      // Two interleaved touch pointers (Playwright has no multi-touch API), as plain data: no helper functions
+      // cross into the page.
+      const events: [string, number, number, number][] = [
+        ["pointerdown", 11, lx, ly],
+        ["pointerdown", 12, rx, ly],
+        ["pointermove", 11, lx + vl.x, ly + vl.y],
+        ["pointermove", 12, rx + vr.x, ly + vr.y],
+        ["pointerup", 11, lx + vl.x, ly + vl.y],
+        ["pointerup", 12, rx + vr.x, ly + vr.y],
+      ];
+      await page.evaluate((list) => {
+        const wrap = document.querySelector(".board-wrap") as HTMLElement;
+        for (const [type, id, x, y] of list)
+          wrap.dispatchEvent(
+            new PointerEvent(type, { bubbles: true, pointerId: id, pointerType: "touch", clientX: x, clientY: y }),
+          );
+      }, events);
+      await page.waitForTimeout(150);
+      const text = (await label(page)) ?? "";
+      check(
+        new RegExp(`left piece is at [^.]*moving ${names[l]}`).test(text) &&
+          new RegExp(`right piece is at [^.]*moving ${names[r]}`).test(text),
+        `two panels: two thumbs steer both pieces at once (${text})`,
+      );
+      // A tap (no flick) on the left half stops the left piece only: landscape phones have no pads (Codex review).
+      await page.evaluate(
+        ([x, y]) => {
+          const wrap = document.querySelector(".board-wrap") as HTMLElement;
+          for (const type of ["pointerdown", "pointerup"])
+            wrap.dispatchEvent(
+              new PointerEvent(type, { bubbles: true, pointerId: 21, pointerType: "touch", clientX: x, clientY: y }),
+            );
+        },
+        [lx, ly] as const,
+      );
+      await page.waitForTimeout(150);
+      const tapped = (await label(page)) ?? "";
+      check(
+        /left piece is at [^.]*stopped/.test(tapped) && /right piece is at [^.]*moving/.test(tapped),
+        `two panels: a tap on the left half stops the left piece only (${tapped})`,
+      );
+      await page.close();
+    }
+
+    {
+      // An upright phone: the match waits under "Turn your phone sideways"; one panel is a tap away.
+      const page = await browser.newPage({ viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
+      await page.goto(url("duo@0.2.0"));
+      const note = page.getByRole("dialog", { name: "Turn your phone" });
+      check(await note.isVisible(), "two panels, upright phone: asks to turn the phone");
+      await page.getByRole("button", { name: "Play one panel instead" }).click();
+      await page.waitForTimeout(300);
+      check(!(await note.isVisible()), "two panels, upright phone: Play one panel instead closes the note");
+      const one = (await page.locator("canvas.board").boundingBox())!;
+      check(Math.abs(one.width - one.height) < 2, "two panels, upright phone: one panel instead is the square board");
+      await page.close();
+    }
+
+    {
+      // Codex review: choosing two panels in Settings on an upright phone and closing Settings keeps the match held.
+      const page = await browser.newPage({ viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
+      await page.goto(url("micro@0.1.0"));
+      await menu(page, "Panels").selectOption("2");
+      await closeSettings(page);
+      await page.waitForTimeout(3500);
+      const tick = async () => (await page.locator(".clock .time").textContent()) ?? "";
+      const before = await tick();
+      await page.waitForTimeout(1500);
+      check(
+        (await page.getByText("Paused", { exact: true }).count()) > 0 && (await tick()) === before,
+        `two panels, upright phone: the match stays paused after Settings closes (clock ${before})`,
+      );
+      await page.close();
+    }
   }
 
   // M5: short and narrow screens keep a playable board and no sideways scrolling.

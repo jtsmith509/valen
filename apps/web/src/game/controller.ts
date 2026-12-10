@@ -1,4 +1,4 @@
-import { ArcadeAi, aiProfile, resolveAiProfileId } from "@valen/ai";
+import { ArcadeAi, aiProfile, FieldAi, resolveAiProfileId } from "@valen/ai";
 import {
   type ArcadeRules,
   type ArcadeState,
@@ -7,7 +7,7 @@ import {
   createMatch,
   deriveSeed,
   type GameEvent,
-  generateBoard,
+  generateMatchBoard,
   getRuleset,
   MatchRecorder,
   MICRO_RULES_V0_1,
@@ -62,6 +62,17 @@ export function defaultRulesFor(_difficulty: string): string {
  */
 export const MENU_RULES: readonly string[] = [DEFAULT_RULES, "micro@0.1.0", "micro-slow@0.1.0"];
 
+/**
+ * Two-panel mode (plan step 3.3, decision 0024): two boards side by side, one piece each per player, one hand per
+ * piece. A prototype behind the Panels setting; one panel stays the default. Half speed, Josh's pick (2026-12-10).
+ */
+export const TWO_PANEL_RULES = "duo@0.2.0";
+/** The most panels the web client can show. */
+export const MAX_WEB_PANELS = 2;
+
+/** A stopped piece of yours counts as waiting (pulse and lit panel edge, two-panel mode) after this long. */
+export const WAITING_CUE_MS = 400;
+
 export interface CellFx {
   cell: number;
   player: number;
@@ -95,14 +106,13 @@ export function randomSeed(): number {
 function buildMatch(requested: MatchSetup): { setup: MatchSetup; rules: ArcadeRules; state: ArcadeState } {
   const setup = { ...requested, difficulty: resolveAiProfileId(requested.difficulty) };
   const found = getRuleset(setup.rules);
-  // Only one-panel rules are playable here until the two-panel client exists (decision 0024).
-  const rules = found && (found.panels ?? 1) === 1 ? found : MICRO_RULES_V0_1;
+  const rules = found && (found.panels ?? 1) <= MAX_WEB_PANELS ? found : MICRO_RULES_V0_1;
   setup.rules = `${rules.id}@${rules.version}`;
   let lastError: unknown;
   for (let k = 0; k < 8; k++) {
     const seed = k === 0 ? setup.seed : deriveSeed(setup.seed, 0xfa11 + k);
     try {
-      const board = generateBoard(seed, { complexity: setup.complexity });
+      const board = generateMatchBoard(rules, seed, { complexity: setup.complexity });
       const durationTicks = setup.timeLimit === null ? null : Math.round((setup.timeLimit * 1000) / rules.tickMs);
       return { setup: { ...setup, seed }, rules, state: createMatch(rules, board, { durationTicks }) };
     } catch (e) {
@@ -120,7 +130,9 @@ export class GameController {
   rules: ArcadeRules = MICRO_RULES_V0_1;
   state!: ArcadeState;
   setup!: MatchSetup;
-  private ai!: ArcadeAi;
+  private ai!: { think(s: ArcadeState): Command[] };
+  /** Per piece id: the tick its piece last came to a stop, or null while it moves (the waiting cue). */
+  private stoppedAt: (number | null)[] = [];
   private recorder!: MatchRecorder;
   private pending: Command[] = [];
   private accumulator = 0;
@@ -144,7 +156,11 @@ export class GameController {
     this.setup = next.setup;
     this.rules = next.rules;
     this.state = next.state;
-    this.ai = new ArcadeAi(1, aiProfile(next.setup.difficulty), (next.setup.seed ^ 0x5bd1e995) >>> 0);
+    const aiSeed = (next.setup.seed ^ 0x5bd1e995) >>> 0;
+    const profile = aiProfile(next.setup.difficulty);
+    // Two panels: one opponent with one focus between them (decision 0024), like the sims.
+    this.ai = (next.rules.panels ?? 1) > 1 ? new FieldAi(1, profile, aiSeed) : new ArcadeAi(1, profile, aiSeed);
+    this.stoppedAt = next.state.pieces.map((pc) => (pc.heading === null ? 0 : null));
     this.recorder = new MatchRecorder(next.rules, next.state.board, next.state.durationTicks);
     this.pending = [];
     this.accumulator = 0;
@@ -232,6 +248,16 @@ export class GameController {
     this.recorder.record(this.state.tick, inputs);
     stepMatch(this.state, inputs);
     this.collectFx(this.state.events);
+    for (const pc of this.state.pieces) {
+      if (pc.heading !== null) this.stoppedAt[pc.id] = null;
+      else this.stoppedAt[pc.id] ??= this.state.tick;
+    }
+  }
+
+  /** How long a piece has stood still, in ms of match time (0 while it moves). */
+  stoppedMs(pieceId: number): number {
+    const at = this.stoppedAt[pieceId];
+    return at === null || at === undefined ? 0 : (this.state.tick - at) * this.rules.tickMs;
   }
 
   private finishIfOver(): void {

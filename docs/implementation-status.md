@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-10 (controls plate and gamepad steering).
+Last updated: 2026-12-10 (two-panel web prototype, plan step 3.3).
 
 ## Implemented and tested
 
@@ -26,10 +26,11 @@ Last updated: 2026-12-10 (controls plate and gamepad steering).
 | Hub boards (`hubs-sym180@2`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
 | Two-panel fields (decision 0024), engine only: `combinePanels`, `generateField`, `generateMatchBoard`, per-panel rotation, one piece per player per panel, piece slots on commands, experimental `duo@0.1.0` | `packages/engine/src/{board,generator,arcade,rules}.ts` | `field.test.ts` (field checks, slots, pieces stay on their panel, panel-swap property, replay); mirror property under `duo@0.1.0` |
 | Two-panel AI (plan step 3.2): `FieldAi`, one decider per panel with one shared focus and a switch cost (or unlimited attention), `ArcadeAi.interrupt`; `pnpm sim:duo` | `packages/ai/src/field.ts`, `packages/sim/src/duo.ts` | `field.test.ts` (identical to `ArcadeAi` on one panel, legal slot commands, no mutation, mirror, neglect, switch cost) |
+| Two-panel web prototype (plan step 3.3): Settings > Panels, `duo@0.2.0` (half speed, no fortify), panels side by side with a gap, one hand per piece (WASD + Space / Left Shift, arrows + Right Shift / Enter), one thumb per half with multi-touch (flick steers, tap stops), a pad per piece, waiting cue (pulse + lit panel edge), landscape-phone layout, "turn your phone" note on upright phones, `FieldAi` opponent | `apps/web/src/{App.tsx,game/*}` | `two-panels.test.ts`; browser checks for fit at four sizes, keys, two thumbs, upright phone |
 | Controls plate (keyboard, touch, mouse or trackpad, gamepad; opens before the first match and from Controls; lights up the method used) and gamepad steering (decision 0027) | `apps/web/src/controls`, `apps/web/src/game/gamepad.ts` | `gamepad.test.ts`, `controls-methods.test.ts`, `pnpm e2e` |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 482 passing (`pnpm test`), plus 158 browser checks (`pnpm e2e`).
+Test count: 492 passing (`pnpm test`), plus 179 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
