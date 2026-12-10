@@ -68,7 +68,7 @@ export class PracticeRatings {
   forfeit: Applied | null = null;
 
   constructor(
-    private readonly store: KeyValueStore,
+    private store: KeyValueStore,
     private readonly ratedRules: string,
     private readonly now: () => Date = () => new Date(),
   ) {
@@ -182,7 +182,21 @@ export class PracticeRatings {
     try {
       this.store.setItem(key, value);
     } catch {
-      // Private browsing or a full store: ratings just are not kept.
+      // A full or refusing store (Codex review): keep playing from memory for the rest of the visit, carrying over
+      // what the old store still holds, so results keep adding up instead of being reloaded from a stale save.
+      const old = this.store;
+      const mem = memoryStore();
+      for (const k of [RECORD_KEY, PENDING_KEY]) {
+        try {
+          const v = old.getItem(k);
+          if (v !== null) mem.setItem(k, v);
+        } catch {
+          // unreadable too: nothing to carry over
+        }
+      }
+      mem.setItem(RECORD_KEY, JSON.stringify(this.cached));
+      mem.setItem(key, value);
+      this.store = mem;
     }
   }
 }

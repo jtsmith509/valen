@@ -109,6 +109,15 @@ describe("practice ratings", () => {
     expect(r.record.games).toBe(1);
   });
 
+  it("keep adding up results when the store refuses writes (Codex review)", () => {
+    const full = { ...memoryStore(), setItem: () => { throw new Error("quota"); } };
+    const r = new PracticeRatings(full, RULES);
+    r.observe(match({ id: "a", started: true, score: 1 }));
+    r.observe(match({ id: "b", started: true, score: 1 }));
+    expect(r.record.games).toBe(2);
+    expect(r.record.rating).toBeGreaterThan(1220);
+  });
+
   it("maps winners to scores", () => {
     expect(scoreOf(0)).toBe(1);
     expect(scoreOf(1)).toBe(0);
