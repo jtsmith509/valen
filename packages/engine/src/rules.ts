@@ -28,6 +28,25 @@ export type TerritoryRule =
   | { readonly kind: "trail"; readonly lost: "neutral" | "revert" | "cutter" }
   | { readonly kind: "enclosure"; readonly maxCells: number; readonly takesEnemy: boolean };
 
+/**
+ * Time-weighted control (decision 0026, experimental). Each owned square has a strength, in passes. Claiming a square
+ * gives it strength 1. Passing your own square again adds 1 (up to `cap`): a lock. An opposing pass removes 1, and
+ * takes the square when that leaves nothing (strength 0), so a square of strength 2 takes two passes. Strength drifts
+ * toward a rest level over time, so early control loses its value: a lock fades down at `fadePerSecond`, and damage
+ * from an opposing pass heals at the same rate (or at `holdPerSecond` under hold). Rest is 1 normally.
+ * - hold: rest is `holdCap`, reached at `holdPerSecond`: holding a square builds its strength by itself.
+ * - presence: your piece adds `presencePerSecond` (up to `cap`) to your squares within `presenceRadius` path steps.
+ * Only passes change owners. Passes needed to take a square = ceil(strength) (see `controlPassesToTake`).
+ */
+export interface ControlRule {
+  readonly cap: number;
+  readonly fadePerSecond: number;
+  readonly holdPerSecond?: number;
+  readonly holdCap?: number;
+  readonly presencePerSecond?: number;
+  readonly presenceRadius?: number;
+}
+
 export interface ArcadeRules {
   readonly id: string;
   readonly version: string;
@@ -59,6 +78,8 @@ export interface ArcadeRules {
    * counts, and a raid that is soon taken back is worth little. Dominance is unchanged.
    */
   readonly scoring?: "count" | "held";
+  /** Time-weighted control (see `ControlRule`). Omitted = off: the last piece to pass a square owns it. */
+  readonly control?: ControlRule;
   /**
    * Decision-density experiments (docs/experiments/2026-12-decision-density.md). Omitted = off.
    * junctionGraceTicks: a piece that stops at a junction because it has no usable queued turn holds there
@@ -300,6 +321,37 @@ export const MICRO_RAMP_FORTIFY_RULES_V0_1 = experimental(
   },
 );
 /**
+ * Time-weighted control (Josh, 2026-12-10: "control of a square is based not only on did you pass it most recently,
+ * but a time-weighted control score … you could spend a bunch of time locking down certain squares securely, or do
+ * quick passes … a decay function where early control loses its value over time"). Decision 0026. All three use the
+ * default speed curve (micro-ramp@0.3.0, ten timed plateaus) and locks fade by one pass every 5 s.
+ * - pass: strength comes only from passes. Passing your own square again locks it one pass deeper (up to 3).
+ * - hold: as pass, and a held square builds to strength 2 by itself in 2 s (like fortify, but gradual, and damage
+ *   heals in 2 s, so a breach must be followed up quickly).
+ * - presence: as pass, and your piece builds your squares within one step of it by one pass per second (up to 3):
+ *   hovering near ground locks it down.
+ */
+const RAMP_V0_3_SPEED = {
+  traversalTicks: 15,
+  plateauTraversalTicks: [15, 13, 11, 9, 8, 7, 6, 5, 4, 3],
+  timedPlateaus: { count: 10, untimedTicks: 18000 },
+} as const;
+export const MICRO_CONTROL_PASS_RULES_V0_1 = experimental(
+  "micro-control-pass",
+  "Control strength from passes, fading (experimental)",
+  { ...RAMP_V0_3_SPEED, control: { cap: 3, fadePerSecond: 0.2 } },
+);
+export const MICRO_CONTROL_HOLD_RULES_V0_1 = experimental(
+  "micro-control-hold",
+  "Control strength from passes and time held (experimental)",
+  { ...RAMP_V0_3_SPEED, control: { cap: 3, fadePerSecond: 0.2, holdPerSecond: 0.5, holdCap: 2 } },
+);
+export const MICRO_CONTROL_PRESENCE_RULES_V0_1 = experimental(
+  "micro-control-presence",
+  "Control strength from passes and time nearby (experimental)",
+  { ...RAMP_V0_3_SPEED, control: { cap: 3, fadePerSecond: 0.2, presencePerSecond: 1, presenceRadius: 1 } },
+);
+/**
  * Two panels (decision 0024, experimental): two 8x8 panels side by side, one piece per player on each, one hand
  * per piece. Pieces never leave their panel; the score is squares across both panels, and dominance keeps
  * Micro's share (116 of 128 squares for 3 s). Speeds and plateaus as `micro-ramp@0.3.0`, with fortify (squares
@@ -439,6 +491,9 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_GUARD_STILL_RULES_V0_1,
       MICRO_HELD_RULES_V0_1,
       MICRO_HELD_GUARD2_RULES_V0_1,
+      MICRO_CONTROL_PASS_RULES_V0_1,
+      MICRO_CONTROL_HOLD_RULES_V0_1,
+      MICRO_CONTROL_PRESENCE_RULES_V0_1,
       DUO_RULES_V0_1,
     ].map((r) => [`${r.id}@${r.version}`, r]),
   ),

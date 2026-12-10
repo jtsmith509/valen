@@ -1,5 +1,6 @@
 import {
   type ArcadeState,
+  CONTROL_UNIT,
   Dir,
   type Direction,
   degree,
@@ -337,6 +338,10 @@ function drawSquareState(
   y: number,
   size: number,
 ): void {
+  if (s.rules.control) {
+    drawControl(ctx, s.strength[c] as number, o, x, y, size);
+    return;
+  }
   // How the square looks to the owner's opponent, as the engine defines it.
   const status = squareStatus(s, (1 - o) as 0 | 1, c);
   if (status === "fortified" || status === "breached-by-me") {
@@ -405,6 +410,49 @@ function drawSquareState(
     ctx.stroke();
     ctx.restore();
   }
+}
+
+/**
+ * Time-weighted control (decision 0026), drawn in the corners so the paths through the middle stay clear:
+ * - a lock (strength above 1): a wedge in the owner's colour in the top-left corner for the second pass and the
+ *   bottom-right for the third; each wedge grows with its share of a pass, so a fading lock visibly shrinks;
+ * - damage (strength below 1, after an opposing pass on a locked square): wedges in the attacker's colour in the
+ *   other two corners, sized by the damage, shrinking as it heals.
+ */
+function drawControl(
+  ctx: CanvasRenderingContext2D,
+  strength: number,
+  o: 0 | 1,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  const m = strength / CONTROL_UNIT;
+  const r = size * 0.36;
+  const wedge = (cx: number, cy: number, start: number, frac: number, color: string) => {
+    if (frac <= 0.02) return;
+    const rr = r * (0.35 + 0.65 * Math.min(1, frac));
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, rr, start, start + Math.PI / 2);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  ctx.save();
+  roundRect(ctx, x, y, size, size, size * 0.12);
+  ctx.clip();
+  if (m > 1) {
+    ctx.globalAlpha = 0.9;
+    wedge(x, y, 0, m - 1, THEME.player[o]); // second pass: top left
+    wedge(x + size, y + size, Math.PI, m - 2, THEME.player[o]); // third pass: bottom right
+  } else if (m < 1) {
+    const foe = THEME.player[(1 - o) as 0 | 1];
+    ctx.globalAlpha = 0.85;
+    wedge(x + size, y, Math.PI / 2, 1 - m, foe); // top right
+    wedge(x, y + size, -Math.PI / 2, 1 - m, foe); // bottom left
+  }
+  ctx.restore();
 }
 
 /** Coach overlay: a reach dot in each square's corner, rings on threatened and target squares, marked outlines. */

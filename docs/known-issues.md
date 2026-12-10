@@ -9,6 +9,9 @@
   a fortress lock all lose to a plain greedy player of the same skill: with one piece and equal, retakeable squares,
   no position is worth more over time. Under fortify the fortress that marks the opposing piece does pay. The
   human-limits model used to test them is uncalibrated.
+- **Locking squares does not pay either (measured, decision 0026).** Under time-weighted control, spending passes to
+  lock your own squares gains at most ~3 points; letting held squares build strength by themselves freezes the
+  board (squares change hands 92% less) and makes the opening land grab decide games.
 - **Lesson objectives depend on the AI.** Lesson positions and objectives are pinned to the current AI; an AI
   change that moves a position fails the lesson tests and needs the curator re-run.
 

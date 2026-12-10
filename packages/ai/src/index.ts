@@ -2,6 +2,8 @@ import {
   type ArcadeState,
   type Board,
   type Command,
+  controlPassesToTake,
+  controlStrength,
   createRng,
   type Direction,
   directionBetween,
@@ -93,6 +95,13 @@ export interface StrategyTerms {
   readonly floodAtTicks?: number;
   /** Fortress: enemy squares are worth nothing unless this player owned them before (repairs only). */
   readonly repairOnly?: boolean;
+  /**
+   * Lockdown (time-weighted control rules, decision 0026): passing one of its own squares is worth
+   * `lockWeight × (1 − strength / cap)`, so the player spends time locking its ground deeper. Doubled for squares the
+   * opposing piece is closer to than this one (the ones under threat), when `lockThreatened` is set.
+   */
+  readonly lockWeight?: number;
+  readonly lockThreatened?: boolean;
   /** Apply `compactWeight` at every speed, not only while slow. */
   readonly compactAlways?: boolean;
   /**
@@ -244,6 +253,14 @@ export const STRATEGY_PROFILES: readonly AiProfile[] = [
     chaseWeight: 0.6,
     strategy: { repairOnly: true },
   },
+  // Time-weighted control experiment (decision 0026): deep lockdown of its own ground, everywhere or where threatened.
+  { id: "lockdown", label: "Lockdown", enemyWeight: 1.4, strategy: { lockWeight: 0.6 } },
+  {
+    id: "lockdown-threat",
+    label: "Lockdown (threatened ground)",
+    enemyWeight: 1.4,
+    strategy: { lockWeight: 0.6, lockThreatened: true },
+  },
   {
     id: "compression",
     label: "Controlled compression",
@@ -324,6 +341,8 @@ export class ArcadeAi {
   private leadTicks = 0;
   /** Path steps from the opponent's piece to every cell, while a choice is evaluated with a defence term. */
   private opponentDist: number[] | null = null;
+  /** Path steps from this player's piece to every cell, while a choice is evaluated with `lockThreatened`. */
+  private ownDist: number[] | null = null;
   /** Under guard zones: enemy squares the opposing piece guards, while a choice is evaluated. */
   private guardedByOpponent: ReadonlySet<number> = new Set();
   /** The terms in force for the decision being planned (see `situate`). */
@@ -600,9 +619,13 @@ export class ArcadeAi {
       : distanceToUnowned(s, this.player);
     const st = this.p.strategy;
     this.opponentDist =
-      (this.p.defendWeight ?? 0) > 0 || (this.p.chaseWeight ?? 0) > 0 || (st?.counterWeight ?? 0) > 0
+      (this.p.defendWeight ?? 0) > 0 ||
+      (this.p.chaseWeight ?? 0) > 0 ||
+      (st?.counterWeight ?? 0) > 0 ||
+      st?.lockThreatened
         ? distancesFrom(s.board, opponentCell)
         : null;
+    this.ownDist = st?.lockThreatened ? distancesFrom(s.board, pieceOf(s, this.player).cell) : null;
     this.raidDist =
       (st?.floodWeight ?? 0) > 0 && this.fastEnough(s, st?.floodAtTicks ?? 7)
         ? multiDistances(
@@ -667,10 +690,12 @@ export class ArcadeAi {
     const w = this.p.enemyWeight;
     // The engine resolves an entry on the step that ends at the arrival tick, judging the square at the tick
     // before it (the step's own tick), so forecast for that tick.
-    switch (squareStatus(s, this.player, c, s.tick + etaTicks - 1)) {
+    const at = s.tick + etaTicks - 1;
+    switch (squareStatus(s, this.player, c, at)) {
       case "neutral":
         return 1;
       case "own":
+        return this.lockValue(s, c);
       case "shielded":
         return 0;
       case "breached-by-enemy":
@@ -679,9 +704,25 @@ export class ArcadeAi {
       case "breached-by-me":
         return this.guardedByOpponent.has(c) ? 0 : w * this.enemyFactor(s, c);
       case "fortified":
-        // Half the value per pass: the first breaches it, a second pass in the same plan takes it.
-        return w * 0.5 * this.enemyFactor(s, c);
+        // Shared out per pass: the first breaches it, a second pass in the same plan takes it (time-weighted
+        // control can need three).
+        if (!s.rules.control) return w * 0.5 * this.enemyFactor(s, c);
+        return (w * this.enemyFactor(s, c)) / controlPassesToTake(s, this.player, c, at);
     }
+  }
+
+  /** Lockdown value of passing an own square under time-weighted control (0 without a lock term). */
+  private lockValue(s: ArcadeState, c: number): number {
+    const lw = this.p.strategy?.lockWeight ?? 0;
+    const ctl = s.rules.control;
+    if (lw <= 0 || !ctl) return 0;
+    const room = 1 - controlStrength(s, c) / ctl.cap;
+    if (room <= 0) return 0;
+    const threatened =
+      this.p.strategy?.lockThreatened && this.opponentDist !== null && this.ownDist !== null
+        ? (this.opponentDist[c] as number) < (this.ownDist[c] as number)
+        : false;
+    return lw * room * (threatened ? 2 : 1);
   }
 
   /**

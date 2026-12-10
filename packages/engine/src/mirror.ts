@@ -33,6 +33,7 @@ export function mirrorState(s: ArcadeState): ArcadeState {
     });
   m.provisional = swapCell(s.provisional);
   m.prevOwner = swapCell(s.prevOwner);
+  m.strength = s.strength.map((_, c) => s.strength[rot(c)] as number);
   m.cutAt = s.cutAt.map((_, c) => s.cutAt[rot(c)] as number);
   // Each piece takes the place of its opposite number on the same panel (id ^ 1).
   m.pieces = s.pieces.map((_, i) => {
