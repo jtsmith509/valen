@@ -3,7 +3,7 @@
 Date: 2026-12-09. Command, per board style:
 `pnpm -s exec tsx packages/sim/src/compare-rules.ts 30 <advanced|beginner> --rules=micro@0.1.0,micro-ramp@0.2.0,micro-ramp@0.3.0 --jitter=60`
 (30 board seeds per pairing, sides swapped, 60 ms latency jitter, the rulesets' default 120 s time limit, so each
-plateau of `micro-ramp@0.3.0` lasts 12 s). Raw tables: `raw/timed-plateaus/`.
+plateau of `micro-ramp@0.3.0` lasts 12 s). Raw tables: `timed-plateaus-advanced.md`, `timed-plateaus-beginner.md`.
 
 | Measure | standard | ramp 0.2 (240→120) | ten plateaus (300→60) |
 | --- | ---: | ---: | ---: |
