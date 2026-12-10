@@ -198,6 +198,10 @@ async function controlsPlate(newPage: Browser["newPage"]) {
     await page.getByRole("button", { name: "How to play →" }).click();
     await page.getByRole("button", { name: "All controls" }).click();
     check(await page.locator(".plate").isVisible(), "How to play's All controls link opens the plate");
+    check(
+      await page.evaluate(() => !!document.querySelector(".intro")?.closest("[inert]")),
+      "How to play behind the plate takes no focus or clicks",
+    );
     await page.getByRole("button", { name: "Close", exact: true }).click();
     check((await page.locator(".intro").count()) === 1, "closing it returns to How to play");
     await page.close();

@@ -72,7 +72,7 @@ export class PadReader {
   }
 }
 
-/** The first connected gamepad as a snapshot, or null. Safe where the Gamepad API is missing or blocked. */
+/** The first connected standard-layout gamepad as a snapshot, or null. Safe where the Gamepad API is missing or blocked. */
 export function firstPad(): PadSnapshot | null {
   let pads: (Gamepad | null)[] = [];
   try {
@@ -80,7 +80,8 @@ export function firstPad(): PadSnapshot | null {
   } catch {
     return null; // blocked by a permissions policy
   }
-  const pad = pads.find((p) => p?.connected);
+  // Only pads the browser maps to the standard layout: the button numbers below mean nothing on others.
+  const pad = pads.find((p) => p?.connected && p.mapping === "standard");
   if (!pad) return null;
   return { buttons: pad.buttons.map((b) => b.pressed), axes: [...pad.axes] };
 }

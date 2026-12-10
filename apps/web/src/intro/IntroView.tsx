@@ -35,6 +35,7 @@ export function IntroView({
   matchMinutes,
   matchInProgress = false,
   hidden,
+  inert = false,
   onHiddenChange,
 }: {
   onPlay: () => void;
@@ -48,6 +49,8 @@ export function IntroView({
   matchInProgress?: boolean;
   /** "Don't show this again" is ticked. */
   hidden: boolean;
+  /** A dialog (the controls plate) is open over the page: nothing here takes focus or clicks. */
+  inert?: boolean;
   onHiddenChange: (hidden: boolean) => void;
 }) {
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
@@ -122,7 +125,7 @@ export function IntroView({
 
   if (page === 1)
     return (
-      <div className={`intro overview${single ? " single" : ""}`}>
+      <div className={`intro overview${single ? " single" : ""}`} inert={inert}>
         <header className="intro-top">
           <span className="wordmark">{BRAND.name}</span>
           <span className="tagline">Welcome</span>
@@ -199,7 +202,7 @@ export function IntroView({
     );
 
   return (
-    <div className={`intro${single ? " single" : ""}`}>
+    <div className={`intro${single ? " single" : ""}`} inert={inert}>
       <header className="intro-top">
         <span className="wordmark">{BRAND.name}</span>
         <span className="tagline">How to play · 2 of 2</span>

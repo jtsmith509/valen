@@ -791,6 +791,7 @@ export function App() {
         {plate}
         <IntroView
           onControls={() => openControls()}
+          inert={controls}
           reducedMotion={reducedMotion}
           matchMinutes={setup.timeLimit === null ? null : setup.timeLimit / 60}
           matchInProgress={matchInProgress}
