@@ -162,7 +162,8 @@ export class FieldAi {
     if (otherUrgency > 0 && move) {
       (this.subs[this.focus] as ArcadeAi).interrupt();
       this.focus = other;
-      this.focusSince = s.tick;
+      // Dwell is counted from when attention arrives, after the switch.
+      this.focusSince = s.tick + this.attention.switchTicks;
       this.switches++;
       if (this.attention.switchTicks > 0) {
         this.switchUntil = s.tick + this.attention.switchTicks;

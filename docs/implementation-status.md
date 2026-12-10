@@ -27,7 +27,7 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | Two-panel AI (plan step 3.2): `FieldAi`, one decider per panel with one shared focus and a switch cost (or unlimited attention), `ArcadeAi.interrupt`; `pnpm sim:duo` | `packages/ai/src/field.ts`, `packages/sim/src/duo.ts` | `field.test.ts` (identical to `ArcadeAi` on one panel, legal slot commands, no mutation, mirror, neglect, switch cost) |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 446 passing (`pnpm test`), plus 115 browser checks (`pnpm e2e`).
+Test count: 447 passing (`pnpm test`), plus 115 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;

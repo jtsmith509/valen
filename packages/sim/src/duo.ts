@@ -248,6 +248,7 @@ if (!isMainThread && parentPort) {
   const limit = Math.max(1, availableParallelism() - 1);
   const queue = [...jobs];
   const results = new Map<string, Result>();
+  const failed: string[] = [];
   const t0 = Date.now();
   await new Promise<void>((done) => {
     let running = 0;
@@ -260,6 +261,7 @@ if (!isMainThread && parentPort) {
         w.once("message", (r: Result) => results.set(r.key, r));
         w.once("error", (e) => console.error(key(job), e));
         w.once("exit", () => {
+          if (!results.has(key(job))) failed.push(key(job));
           running--;
           next();
         });
@@ -267,6 +269,11 @@ if (!isMainThread && parentPort) {
     };
     next();
   });
+  if (failed.length > 0) {
+    // An incomplete experiment must not pass for a finished one.
+    console.error(`${failed.length} cell(s) failed and are missing from the report:\n${failed.join("\n")}`);
+    process.exitCode = 1;
+  }
   console.log(
     `part ${part}: ${n} seeds x 2 sides per row, board styles mixed, 1-minute games (${((Date.now() - t0) / 1000).toFixed(0)} s)\n`,
   );

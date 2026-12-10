@@ -221,10 +221,10 @@ hands-on decides.
 
 From [the two-panel experiment](../experiments/2026-12-two-panels.md), with one focus per bot:
 
-- Today's speed curve is too fast for two panels: pieces stand still 63% of the time and watching one panel is
-  as good as watching both. At half speed (600 to 120 ms per square) watching both wins 90%.
+- Today's speed curve is too fast for two panels: pieces stand still 58% of the time and watching both panels
+  beats watching one by under 8 squares. At half speed (600 to 120 ms per square) watching both wins 99% (+26).
 - Two panels do not remove the reflex race; they turn it into decision throughput (reaction time plus focus
-  switches). At half speed the reflex edge is the same as on one panel (91% vs 90%).
+  switches). At half speed an 80 ms bot beats a 160 ms bot 96% (one panel: 90%).
 - Panel size (6x6 or 8x8) and a two-turn queue make little difference.
 - Recommended prototype ruleset: half-speed curve, 8x8 panels, one-turn queue.
 

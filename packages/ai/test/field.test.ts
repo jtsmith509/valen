@@ -8,6 +8,8 @@ import {
   generateField,
   MICRO_RAMP_RULES_V0_3,
   mirrorState,
+  NEUTRAL,
+  panelOf,
   pieceSlot,
   stepMatch,
 } from "@valen/engine";
@@ -87,7 +89,7 @@ describe("FieldAi (decision 0024)", () => {
     }
   });
 
-  it("never steers a panel it does not watch, and loses badly for it", () => {
+  it("never steers a panel it does not watch, and gives that panel away", () => {
     const s = createMatch(DUO_RULES_V0_1, generateField(5, 2), { durationTicks: 3000 });
     const start = s.pieces[2]?.cell;
     const neglect = new FieldAi(0, aiProfile("club"), 1, { mode: "focus", switchTicks: 10, panels: [0] });
@@ -96,7 +98,24 @@ describe("FieldAi (decision 0024)", () => {
     });
     expect(s.pieces[2]?.cell).toBe(start);
     expect(pieceSlot(s.pieces[2]!)).toBe(1);
-    expect(s.counts[1]).toBeGreaterThan(s.counts[0]);
+    // Overall margin depends on how overloaded the watched panels are; the neglected panel itself is lost.
+    const onPanel1 = [0, 0];
+    s.owner.forEach((o, cell) => {
+      if (o !== NEUTRAL && panelOf(s.board, cell) === 1) onPanel1[o] = (onPanel1[o] ?? 0) + 1;
+    });
+    expect(onPanel1[0]).toBeLessThanOrEqual(1);
+    expect(onPanel1[1]).toBeGreaterThan(20);
+  });
+
+  it("still decides on both panels when a focus switch takes longer than the dwell limit (Codex review)", () => {
+    const s = createMatch(DUO_RULES_V0_1, generateField(9, 2), { durationTicks: 1500 });
+    const slow = new FieldAi(0, aiProfile("expert"), 1, { mode: "focus", switchTicks: 25 });
+    const commanded = new Set<number>();
+    play(s, [slow, new FieldAi(1, aiProfile("club"), 2)], (inputs) => {
+      for (const c of inputs[0]) if (c.type !== "resign") commanded.add(c.piece ?? 0);
+    });
+    expect([...commanded].sort()).toEqual([0, 1]);
+    expect(s.stats[0].commands).toBeGreaterThan(20);
   });
 
   it("loses decision time while focus moves", () => {

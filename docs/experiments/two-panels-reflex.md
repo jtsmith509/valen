@@ -8,9 +8,9 @@ part reflex: 100 seeds x 2 sides per row, board styles mixed, 1-minute games (6 
 |---|---|---|---|---|---|---|---|
 | one 8x8 panel | club, 80 ms reactions | club, 160 ms reactions | 90% [84%–95%] | +23.0 | 3% / 12% | 32.4 / 72.3 | 0 |
 | one 8x8 panel | club | club, never plans ahead | 99% [96%–100%] | +30.7 | 26% / 48% | 84.4 / 90.6 | 0 |
-| two 8x8 panels | club, 80 ms reactions | club, 160 ms reactions | 100% [97%–100%] | +59.5 | 35% / 48% | 109.3 / 106.3 | 132 |
-| two 8x8 panels | club | club, never plans ahead | 61% [51%–70%] | +4.9 | 63% / 67% | 88.4 / 105.7 | 62 |
-| two 8x8 panels, 2x slower | club, 80 ms reactions | club, 160 ms reactions | 91% [85%–96%] | +28.8 | 13% / 22% | 49.0 / 56.1 | 108 |
-| two 8x8 panels, 2x slower | club | club, never plans ahead | 96% [91%–99%] | +24.8 | 35% / 48% | 56.9 / 87.0 | 63 |
-| two 8x8 panels, 2x slower, two-turn queue | club, 80 ms reactions | club, 160 ms reactions | 94% [89%–98%] | +32.8 | 12% / 21% | 41.9 / 51.4 | 125 |
-| two 8x8 panels, 2x slower, two-turn queue | club | club, never plans ahead | 93% [87%–98%] | +24.0 | 35% / 49% | 54.4 / 86.8 | 69 |
+| two 8x8 panels | club, 80 ms reactions | club, 160 ms reactions | 99% [97%–100%] | +61.3 | 31% / 44% | 110.7 / 110.5 | 122 |
+| two 8x8 panels | club | club, never plans ahead | 93% [88%–98%] | +30.0 | 58% / 67% | 99.8 / 106.3 | 56 |
+| two 8x8 panels, 2x slower | club, 80 ms reactions | club, 160 ms reactions | 96% [91%–99%] | +27.4 | 12% / 20% | 45.8 / 55.3 | 104 |
+| two 8x8 panels, 2x slower | club | club, never plans ahead | 99% [97%–100%] | +36.0 | 32% / 49% | 58.8 / 88.0 | 60 |
+| two 8x8 panels, 2x slower, two-turn queue | club, 80 ms reactions | club, 160 ms reactions | 94% [89%–98%] | +26.8 | 10% / 18% | 34.2 / 49.1 | 112 |
+| two 8x8 panels, 2x slower, two-turn queue | club | club, never plans ahead | 99% [97%–100%] | +35.2 | 30% / 48% | 55.2 / 87.9 | 63 |

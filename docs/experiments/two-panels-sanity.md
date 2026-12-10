@@ -6,11 +6,11 @@ part sanity: 100 seeds x 2 sides per row, board styles mixed, 1-minute games (7 
 
 | Setup | A | B | A's score [95% CI] | Mean square margin | Time stopped A / B | Junction stops per min A / B | Focus switches A |
 |---|---|---|---|---|---|---|---|
-| two 8x8 panels | club | club, watches one panel | 56% [47%–65%] | +2.6 | 64% / 64% | 85.0 / 86.9 | 62 |
-| two 8x8 panels | club, 100 ms switch | club, 400 ms switch | 100% [97%–100%] | +53.4 | 53% / 66% | 111.7 / 82.8 | 66 |
-| two 8x8 panels | club, unlimited attention | club | 100% [97%–100%] | +108.9 | 21% / 59% | 150.1 / 83.6 | 0 |
-| two 8x8 panels | club | club | 61% [52%–70%] | +2.5 | 63% / 62% | 88.3 / 88.1 | 62 |
-| two 8x8 panels, 2x slower | club | club, watches one panel | 90% [84%–95%] | +19.3 | 37% / 54% | 56.4 / 31.2 | 62 |
-| two 8x8 panels, 2x slower | club, 100 ms switch | club, 400 ms switch | 99% [97%–100%] | +38.5 | 27% / 41% | 61.7 / 54.6 | 68 |
-| two 8x8 panels, 2x slower | club, unlimited attention | club | 100% [97%–100%] | +74.4 | 8% / 35% | 64.4 / 55.5 | 0 |
-| two 8x8 panels, 2x slower | club | club | 52% [42%–62%] | +0.5 | 35% / 35% | 56.6 / 56.3 | 63 |
+| two 8x8 panels | club | club, watches one panel | 80% [73%–87%] | +7.7 | 60% / 63% | 96.6 / 86.7 | 56 |
+| two 8x8 panels | club, 100 ms switch | club, 400 ms switch | 99% [97%–100%] | +38.4 | 54% / 64% | 106.1 / 84.4 | 63 |
+| two 8x8 panels | club, unlimited attention | club | 100% [97%–100%] | +102.1 | 24% / 56% | 166.3 / 94.5 | 0 |
+| two 8x8 panels | club | club | 48% [38%–56%] | -1.6 | 58% / 58% | 99.0 / 98.2 | 56 |
+| two 8x8 panels, 2x slower | club | club, watches one panel | 99% [96%–100%] | +25.5 | 33% / 54% | 59.2 / 30.9 | 59 |
+| two 8x8 panels, 2x slower | club, 100 ms switch | club, 400 ms switch | 95% [91%–99%] | +29.1 | 27% / 39% | 60.6 / 54.1 | 66 |
+| two 8x8 panels, 2x slower | club, unlimited attention | club | 100% [97%–100%] | +68.8 | 8% / 32% | 64.3 / 58.3 | 0 |
+| two 8x8 panels, 2x slower | club | club | 50% [40%–59%] | -2.1 | 31% / 31% | 59.2 / 59.0 | 60 |
