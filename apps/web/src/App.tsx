@@ -584,6 +584,14 @@ export function App() {
     if (st && !st.moved && e.type === "pointerup") send(withSlot({ type: "stop" }, st.slot));
     onPointerEnd(e);
   };
+  /**
+   * Two panels: a tap on the board (touch or pen, no flick) stops the piece of that half, since landscape phones hide
+   * the pads (Codex review). One panel keeps the board for swipes only, as before.
+   */
+  const onBoardPointerUp = (e: React.PointerEvent) => {
+    if (panelCount(game.state.board) > 1 && e.pointerType !== "mouse") onPadPointerUp(e);
+    else onPointerEnd(e);
+  };
   const gestureProps = {
     onPointerDown,
     onPointerMove,
@@ -789,8 +797,8 @@ export function App() {
         <>
           {" "}
           Two panels: you have a piece on each, one hand each (left: WASD, Space or Left Shift stops; right: arrows,
-          Right Shift or Enter stops; on a touch screen, one thumb on each half). Your score is your squares on both. A
-          stopped piece of yours pulses and lights its panel's edge.
+          Right Shift or Enter stops; on a touch screen, one thumb on each half, flick to steer and tap to stop). Your
+          score is your squares on both. A stopped piece of yours pulses and lights its panel's edge.
         </>
       )}
       {s.rules.territory?.kind === "supply" && (
@@ -960,14 +968,14 @@ export function App() {
         </div>
       </section>
 
-      <main className="board-wrap" ref={wrapRef} tabIndex={-1} {...gestureProps}>
+      <main className="board-wrap" ref={wrapRef} tabIndex={-1} {...gestureProps} onPointerUp={onBoardPointerUp}>
         <canvas ref={canvasRef} className="board" role="img" aria-label={boardLabel} />
         {countdown > 0 && !result && (
           <div className="overlay soft">
             <div className="count">{countdown}</div>
             {twoPanels ? (
               <div className="hint">
-                One thumb on each half: hold and flick
+                One thumb on each half: hold and flick, tap to stop
                 <span className="keys"> · Left: WASD, Space stops · Right: arrows, Right Shift stops</span>
               </div>
             ) : (

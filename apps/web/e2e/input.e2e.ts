@@ -840,6 +840,23 @@ async function run(browser: Browser) {
           new RegExp(`right piece is at [^.]*moving ${names[r]}`).test(text),
         `two panels: two thumbs steer both pieces at once (${text})`,
       );
+      // A tap (no flick) on the left half stops the left piece only: landscape phones have no pads (Codex review).
+      await page.evaluate(
+        ([x, y]) => {
+          const wrap = document.querySelector(".board-wrap") as HTMLElement;
+          for (const type of ["pointerdown", "pointerup"])
+            wrap.dispatchEvent(
+              new PointerEvent(type, { bubbles: true, pointerId: 21, pointerType: "touch", clientX: x, clientY: y }),
+            );
+        },
+        [lx, ly] as const,
+      );
+      await page.waitForTimeout(150);
+      const tapped = (await label(page)) ?? "";
+      check(
+        /left piece is at [^.]*stopped/.test(tapped) && /right piece is at [^.]*moving/.test(tapped),
+        `two panels: a tap on the left half stops the left piece only (${tapped})`,
+      );
       await page.close();
     }
 
