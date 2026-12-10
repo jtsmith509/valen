@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Lessons on phones: full-width board, coach sheet (decision 0024)
+
+- Web: on phones the lesson board is full width (369 px at 393 × 659, was about 300) and keeps its size. Below it
+  are the title, the task and "Your turn"; "More from the coach" opens the intro, Hint and the coach's numbers as a
+  sheet over the lower board.
+- Web: Hold or Stop, Play live, Start over and Skip are one compact row on every layout; touch screens drop the key
+  names. The coach's legend says "Dashed blue".
+
 ### Match screen design pass (decision 0023)
 
 - Web: the board takes all the height left after one score strip (Blue squares, clock, Amber squares, territory
