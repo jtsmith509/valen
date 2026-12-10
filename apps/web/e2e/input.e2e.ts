@@ -441,8 +441,18 @@ async function run(browser: Browser) {
     // later visits go straight to the game.
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.goto(BASE);
-    check((await page.locator(".intro").count()) === 1, "a first visit opens How to play");
-    check((await page.locator(".intro-step canvas").count()) === 5, "How to play shows five steps");
+    check((await page.locator(".intro.overview").count()) === 1, "a first visit opens How to play, page 1");
+    check((await page.locator(".overview-panel svg").count()) === 1, "page 1 shows the board diagram");
+    check((await page.locator(".overview-panel canvas").count()) === 1, "page 1 shows the match animation");
+    const fits1 = await page.evaluate(
+      () => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth,
+    );
+    check(fits1, "How to play page 1 fits a 1280x800 screen without scrolling");
+    await page.getByRole("button", { name: "How to play →" }).click();
+    check((await page.locator(".intro-step canvas").count()) === 5, "page 2 shows five steps");
+    await page.getByRole("button", { name: "← Back" }).click();
+    check((await page.locator(".intro.overview").count()) === 1, "Back returns to page 1");
+    await page.getByRole("button", { name: "How to play →" }).click();
     // Each loop fades in from transparent, so wait (up to 3 s) for every board to show pixels.
     const drawn = await page
       .waitForFunction(
@@ -494,6 +504,7 @@ async function run(browser: Browser) {
     check((await page.locator(".overlay .title", { hasText: "Paused" }).count()) === 1, "the match waits, paused");
     await menu(page, "Time").selectOption("3600");
     await page.getByRole("button", { name: "How to play" }).click();
+    await page.getByRole("button", { name: "How to play →" }).click();
     const intro = (await page.locator(".intro").textContent()) ?? "";
     check(intro.includes("Each match lasts 60 minutes"), "How to play gives the 60-minute length");
     await page.close();
@@ -562,7 +573,12 @@ async function run(browser: Browser) {
     const fits = await page.evaluate(
       () => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth,
     );
-    check(fits, "375x667: How to play fits without scrolling");
+    check(fits, "375x667: How to play page 1 fits without scrolling");
+    await page.getByRole("button", { name: "How to play →" }).click();
+    const fits2 = await page.evaluate(
+      () => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth,
+    );
+    check(fits2, "375x667: How to play page 2 fits without scrolling");
     check((await page.locator(".intro-step:not(.off)").count()) === 1, "375x667: one step at a time");
     await page.getByRole("button", { name: "Next step" }).click();
     check(
