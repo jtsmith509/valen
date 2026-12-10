@@ -26,7 +26,7 @@ Last updated: 2026-12-10 (time-weighted control experiment).
 | Hub boards (`hubs-sym180@2`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 444 passing (`pnpm test`), plus the browser checks (`pnpm e2e`).
+Test count: 445 passing (`pnpm test`), plus the browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;

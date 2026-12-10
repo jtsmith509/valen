@@ -16,11 +16,19 @@ import { describe, expect, it } from "vitest";
 import { AI_PROFILES, type AiProfile, ArcadeAi, aiProfile, HUMAN_LIMITS, STRATEGY_PROFILES } from "../src/index.js";
 
 const RAMP = getRuleset("micro-ramp@0.2.0") as ArcadeRules;
+const FORTIFY = getRuleset("micro-ramp-fortify@0.1.0") as ArcadeRules;
 const strat = (id: string) => STRATEGY_PROFILES.find((p) => p.id === id) as AiProfile;
 const human = (p: AiProfile): AiProfile => ({ ...p, human: HUMAN_LIMITS });
 
-function game(seed: number, a: AiProfile, b: AiProfile, ticks: number, watch?: (s: ArcadeState) => void) {
-  const s = createMatch(RAMP, generateBoard(seed), { durationTicks: ticks });
+function game(
+  seed: number,
+  a: AiProfile,
+  b: AiProfile,
+  ticks: number,
+  watch?: (s: ArcadeState) => void,
+  rules: ArcadeRules = RAMP,
+) {
+  const s = createMatch(rules, generateBoard(seed), { durationTicks: ticks });
   const x = new ArcadeAi(0, a, seed * 3 + 1);
   const y = new ArcadeAi(1, b, seed * 3 + 2);
   while (!s.result) {
@@ -100,22 +108,34 @@ describe("strategy experiment players (decision 0021)", () => {
     expect(borderAtFullSpeed(strat("scaffold"))).toBeLessThan(borderAtFullSpeed(strat("control")));
   });
 
-  it("the fortress takes fewer squares it never owned than the control", () => {
-    const raids = (p: AiProfile) =>
-      SEEDS.reduce((t, seed) => {
-        const owned = new Set<number>();
-        let n = 0;
-        game(seed, p, aiProfile("intermediate"), 3000, (s) => {
+  const raids = (p: AiProfile, rules: ArcadeRules = RAMP) =>
+    SEEDS.reduce((t, seed) => {
+      const owned = new Set<number>();
+      let n = 0;
+      game(
+        seed,
+        p,
+        aiProfile("intermediate"),
+        3000,
+        (s) => {
           if (owned.size === 0) owned.add(s.board.starts[0]);
           for (const e of s.events)
             if (e.type === "claim" && e.player === (0 as PlayerId)) {
               if (e.previous === 1 && !owned.has(e.cell)) n++;
               owned.add(e.cell);
             }
-        });
-        return t + n;
-      }, 0);
+        },
+        rules,
+      );
+      return t + n;
+    }, 0);
+
+  it("the fortress takes fewer squares it never owned than the control", () => {
     expect(raids(strat("fortress"))).toBeLessThan(raids(strat("control")) / 2);
+  });
+
+  it("the fortress also leaves fortified enemy ground it never owned alone under fortify", () => {
+    expect(raids(strat("fortress"), FORTIFY)).toBeLessThan(raids(strat("control"), FORTIFY) / 2);
   });
 
   it("clones a strategy player with human limits exactly", () => {

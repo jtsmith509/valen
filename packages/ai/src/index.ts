@@ -703,7 +703,7 @@ export class ArcadeAi {
       case "fortified":
         // Shared out per pass: the first breaches it, a second pass in the same plan takes it (time-weighted
         // control can need three).
-        if (!s.rules.control) return w * 0.5;
+        if (!s.rules.control) return w * 0.5 * this.enemyFactor(s, c);
         return (w * this.enemyFactor(s, c)) / controlPassesToTake(s, this.player, c, at);
     }
   }
