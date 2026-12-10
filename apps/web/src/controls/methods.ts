@@ -27,7 +27,8 @@ export const CONTROL_METHODS: readonly ControlMethod[] = [
     id: "keys",
     title: "Keyboard",
     lines: [
-      [k("↑"), k("←"), k("↓"), k("→"), "or WASD steer"],
+      [k("↑"), k("←"), k("↓"), k("→"), "steer"],
+      [k("W"), "up", k("A"), "left", k("S"), "down", k("D"), "right"],
       [k("Space"), "stops", k("P"), "pauses"],
     ],
   },

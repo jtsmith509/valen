@@ -10,7 +10,7 @@ asked for a plate that quickly shows every option.
 
 ## Decision
 
-1. **One plate, every method.** A "Controls" dialog with one tile per device: Keyboard (arrows or WASD steer,
+1. **One plate, every method.** A "Controls" dialog with one tile per device: Keyboard (arrows steer, or W up, A left, S down, D right;
    Space stops, P pauses), Touch (hold a finger on the board or pad and flick; keep holding to flick again; tap
    the pad to stop), Mouse or trackpad (press on the board and drag; click the pad to stop) and Gamepad (D-pad or
    left stick steers, A stops, Start pauses). Keys are drawn as key caps. Content lives in

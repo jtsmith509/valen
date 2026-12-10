@@ -134,6 +134,14 @@ async function controlsPlate(newPage: Browser["newPage"]) {
     );
     check((await page.locator(".plate kbd.lit", { hasText: "↑" }).count()) === 1, "the pressed key cap lights up");
     await page.keyboard.up("ArrowUp");
+    await page.waitForTimeout(400); // the ↑ cap goes dark again
+    await page.keyboard.down("a");
+    check(
+      (await page.locator(".plate kbd.lit").allTextContents()).join() === "A" &&
+        (await page.locator('.plate-method[data-method="keys"] kbd.lit').count()) === 1,
+      "A lights the keyboard A cap only, not the gamepad A",
+    );
+    await page.keyboard.up("a");
     await page.keyboard.press(" ");
     check(await page.locator(".plate").isVisible(), "trying Space does not close the plate");
     await page.mouse.click(640, 30);

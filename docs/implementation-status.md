@@ -29,7 +29,7 @@ Last updated: 2026-12-10 (controls plate and gamepad steering).
 | Controls plate (keyboard, touch, mouse or trackpad, gamepad; opens before the first match and from Controls; lights up the method used) and gamepad steering (decision 0027) | `apps/web/src/controls`, `apps/web/src/game/gamepad.ts` | `gamepad.test.ts`, `controls-methods.test.ts`, `pnpm e2e` |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 482 passing (`pnpm test`), plus 156 browser checks (`pnpm e2e`).
+Test count: 482 passing (`pnpm test`), plus 157 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;

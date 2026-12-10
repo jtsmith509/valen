@@ -3,16 +3,16 @@ import { createPortal } from "react-dom";
 import { firstPad, PadReader } from "../game/gamepad.js";
 import { type ControlLine, type MethodId, methodOfPointer, methodOrder } from "./methods.js";
 
-/** Key caps to light while a key is held, by KeyboardEvent.key (WASD lights the matching arrow). */
+/** Key caps to light on a press, by KeyboardEvent.key. */
 const KEY_CAPS: Record<string, string> = {
   ArrowUp: "↑",
   ArrowLeft: "←",
   ArrowDown: "↓",
   ArrowRight: "→",
-  w: "↑",
-  a: "←",
-  s: "↓",
-  d: "→",
+  w: "W",
+  a: "A",
+  s: "S",
+  d: "D",
   " ": "Space",
   p: "P",
 };
@@ -32,6 +32,7 @@ function touchFirst(): boolean {
  */
 export function ControlsPlate({ closeLabel, onClose }: { closeLabel: string; onClose: () => void }) {
   const [used, setUsed] = useState<MethodId | null>(null);
+  /** Lit key caps, as "method:key" (keyboard A and gamepad A are different caps). */
   const [lit, setLit] = useState<ReadonlySet<string>>(new Set());
   const order = useRef(methodOrder(touchFirst())).current;
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -61,7 +62,7 @@ export function ControlsPlate({ closeLabel, onClose }: { closeLabel: string; onC
       const cap = KEY_CAPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (cap || e.key === " ") e.preventDefault();
       setUsed("keys");
-      if (cap && !e.repeat) flash([cap]);
+      if (cap && !e.repeat) flash([`keys:${cap}`]);
     };
     const onPointer = (e: PointerEvent) => setUsed(methodOfPointer(e.pointerType));
     window.addEventListener("keydown", onKey, true);
@@ -76,9 +77,9 @@ export function ControlsPlate({ closeLabel, onClose }: { closeLabel: string; onC
         const input = reader.read(pad);
         if (input.active) setUsed("pad");
         const caps: string[] = [];
-        if (input.commands.some((c) => c.type === "move")) caps.push("D-pad");
-        if (input.commands.some((c) => c.type === "stop")) caps.push("A");
-        if (input.pause) caps.push("Start");
+        if (input.commands.some((c) => c.type === "move")) caps.push("pad:D-pad");
+        if (input.commands.some((c) => c.type === "stop")) caps.push("pad:A");
+        if (input.pause) caps.push("pad:Start");
         flash(caps);
         if (input.pause) {
           onCloseRef.current();
@@ -116,7 +117,7 @@ export function ControlsPlate({ closeLabel, onClose }: { closeLabel: string; onC
                   {used === m.id && <span className="yours">You're using this</span>}
                 </h3>
                 {m.lines.map((line, i) => (
-                  <Line key={i} line={line} lit={lit} />
+                  <Line key={i} line={line} lit={lit} method={m.id} />
                 ))}
               </div>
             </li>
@@ -134,7 +135,7 @@ export function ControlsPlate({ closeLabel, onClose }: { closeLabel: string; onC
   );
 }
 
-function Line({ line, lit }: { line: ControlLine; lit: ReadonlySet<string> }) {
+function Line({ line, lit, method }: { line: ControlLine; lit: ReadonlySet<string>; method: MethodId }) {
   return (
     <p className="plate-line">
       {line.map((part, i) =>
@@ -143,7 +144,7 @@ function Line({ line, lit }: { line: ControlLine; lit: ReadonlySet<string> }) {
             {part}
           </span>
         ) : (
-          <kbd key={part.key} className={lit.has(part.key) ? "lit" : undefined}>
+          <kbd key={part.key} className={lit.has(`${method}:${part.key}`) ? "lit" : undefined}>
             {part.key}
           </kbd>
         ),
