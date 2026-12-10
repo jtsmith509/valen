@@ -77,6 +77,10 @@ describe("multi-panel fields (decision 0024)", () => {
     expect(fieldProblems({ ...f, panelStarts: [ps[0]!] }).join()).toMatch(/needs 2 start pairs/);
     expect(fieldProblems({ ...f, starts: [ps[0]![0], ps[1]![1]] }).join()).toMatch(/panel 0/);
     expect(fieldProblems({ ...f, panelWidth: 5 }).join()).toMatch(/whole panels/);
+    // Both starts of a panel on one square (Codex review): rejected before a match can start there.
+    const c = ps[1]![0];
+    expect(fieldProblems({ ...f, panelStarts: [ps[0]!, [c, c]] }).join()).toMatch(/both start squares/);
+    expect(compatibilityProblems(DUO_RULES_V0_1, { ...f, panelStarts: [ps[0]!, [c, c]] }).length).toBeGreaterThan(0);
   });
 
   it("starts with one piece per player on each panel", () => {

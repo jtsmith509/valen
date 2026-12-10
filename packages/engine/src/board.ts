@@ -158,6 +158,7 @@ export function fieldProblems(b: Board): string[] {
   if (!starts || starts.length !== n) problems.push(`a field of ${n} panels needs ${n} start pairs`);
   else {
     starts.forEach((pair, i) => {
+      if (pair[0] === pair[1]) problems.push(`panel ${i} has both start squares on ${pair[0]}`);
       for (const c of pair)
         if (!(Number.isInteger(c) && c >= 0 && c < cellCount(b) && panelOf(b, c) === i))
           problems.push(`start ${c} is not on panel ${i}`);
