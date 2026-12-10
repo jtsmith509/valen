@@ -58,7 +58,7 @@ so differences under about 15 points of score are noise.
 
 Rulesets are simulation-only variants of `duo@0.1.0`: the same rules with every plateau's ticks per square
 multiplied by 1.5 or 2, panel size 6 or 8, and optionally a two-turn queue. The one-panel reference is
-`micro-ramp@0.3.0` with fortify, the planned default.
+`micro-ramp-fortify@0.1.0`, the one-panel default.
 
 ## Results
 

@@ -24,7 +24,7 @@ import {
   deriveSeed,
   dominanceCellsFor,
   generateMatchBoard,
-  MICRO_RAMP_RULES_V0_3,
+  MICRO_RAMP_FORTIFY_RULES_V0_1,
   plateau,
   stepMatch,
 } from "@valen/engine";
@@ -67,12 +67,8 @@ interface Result {
   readonly switchesA: number;
 }
 
-const ONE_PANEL: ArcadeRules = {
-  ...MICRO_RAMP_RULES_V0_3,
-  id: "sim-ramp-fortify",
-  version: "sim",
-  fortify: { afterTicks: 100 },
-};
+/** The one-panel default (decision 0021): ten timed plateaus with fortify, the same speeds as `duo@0.1.0`. */
+const ONE_PANEL: ArcadeRules = MICRO_RAMP_FORTIFY_RULES_V0_1;
 /** Duo rules for a panel size and a speed curve scaled from micro-ramp@0.3.0's (ticks per square times `slower`). */
 function duo(size: number, slower: number): ArcadeRules {
   const ticks = (DUO_RULES_V0_1.plateauTraversalTicks as readonly number[]).map((t) => Math.round(t * slower));
