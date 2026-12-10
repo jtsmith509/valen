@@ -1,0 +1,95 @@
+import { AI_LEVEL_RATINGS } from "@valen/rating";
+import { describe, expect, it } from "vitest";
+import {
+  type MatchView,
+  memoryStore,
+  PENDING_KEY,
+  PracticeRatings,
+  RECORD_KEY,
+  scoreOf,
+  unratedReason,
+} from "../src/rating/practice";
+
+const RULES = "micro-ramp@0.3.0";
+const match = (over: Partial<MatchView> = {}): MatchView => ({
+  id: "m1",
+  opponent: "club",
+  rules: RULES,
+  started: false,
+  score: null,
+  ...over,
+});
+
+describe("practice ratings", () => {
+  it("rate a finished match once, against the level's fixed rating", () => {
+    const store = memoryStore();
+    const r = new PracticeRatings(store, RULES);
+    r.observe(match({ started: true }));
+    expect(store.getItem(PENDING_KEY)).not.toBeNull();
+    r.observe(match({ started: true, score: 1, reason: "time" }));
+    r.observe(match({ started: true, score: 1, reason: "time" }));
+    expect(r.record.games).toBe(1);
+    expect(r.record.rating).toBe(1220); // Club is 1200, K 40, even odds
+    expect(r.outcome("m1")?.entry?.opponentRating).toBe(AI_LEVEL_RATINGS.club);
+    expect(store.getItem(PENDING_KEY)).toBeNull();
+  });
+
+  it("keep the record across page loads", () => {
+    const store = memoryStore();
+    new PracticeRatings(store, RULES).observe(match({ started: true, score: 0 }));
+    expect(new PracticeRatings(store, RULES).record.games).toBe(1);
+  });
+
+  it("count a started match that was left as a loss", () => {
+    const store = memoryStore();
+    const r = new PracticeRatings(store, RULES);
+    r.observe(match({ started: true }));
+    r.observe(match({ id: "m2" })); // a new match before m1 finished
+    expect(r.record.losses).toBe(1);
+    expect(r.forfeit?.entry?.reason).toBe("abandoned");
+    expect(store.getItem(PENDING_KEY)).toBeNull();
+  });
+
+  it("count a match left by reloading the page as a loss on the next load", () => {
+    const store = memoryStore();
+    new PracticeRatings(store, RULES).observe(match({ started: true }));
+    const after = new PracticeRatings(store, RULES);
+    after.observe(match({ id: "fresh" }));
+    expect(after.record.losses).toBe(1);
+  });
+
+  it("do not count a match left before play started", () => {
+    const store = memoryStore();
+    const r = new PracticeRatings(store, RULES);
+    r.observe(match());
+    r.observe(match({ id: "m2" }));
+    expect(r.record.games).toBe(0);
+  });
+
+  it("leave other rules and two panels unrated", () => {
+    const store = memoryStore();
+    const r = new PracticeRatings(store, RULES);
+    r.observe(match({ rules: "duo@0.2.0", started: true, score: 1 }));
+    expect(r.record.games).toBe(0);
+    expect(unratedReason({ opponent: "club", rules: "micro@0.1.0" }, RULES)).toMatch(/default rules/);
+    expect(unratedReason({ opponent: "defender", rules: RULES }, RULES)).toMatch(/no rating/);
+    expect(unratedReason({ opponent: "club", rules: RULES }, RULES)).toBeNull();
+  });
+
+  it("start afresh from a corrupted save or on reset", () => {
+    const store = memoryStore();
+    store.setItem(RECORD_KEY, "{not json");
+    const r = new PracticeRatings(store, RULES);
+    expect(r.record.rating).toBe(1200);
+    r.observe(match({ started: true, score: 1 }));
+    r.reset();
+    expect(r.record.games).toBe(0);
+    expect(new PracticeRatings(store, RULES).record.games).toBe(0);
+  });
+
+  it("maps winners to scores", () => {
+    expect(scoreOf(0)).toBe(1);
+    expect(scoreOf(1)).toBe(0);
+    expect(scoreOf(null)).toBe(0.5);
+  });
+});

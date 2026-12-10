@@ -1,5 +1,14 @@
 # Known issues and limitations
 
+## Practice ratings (decision 0033)
+
+- The AI levels' ratings come from bot-vs-bot games under the previous default (`micro-ramp@0.2.0`, one-minute
+  matches) and assume each level plays the same at every time limit and board style.
+- Kept in one browser's storage: no account, no sync, cleared with site data. Two tabs playing rated matches at once
+  can count each other's match in progress as left (a loss).
+- Title thresholds are copied from the chess-style spec while the steeper curve compresses the scale; they need
+  recalibrating once real players' ratings exist.
+
 ## Camera hand steering prototype (decision 0031)
 
 - Not yet tried with a real hand on an iPhone or iPad; thresholds (flick ring 0.45 hand lengths, 350 ms to re-home)

@@ -7,6 +7,7 @@ export default defineConfig({
       "@valen/engine": fileURLToPath(new URL("./packages/engine/src/index.ts", import.meta.url)),
       "@valen/ai": fileURLToPath(new URL("./packages/ai/src/index.ts", import.meta.url)),
       "@valen/coach": fileURLToPath(new URL("./packages/coach/src/index.ts", import.meta.url)),
+      "@valen/rating": fileURLToPath(new URL("./packages/rating/src/index.ts", import.meta.url)),
     },
   },
   test: {

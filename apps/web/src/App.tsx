@@ -18,6 +18,7 @@ import {
   traversalTicksNow,
   WITHDRAWN_RULESETS,
 } from "@valen/engine";
+import { AI_LEVEL_RATINGS } from "@valen/rating";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BRAND } from "./brand.js";
@@ -25,6 +26,7 @@ import { ControlsPlate } from "./controls/ControlsPlate.js";
 import { CameraPreview } from "./game/CameraPreview.js";
 import { CameraSteering } from "./game/camera.js";
 import {
+  DEFAULT_RULES,
   DEFAULT_TIME_LIMIT,
   defaultRulesFor,
   GameController,
@@ -59,6 +61,8 @@ import { boardAspect, renderBoard } from "./game/render.js";
 import { resultScoreText } from "./game/score";
 import { IntroView } from "./intro/IntroView.js";
 import { LessonView } from "./lessons/LessonView.js";
+import { type KeyValueStore, memoryStore, PracticeRatings, scoreOf, unratedReason } from "./rating/practice.js";
+import { practiceTitle, RatingPanel, shownRating, signedChange } from "./rating/RatingPanel.js";
 
 /** Arrow keys. The left-hand letters depend on the chosen layout (left-hand.ts). */
 const KEY_DIRS: Record<string, Direction> = {
@@ -92,6 +96,17 @@ function formatLimit(seconds: number): string {
 
 type View = "intro" | "play" | "lessons";
 const HIDE_INTRO_KEY = "valen.hideIntro";
+
+/** Browser storage, or a store that keeps nothing where the browser refuses it (sandboxed frames, some privacy modes). */
+function browserStore(): KeyValueStore {
+  try {
+    const ls = window.localStorage;
+    ls.getItem("valen.probe");
+    return ls;
+  } catch {
+    return memoryStore();
+  }
+}
 
 /** "Don't show this again" was ticked on the How to play splash. */
 function introHidden(): boolean {
@@ -394,6 +409,8 @@ function Mark() {
 
 export function App() {
   const game = useMemo(() => new GameController(readInitialSetup()), []);
+  /** Practice ratings against the AI ladder (decision 0033), kept in this browser. */
+  const ratings = useMemo(() => new PracticeRatings(browserStore(), DEFAULT_RULES), []);
   const [notice, setNotice] = useState<string | null>(linkNotice);
   const [setup, setSetup] = useState<MatchSetup>(game.setup);
   // A board link plays its board once: drop the seed from the address so a reload deals a new board (decision 0019).
@@ -469,6 +486,22 @@ export function App() {
         } else padReader.reset();
         game.advance(dt); // the lessons screen runs its own clock
       }
+      const res = game.state.result;
+      ratings.observe({
+        id: game.matchId,
+        opponent: game.setup.difficulty,
+        rules: game.setup.rules,
+        started: game.state.tick > 0,
+        score: res ? scoreOf(res.winner) : null,
+        ...(res && { reason: res.reason }),
+      });
+      if (ratings.forfeit?.entry) {
+        const e = ratings.forfeit.entry;
+        ratings.forfeit = null;
+        setNotice(
+          `Your last rated match was left unfinished, so it counts as a loss: practice rating ${shownRating(e.before)} → ${shownRating(e.after)}.`,
+        );
+      }
       const canvas = canvasRef.current;
       const wrap = wrapRef.current;
       if (canvas && wrap) {
@@ -520,7 +553,7 @@ export function App() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [game]);
+  }, [game, ratings]);
 
   // Pause when the page is hidden instead of letting the clock skew (tab switch, phone lock).
   useEffect(() => {
@@ -800,6 +833,9 @@ export function App() {
   const cells = s.owner.length;
   const neutral = cells - s.counts[0] - s.counts[1];
   const opponentLabel = AI_PROFILES.find((p) => p.id === setup.difficulty)?.label;
+  const unrated = unratedReason({ opponent: setup.difficulty, rules: setup.rules }, DEFAULT_RULES);
+  const rated = unrated === null;
+  const ratingOutcome = ratings.outcome(game.matchId);
   /** Speed steps shown under the clock: only for rules whose pieces speed up. */
   const speedSteps = s.rules.plateauTraversalTicks ? plateauCount(s.rules) : null;
   const speedCue = speedCueUntil.current > performance.now() && !s.result && !game.paused;
@@ -1127,7 +1163,7 @@ export function App() {
           <div className="side blue">
             <span className="name">
               {BRAND.players[0]}
-              <span className="who">You</span>
+              <span className="who">You{rated && ` · ${shownRating(ratings.record.rating)}`}</span>
             </span>
             <span className="count">
               {s.counts[0]}
@@ -1163,7 +1199,10 @@ export function App() {
             </span>
             <span className="name">
               {BRAND.players[1]}
-              <span className="who">{opponentLabel}</span>
+              <span className="who">
+                {opponentLabel}
+                {rated && ` · ${AI_LEVEL_RATINGS[setup.difficulty]}`}
+              </span>
             </span>
           </div>
         </div>
@@ -1219,6 +1258,16 @@ export function App() {
                   : "Resigned"}
               , {resultScoreText(s, result, result.reason)}
             </div>
+            <div className="detail rating-result">
+              {ratingOutcome?.entry
+                ? `Practice rating ${shownRating(ratingOutcome.entry.before)} → ${shownRating(ratingOutcome.entry.after)} (${signedChange(ratingOutcome.entry.after - ratingOutcome.entry.before)})`
+                : (unrated ?? "")}
+            </div>
+            {ratingOutcome?.awards.map((a) => (
+              <div key={`${a.title}${a.degree}`} className="detail rating-award">
+                New title: {practiceTitle(a)}
+              </div>
+            ))}
             <dl className="result-stats">
               <div>
                 <dt>Squares crossed</dt>
@@ -1301,7 +1350,8 @@ export function App() {
                 </button>
               </div>
               <p className="settings-note">
-                Changing a setting starts a new match.{" "}
+                Changing a setting starts a new match
+                {rated && matchInProgress ? " (this rated match would count as a loss)" : ""}.{" "}
                 <button
                   type="button"
                   className="link"
@@ -1510,6 +1560,13 @@ export function App() {
                 <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedOverride(e.target.checked)} />
                 Reduce effects (ripples, glow, flashes)
               </label>
+              <RatingPanel
+                record={ratings.record}
+                onReset={() => {
+                  ratings.reset();
+                  setFrame((f) => (f + 1) % 1_000_000);
+                }}
+              />
               <details className="match-details">
                 <summary>Match details</summary>
                 <dl>

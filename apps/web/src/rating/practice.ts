@@ -1,0 +1,192 @@
+/**
+ * Practice ratings in the browser (decision 0033): one-panel matches on the default rules against an AI level are
+ * rated in the "arcade-practice" pool and saved in this browser only. The AI levels have fixed ratings.
+ *
+ * Leaving a rated match once play has started (a new match, a reload, closing the tab) counts as a loss, so the
+ * rating cannot be protected by restarting a losing game. The match is written down as pending when play starts and
+ * settled as a loss the next time a different match is seen.
+ */
+import {
+  AI_LEVEL_RATINGS,
+  type Applied,
+  applyGame,
+  newRecord,
+  PRACTICE_POOL,
+  parseRecord,
+  type RatingRecord,
+  type Score,
+} from "@valen/rating";
+
+/** The part of browser storage this uses (so tests can pass a plain object). */
+export interface KeyValueStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export const RECORD_KEY = `valen.rating.${PRACTICE_POOL}`;
+export const PENDING_KEY = `valen.rating.${PRACTICE_POOL}.pending`;
+
+/** What the ratings need to know about the match on screen. */
+export interface MatchView {
+  /** Unique per match started (a restart of the same board is a new match). */
+  readonly id: string;
+  /** AI level id. */
+  readonly opponent: string;
+  /** Ruleset key. Only the default rules are rated. */
+  readonly rules: string;
+  /** Play has begun (the countdown is over and at least one tick has run). */
+  readonly started: boolean;
+  /** Blue's result once the match is over: 1 win, 0.5 draw, 0 loss. */
+  readonly score: Score | null;
+  readonly reason?: string;
+}
+
+interface Pending {
+  readonly id: string;
+  readonly opponent: string;
+  readonly opponentRating: number;
+  readonly at: string;
+}
+
+/** Why a match is not rated, or null when it is. */
+export function unratedReason(match: Pick<MatchView, "opponent" | "rules">, ratedRules: string): string | null {
+  if (match.rules !== ratedRules) return "Unrated: only the default rules are rated";
+  if (AI_LEVEL_RATINGS[match.opponent] === undefined) return "Unrated: this opponent has no rating";
+  return null;
+}
+
+export class PracticeRatings {
+  private cached: RatingRecord;
+  /** The last rated result, by match id, for the result screen. */
+  private outcomes = new Map<string, Applied>();
+  /** Forfeits settled since the page loaded that the player has not been told about. */
+  forfeit: Applied | null = null;
+
+  constructor(
+    private readonly store: KeyValueStore,
+    private readonly ratedRules: string,
+    private readonly now: () => Date = () => new Date(),
+  ) {
+    this.cached = this.load();
+  }
+
+  get record(): RatingRecord {
+    return this.cached;
+  }
+
+  /** The rating change this match produced, once it has been rated. */
+  outcome(matchId: string): Applied | null {
+    return this.outcomes.get(matchId) ?? null;
+  }
+
+  /**
+   * Call with the match on screen, as often as you like (every frame is fine). Settles an abandoned earlier match as
+   * a loss, marks this one pending once play starts, and rates it once when it ends.
+   */
+  observe(match: MatchView): void {
+    const pending = this.readPending();
+    if (pending && pending.id !== match.id) {
+      this.forfeit = this.apply({ ...pending, score: 0, reason: "abandoned" });
+      this.store.removeItem(PENDING_KEY);
+    }
+    if (unratedReason(match, this.ratedRules) !== null || this.outcomes.has(match.id)) return;
+    const opponentRating = AI_LEVEL_RATINGS[match.opponent]!;
+    if (match.score !== null) {
+      this.outcomes.set(
+        match.id,
+        this.apply({
+          id: match.id,
+          opponent: match.opponent,
+          opponentRating,
+          score: match.score,
+          at: pending?.id === match.id ? pending.at : this.now().toISOString(),
+          ...(match.reason !== undefined && { reason: match.reason }),
+        }),
+      );
+      this.store.removeItem(PENDING_KEY);
+      return;
+    }
+    if (match.started && pending?.id !== match.id) {
+      const p: Pending = { id: match.id, opponent: match.opponent, opponentRating, at: this.now().toISOString() };
+      this.write(PENDING_KEY, JSON.stringify(p));
+    }
+  }
+
+  /** Start the practice record afresh (and drop any pending match without a result). */
+  reset(): void {
+    this.cached = newRecord(PRACTICE_POOL);
+    this.outcomes.clear();
+    this.forfeit = null;
+    this.store.removeItem(PENDING_KEY);
+    this.save();
+  }
+
+  private apply(game: Pending & { score: Score; reason?: string }): Applied {
+    // Re-read first, so another tab's games are not overwritten.
+    this.cached = this.load();
+    const applied = applyGame(this.cached, {
+      id: game.id,
+      opponent: game.opponent,
+      opponentRating: game.opponentRating,
+      score: game.score,
+      at: game.at,
+      ...(game.reason !== undefined && { reason: game.reason }),
+    });
+    this.cached = applied.record;
+    this.save();
+    return applied;
+  }
+
+  private load(): RatingRecord {
+    try {
+      const raw = this.store.getItem(RECORD_KEY);
+      return (raw && parseRecord(JSON.parse(raw), PRACTICE_POOL)) || newRecord(PRACTICE_POOL);
+    } catch {
+      return newRecord(PRACTICE_POOL);
+    }
+  }
+
+  private save(): void {
+    this.write(RECORD_KEY, JSON.stringify(this.cached));
+  }
+
+  private readPending(): Pending | null {
+    try {
+      const raw = this.store.getItem(PENDING_KEY);
+      if (!raw) return null;
+      const p = JSON.parse(raw) as Partial<Pending>;
+      return typeof p.id === "string" &&
+        typeof p.opponent === "string" &&
+        typeof p.opponentRating === "number" &&
+        typeof p.at === "string"
+        ? (p as Pending)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private write(key: string, value: string): void {
+    try {
+      this.store.setItem(key, value);
+    } catch {
+      // Private browsing or a full store: ratings just are not kept.
+    }
+  }
+}
+
+/** A store that keeps nothing, for when the browser refuses storage. */
+export const memoryStore = (): KeyValueStore => {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, v),
+    removeItem: (k) => void m.delete(k),
+  };
+};
+
+/** Blue's score from a match result's winner. */
+export function scoreOf(winner: 0 | 1 | null): Score {
+  return winner === null ? 0.5 : winner === 0 ? 1 : 0;
+}
