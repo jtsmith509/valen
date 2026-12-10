@@ -135,6 +135,8 @@ Try it: `?rules=micro-control-pass@0.1.0` (or `-hold`, `-presence`) on the previ
 - The lockdown players are simple: a fixed value per missing pass. A player that locks only the squares the
   opponent is about to cross (a real "lockdown when threatened") might do better than the 2–3 points seen here.
   The "threatened" version is a first approximation (squares the opposing piece is closer to).
-- The AI forecasts a lock's fade but not presence or hold build-up while it travels.
+- The AI forecasts a lock's fade but not presence or hold build-up while it travels. Within one planned route it
+  counts at most two passes per square, so a square locked three deep looks taken after two passes (Codex review of
+  PR 34). Triple locks are rare and fade below two within 5 s; a per-route pass count would fix it.
 - One parameter set per version (fade 0.2 passes/s, cap 3). Faster fade makes locks matter less; slower fade
   pushes "passes" toward "time held".
