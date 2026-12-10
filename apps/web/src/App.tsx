@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BRAND } from "./brand.js";
+import { ControlsPlate } from "./controls/ControlsPlate.js";
 import {
   DEFAULT_TIME_LIMIT,
   defaultRulesFor,
@@ -31,6 +32,7 @@ import {
   TIME_LIMITS,
   timeLimitParam,
 } from "./game/controller.js";
+import { firstPad, PadReader } from "./game/gamepad.js";
 import { renderBoard } from "./game/render.js";
 import { resultScoreText } from "./game/score";
 import { IntroView } from "./intro/IntroView.js";
@@ -78,6 +80,24 @@ function setIntroHidden(hidden: boolean): void {
     else window.localStorage.removeItem(HIDE_INTRO_KEY);
   } catch {
     // storage blocked: the choice lasts for this visit only
+  }
+}
+
+const SEEN_CONTROLS_KEY = "valen.seenControls";
+
+/** The controls plate has been shown and closed once on this device (it opens by itself before the first match). */
+function controlsSeen(): boolean {
+  try {
+    return window.localStorage.getItem(SEEN_CONTROLS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function setControlsSeen(): void {
+  try {
+    window.localStorage.setItem(SEEN_CONTROLS_KEY, "1");
+  } catch {
+    // storage blocked: the plate opens again on the next visit
   }
 }
 
@@ -310,16 +330,31 @@ export function App() {
   settingsRef.current = settingsOpen;
   /** Whether opening Settings paused a running match (so closing it resumes the match). */
   const pausedForSettings = useRef(false);
+  /** The controls plate is open. */
+  const [controls, setControls] = useState(false);
+  const controlsRef = useRef(controls);
+  controlsRef.current = controls;
+  const pausedForControls = useRef(false);
 
   // Main loop: fixed-step simulation, render every frame, refresh HUD ~15x per second.
   useEffect(() => {
+    const padReader = new PadReader();
     let raf = 0;
     let last = performance.now();
     let hudAccum = 0;
     const loop = (now: number) => {
       const dt = now - last;
       last = now;
-      if (viewRef.current === "play") game.advance(dt); // the lessons screen runs its own clock
+      if (viewRef.current === "play") {
+        // Gamepad steering (decision 0027), while the match screen has the player's attention.
+        const pad = settingsRef.current || controlsRef.current ? null : firstPad();
+        if (pad) {
+          const input = padReader.read(pad);
+          for (const cmd of input.commands) game.input(cmd);
+          if (input.pause) game.togglePause();
+        } else padReader.reset();
+        game.advance(dt); // the lessons screen runs its own clock
+      }
       const canvas = canvasRef.current;
       const wrap = wrapRef.current;
       if (canvas && wrap) {
@@ -438,10 +473,31 @@ export function App() {
   }, [settingsOpen]);
   const newBoard = useCallback(() => startMatch({ ...game.setup, seed: randomSeed() }), [game, startMatch]);
 
+  // The controls plate. It opens by itself the first time the match screen shows, holding the match (countdown
+  // included) until it closes, and from the Controls link at any time.
+  const openControls = useCallback(() => {
+    if (viewRef.current === "play") {
+      pausedForControls.current = !game.paused && !game.state.result;
+      game.pauseForBackground();
+    }
+    setControls(true);
+  }, [game]);
+  const closeControls = () => {
+    setControlsSeen();
+    if (pausedForControls.current && game.paused) game.togglePause();
+    pausedForControls.current = false;
+    setControls(false);
+    if (viewRef.current === "play") requestAnimationFrame(() => wrapRef.current?.focus({ preventScroll: true }));
+  };
+  useEffect(() => {
+    if (view === "play" && !controlsSeen() && !controlsRef.current) openControls();
+  }, [view, openControls]);
+
   // Keyboard.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (viewRef.current !== "play") return; // the lessons screen has its own keys
+      if (controlsRef.current) return; // the controls plate has its own keys
       if (settingsRef.current) {
         // The settings panel is open: Escape closes it; the game keys wait until it is closed.
         if (e.key === "Escape") closeSettingsRef.current();
@@ -717,32 +773,44 @@ export function App() {
   );
   const help = <footer className="help">{rulesText}</footer>;
 
+  const plate = controls && (
+    <ControlsPlate
+      closeLabel={view !== "play" ? "Close" : matchInProgress ? "Back to the match" : "Play"}
+      onClose={closeControls}
+    />
+  );
+
   if (view === "lessons") return <LessonView onExit={() => setView("play")} reducedMotion={reducedMotion} />;
   if (view === "intro")
     return (
-      <IntroView
-        reducedMotion={reducedMotion}
-        matchMinutes={setup.timeLimit === null ? null : setup.timeLimit / 60}
-        matchInProgress={matchInProgress}
-        hidden={hideIntro}
-        onHiddenChange={(h) => {
-          setHideIntro(h);
-          setIntroHidden(h);
-        }}
-        onPlay={() => {
-          setView("play");
-          // A match under way is kept (paused, like coming back from Lessons). Otherwise deal a fresh random board
-          // and countdown, not one that ran out behind this page.
-          if (!matchInProgress) newBoard();
-        }}
-        onLessons={() => {
-          setView("lessons");
-        }}
-      />
+      <>
+        {plate}
+        <IntroView
+          onControls={() => openControls()}
+          reducedMotion={reducedMotion}
+          matchMinutes={setup.timeLimit === null ? null : setup.timeLimit / 60}
+          matchInProgress={matchInProgress}
+          hidden={hideIntro}
+          onHiddenChange={(h) => {
+            setHideIntro(h);
+            setIntroHidden(h);
+          }}
+          onPlay={() => {
+            setView("play");
+            // A match under way is kept (paused, like coming back from Lessons). Otherwise deal a fresh random board
+            // and countdown, not one that ran out behind this page.
+            if (!matchInProgress) newBoard();
+          }}
+          onLessons={() => {
+            setView("lessons");
+          }}
+        />
+      </>
     );
 
   return (
-    <div className={`app play${wide ? " wide" : ""}`} inert={settingsOpen} ref={appRef}>
+    <div className={`app play${wide ? " wide" : ""}`} inert={settingsOpen || controls} ref={appRef}>
+      {plate}
       <header className="topbar">
         <span className="brand">
           <Mark />
@@ -768,6 +836,9 @@ export function App() {
             }}
           >
             Lessons
+          </button>
+          <button type="button" className="link controls-button" onClick={() => openControls()}>
+            Controls
           </button>
           <button
             type="button"
@@ -942,7 +1013,22 @@ export function App() {
                   Close
                 </button>
               </div>
-              <p className="settings-note">Changing a setting starts a new match.</p>
+              <p className="settings-note">
+                Changing a setting starts a new match.{" "}
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    // Settings already holds the match: hand that hold over to the plate.
+                    pausedForControls.current = pausedForSettings.current;
+                    pausedForSettings.current = false;
+                    setSettingsOpen(false);
+                    setControls(true);
+                  }}
+                >
+                  See all controls
+                </button>
+              </p>
               <label>
                 Opponent
                 <select

@@ -30,6 +30,7 @@ function useMediaQuery(query: string): boolean {
 export function IntroView({
   onPlay,
   onLessons,
+  onControls,
   reducedMotion,
   matchMinutes,
   matchInProgress = false,
@@ -38,6 +39,8 @@ export function IntroView({
 }: {
   onPlay: () => void;
   onLessons: () => void;
+  /** Open the controls plate. */
+  onControls: () => void;
   reducedMotion: boolean;
   /** The current match length in minutes, or null for no time limit. */
   matchMinutes: number | null;
@@ -275,7 +278,12 @@ export function IntroView({
           </button>
         </div>
         {hideBox}
-        <p className="intro-keys">Arrow keys or WASD steer, Space stops. On a phone, hold a finger down and flick.</p>
+        <p className="intro-keys">
+          Arrow keys or WASD steer, Space stops. On a phone, hold a finger down and flick.{" "}
+          <button type="button" className="link" onClick={onControls}>
+            All controls
+          </button>
+        </p>
       </footer>
     </div>
   );

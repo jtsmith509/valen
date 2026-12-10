@@ -46,7 +46,7 @@
 
 - Browser checks in CI cover swipe, touch pad, settings focus and small-screen layout only (`pnpm e2e`); there is
   no broader UI test suite yet.
-- No audio yet; only the touch pad setting persists between visits; no key rebinding; no gamepad support.
+- No audio yet; only the touch pad setting persists between visits; no key rebinding. Gamepads: standard layout only, single pad, no rebinding, checked only in unit tests (decision 0027).
 - The AI runs on the main thread inside the game loop (cheap today: a few hundred path evaluations per decision).
 - The on-screen touch pad is shown on every device by default (it can be hidden with the "Touch pad" box).
 - Accessibility is partial: the board has a text description of your piece and its exits, the pad and all
