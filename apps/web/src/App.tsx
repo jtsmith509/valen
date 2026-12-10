@@ -39,6 +39,7 @@ import {
   WAITING_CUE_MS,
 } from "./game/controller.js";
 import { firstPad, type PadMode, PadReader } from "./game/gamepad.js";
+import { HANDOFF_RULES, HANDOFF_SEEN_KEY, handoffSteps, type QueueKeys, queueKeys } from "./game/handoff.js";
 import {
   isLeftStop,
   LEFT_KEYS_STORAGE,
@@ -374,7 +375,9 @@ export function App() {
       // Sandboxed frames may refuse URL changes; the address is a convenience only.
     }
   }, [game]);
-  const [, setFrame] = useState(0);
+  const [frame, setFrame] = useState(0);
+  /** The handoff drill (game/handoff.ts): its step, and the match to go back to afterwards. */
+  const [drill, setDrill] = useState<{ step: number; back: MatchSetup; start: QueueKeys } | null>(null);
   const systemReduced = usePrefersReducedMotion();
   // Follows the system setting, including live changes, until the player sets it here.
   const [reducedOverride, setReducedOverride] = useState<boolean | null>(null);
@@ -514,6 +517,7 @@ export function App() {
         return;
       }
       swipes.current.clear();
+      setDrill(null); // any new match ends the drill; the drill sets itself again after starting its own
       const used = game.setup; // the board and opponent actually in play
       setSetup(used);
       // The address keeps the player's settings but not the board, so reloading the page deals a fresh random
@@ -553,6 +557,33 @@ export function App() {
     pointerChoice.current = false;
   };
   const rematch = useCallback(() => startMatch({ ...game.setup }), [game, startMatch]);
+
+  // The handoff drill: a practice match (Amber idle) on chain rules, one step at a time.
+  const startDrill = useCallback(
+    (back: MatchSetup) => {
+      startMatch({ ...back, rules: HANDOFF_RULES, rulesChosen: true, timeLimit: 300 });
+      game.practice = true;
+      setDrill({ step: 0, back, start: queueKeys(game.state) });
+    },
+    [game, startMatch],
+  );
+  const endDrill = useCallback(
+    (back: MatchSetup) => {
+      try {
+        window.localStorage.setItem(HANDOFF_SEEN_KEY, "1");
+      } catch {
+        // Storage may be unavailable; the drill then offers itself again next visit.
+      }
+      startMatch(back);
+    },
+    [startMatch],
+  );
+  const drillSteps = useMemo(() => handoffSteps(leftKeys), [leftKeys]);
+  useEffect(() => {
+    if (!drill || drill.step >= drillSteps.length) return;
+    if (drillSteps[drill.step]?.done(game.state, drill.start))
+      setDrill({ ...drill, step: drill.step + 1, start: queueKeys(game.state) });
+  }, [frame, drill, drillSteps, game]);
   const openSettings = () => {
     pausedForSettings.current = !game.paused && !game.state.result;
     game.pauseForBackground();
@@ -1059,63 +1090,94 @@ export function App() {
       <div className="sr-only" aria-live="polite">
         {announcement}
       </div>
-      <section className="hud" aria-label="Score">
-        <div className="strip">
-          <div className="side blue">
-            <span className="name">
-              {BRAND.players[0]}
-              <span className="who">You</span>
-            </span>
-            <span className="count">
-              {s.counts[0]}
-              <span className="sr-only"> squares</span>
-            </span>
+      {drill ? (
+        <section className="hud drill" aria-label="Handoff drill" aria-live="polite">
+          {drill.step < drillSteps.length ? (
+            <>
+              <p className="drill-text">
+                <span className="drill-step">
+                  Handoff drill · {drill.step + 1} of {drillSteps.length}
+                </span>
+                {drillSteps[drill.step]?.text}
+              </p>
+              <button type="button" className="link" onClick={() => endDrill(drill.back)}>
+                Skip
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="drill-text">
+                <span className="drill-step">Handoff drill · done</span>
+                That's the handoff: line up a route on one board, then look after the other.
+              </p>
+              <button type="button" className="solid primary" onClick={() => endDrill(drill.back)}>
+                Play a match
+              </button>
+              <button type="button" className="link" onClick={() => startDrill(drill.back)}>
+                Again
+              </button>
+            </>
+          )}
+        </section>
+      ) : (
+        <section className="hud" aria-label="Score">
+          <div className="strip">
+            <div className="side blue">
+              <span className="name">
+                {BRAND.players[0]}
+                <span className="who">You</span>
+              </span>
+              <span className="count">
+                {s.counts[0]}
+                <span className="sr-only"> squares</span>
+              </span>
+            </div>
+            <div className="clock">
+              <div className="time">{secondsLeft === null ? "∞" : formatTime(secondsLeft)}</div>
+              {domFrac > 0 && dom.player !== null ? (
+                <div className={`clock-sub dom ${dom.player === 0 ? "blue" : "amber"}`}>
+                  {dom.player === 0 ? "You win in " : "Amber wins in "}
+                  {Math.ceil(((s.rules.dominanceTicks - dom.ticks) * s.rules.tickMs) / 1000)} s
+                </div>
+              ) : speedCue ? (
+                <div className="clock-sub cue">Speed up</div>
+              ) : speedSteps !== null ? (
+                <div
+                  className="clock-sub pips"
+                  role="img"
+                  aria-label={`Speed ${plateau(s) + 1} of ${speedSteps}`}
+                  title={`Speed ${plateau(s) + 1} of ${speedSteps}`}
+                >
+                  {Array.from({ length: speedSteps }, (_, i) => (
+                    <span key={i} className={i <= plateau(s) ? "on" : ""} />
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <div className="side amber">
+              <span className="count">
+                {s.counts[1]}
+                <span className="sr-only"> squares</span>
+              </span>
+              <span className="name">
+                {BRAND.players[1]}
+                <span className="who">{opponentLabel}</span>
+              </span>
+            </div>
           </div>
-          <div className="clock">
-            <div className="time">{secondsLeft === null ? "∞" : formatTime(secondsLeft)}</div>
-            {domFrac > 0 && dom.player !== null ? (
-              <div className={`clock-sub dom ${dom.player === 0 ? "blue" : "amber"}`}>
-                {dom.player === 0 ? "You win in " : "Amber wins in "}
-                {Math.ceil(((s.rules.dominanceTicks - dom.ticks) * s.rules.tickMs) / 1000)} s
-              </div>
-            ) : speedCue ? (
-              <div className="clock-sub cue">Speed up</div>
-            ) : speedSteps !== null ? (
-              <div
-                className="clock-sub pips"
-                role="img"
-                aria-label={`Speed ${plateau(s) + 1} of ${speedSteps}`}
-                title={`Speed ${plateau(s) + 1} of ${speedSteps}`}
-              >
-                {Array.from({ length: speedSteps }, (_, i) => (
-                  <span key={i} className={i <= plateau(s) ? "on" : ""} />
-                ))}
-              </div>
-            ) : null}
+          <div
+            className="territory"
+            role="img"
+            aria-label={`Territory: Blue ${s.counts[0]} squares, Amber ${s.counts[1]} squares, ${neutral} neutral`}
+          >
+            <div className="seg blue" style={{ width: `${(100 * s.counts[0]) / cells}%` }} />
+            <div className="seg neutral" style={{ width: `${(100 * neutral) / cells}%` }} />
+            <div className="seg amber" style={{ width: `${(100 * s.counts[1]) / cells}%` }} />
+            <div className="threshold" style={{ left: `${(100 * s.rules.dominanceCells) / cells}%` }} />
+            <div className="threshold" style={{ right: `${(100 * s.rules.dominanceCells) / cells}%` }} />
           </div>
-          <div className="side amber">
-            <span className="count">
-              {s.counts[1]}
-              <span className="sr-only"> squares</span>
-            </span>
-            <span className="name">
-              {BRAND.players[1]}
-              <span className="who">{opponentLabel}</span>
-            </span>
-          </div>
-        </div>
-        <div
-          className="territory"
-          role="img"
-          aria-label={`Territory: Blue ${s.counts[0]} squares, Amber ${s.counts[1]} squares, ${neutral} neutral`}
-        >
-          <div className="seg blue" style={{ width: `${(100 * s.counts[0]) / cells}%` }} />
-          <div className="seg neutral" style={{ width: `${(100 * neutral) / cells}%` }} />
-          <div className="seg amber" style={{ width: `${(100 * s.counts[1]) / cells}%` }} />
-          <div className="threshold" style={{ left: `${(100 * s.rules.dominanceCells) / cells}%` }} />
-          <div className="threshold" style={{ right: `${(100 * s.rules.dominanceCells) / cells}%` }} />
-        </div>
-      </section>
+        </section>
+      )}
 
       <main className="board-wrap" ref={wrapRef} tabIndex={-1} {...gestureProps} onPointerUp={onBoardPointerUp}>
         <canvas ref={canvasRef} className="board" role="img" aria-label={boardLabel} />
@@ -1252,6 +1314,22 @@ export function App() {
                 >
                   See all controls
                 </button>
+                {twoPanels && (
+                  <>
+                    {" · "}
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        pausedForSettings.current = false;
+                        setSettingsOpen(false);
+                        startDrill(drill?.back ?? { ...setup });
+                      }}
+                    >
+                      Practice the handoff
+                    </button>
+                  </>
+                )}
               </p>
               <label>
                 Opponent
@@ -1295,11 +1373,19 @@ export function App() {
                   {...settingProps}
                   value={twoPanels ? "2" : "1"}
                   onChange={(e) => {
-                    startMatch(
+                    const next =
                       e.target.value === "2"
                         ? { ...setup, rules: TWO_PANEL_RULES, rulesChosen: true }
-                        : { ...setup, rules: defaultRulesFor(setup.difficulty), rulesChosen: false },
-                    );
+                        : { ...setup, rules: defaultRulesFor(setup.difficulty), rulesChosen: false };
+                    let seen = true;
+                    try {
+                      seen = window.localStorage.getItem(HANDOFF_SEEN_KEY) === "1";
+                    } catch {
+                      // No storage: don't push the drill on every visit.
+                    }
+                    // The first time two panels are chosen, the handoff drill comes first.
+                    if (e.target.value === "2" && !seen) startDrill(next);
+                    else startMatch(next);
                     afterSetting();
                   }}
                 >

@@ -949,12 +949,61 @@ async function run(browser: Browser) {
         Math.abs(one.width - one.height) < 2,
         `Panels: One panel brings back the square board (${one.width}x${one.height})`,
       );
-      // And back to two: it opens on the easiest version.
+      // And back to two. The first time, the handoff drill comes first: a practice match on chain rules.
+      await page.evaluate(() => window.localStorage.removeItem("valen.seenHandoff"));
       await menu(page, "Panels").selectOption("2");
       await page.waitForTimeout(300);
+      const drill = page.locator(".hud.drill");
+      check(
+        (await drill.isVisible()) && /1 of 4/.test((await drill.textContent()) ?? ""),
+        "Panels: the first time, two panels open on the handoff drill (step 1 of 4)",
+      );
+      check((await menu(page, "Rules").inputValue()) === "duo-chain@0.1.0", "Handoff drill: plays on chain rules");
+      await afterCountdown(page);
+      // Paths from the aria label: "Your left piece is at ..., stopped. Paths from here: east, south."
+      const keyFor: Record<string, [string, string]> = {
+        // This page set Left hand to ESDF above.
+        north: ["e", "ArrowUp"],
+        east: ["f", "ArrowRight"],
+        south: ["d", "ArrowDown"],
+        west: ["s", "ArrowLeft"],
+      };
+      const turnsAcross: Record<string, string[]> = {
+        north: ["east", "west"],
+        south: ["east", "west"],
+        east: ["north", "south"],
+        west: ["north", "south"],
+      };
+      const pathsOf = async (side: "left" | "right") => {
+        const t = (await label(page)) ?? "";
+        const m = new RegExp(`${side} piece is at [^.]*\\. Paths from here: ([a-z, ]+)\\.`).exec(t);
+        return (m?.[1] ?? "").split(", ").filter(Boolean);
+      };
+      const queueTwo = async (side: "left" | "right") => {
+        const hand = side === "left" ? 0 : 1;
+        const first = (await pathsOf(side))[0] as string;
+        await page.keyboard.press((keyFor[first] as [string, string])[hand]);
+        for (const d of turnsAcross[first] as string[])
+          await page.keyboard.press((keyFor[d] as [string, string])[hand]);
+        await page.waitForTimeout(200);
+      };
+      await queueTwo("left");
+      check(/2 of 4/.test((await drill.textContent()) ?? ""), "Handoff drill: two turns on the left complete step 1");
+      await queueTwo("right");
+      check(
+        /3 of 4/.test((await drill.textContent()) ?? ""),
+        "Handoff drill: steering the right completes step 2 only",
+      );
+      await drill.getByRole("button", { name: "Skip" }).click();
+      await page.waitForTimeout(300);
+      check((await drill.count()) === 0, "Handoff drill: Skip ends it");
       check(
         (await menu(page, "Rules").inputValue()) === "duo-easy@0.1.0",
-        "Panels: Two panels opens on the easiest rules (duo-easy)",
+        "Handoff drill: Skip goes to a match on the easiest rules",
+      );
+      check(
+        (await page.evaluate(() => window.localStorage.getItem("valen.seenHandoff"))) === "1",
+        "Handoff drill: shown once per device",
       );
       await page.close();
     }
@@ -1126,7 +1175,10 @@ const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath
 const freshPage = browser.newPage.bind(browser);
 browser.newPage = async (options) => {
   const page = await freshPage(options);
-  await page.addInitScript(() => window.localStorage.setItem("valen.seenControls", "1"));
+  await page.addInitScript(() => {
+    window.localStorage.setItem("valen.seenControls", "1");
+    window.localStorage.setItem("valen.seenHandoff", "1"); // the handoff drill likewise (its own check clears it)
+  });
   return page;
 };
 try {

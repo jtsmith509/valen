@@ -78,6 +78,16 @@ describe("two-panel web mode (plan step 3.3)", () => {
     expect(g.notes.every((n) => n.cell === left.cell || n.kind === "skipped")).toBe(true);
   });
 
+  it("practice (the handoff drill) leaves Amber's pieces idle until the next restart", () => {
+    const g = new GameController({ ...setup, rules: "duo-chain@0.1.0", difficulty: "expert" });
+    g.practice = true;
+    run(g, 200);
+    expect(g.state.pieces.filter((pc) => pc.owner === 1).every((pc) => pc.heading === null)).toBe(true);
+    expect(g.state.counts[1]).toBe(2); // only the start squares
+    g.restart();
+    expect(g.practice).toBe(false);
+  });
+
   it("previews each piece's own queued turn", () => {
     const rules = getRuleset(TWO_PANEL_RULES)!;
     const s = createMatch(rules, generateMatchBoard(rules, 3));

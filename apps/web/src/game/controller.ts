@@ -161,6 +161,8 @@ export class GameController {
   paused = false;
   claims: CellFx[] = [];
   bumps: CellFx[] = [];
+  /** Practice (the handoff drill): Amber's pieces stay where they are. Cleared by every restart. */
+  practice = false;
   /** Turn skipped / Reversed notes for Blue's pieces (the player's side is always player 0). */
   notes: NoteFx[] = [];
   lastReplay: Replay | null = null;
@@ -192,6 +194,7 @@ export class GameController {
     this.claims = [];
     this.bumps = [];
     this.notes = [];
+    this.practice = false;
     this.lastReplay = null;
   }
 
@@ -254,7 +257,7 @@ export class GameController {
     while (this.accumulator >= this.rules.tickMs && steps < MAX_STEPS_PER_FRAME && !this.state.result) {
       this.accumulator -= this.rules.tickMs;
       steps++;
-      const inputs: [Command[], Command[]] = [this.pending, this.ai.think(this.state)];
+      const inputs: [Command[], Command[]] = [this.pending, this.practice ? [] : this.ai.think(this.state)];
       this.pending = [];
       this.step(inputs);
     }

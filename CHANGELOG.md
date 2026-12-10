@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Two panels: handoff drill (decision 0031)
+
+- Web: the first time two panels are chosen on a device, a four-step handoff drill runs first: a practice match on
+  `duo-chain` with Amber idle. Queue two turns on the left, steer the right while they run, then swap. Steps are
+  checked from the match state (any input). Skip or Play a match goes to the chosen match; "Practice the handoff" in
+  Settings runs it again. Seen once per device (localStorage `valen.seenHandoff`).
+
 ### Two panels: readable at a glance (Codex playthrough, decision 0030)
 
 - Engine: `skipped` (a queued turn a junction could not take) and `reversed` events. Display only; no rule change.
