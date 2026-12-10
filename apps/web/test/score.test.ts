@@ -3,10 +3,10 @@ import { createMatch, generateBoard, getRuleset } from "@valen/engine";
 import { resultScoreText } from "../src/game/score";
 
 describe("result score line", () => {
-  it("shows board shares under count scoring", () => {
+  it("shows square counts under count scoring", () => {
     const rules = getRuleset("micro@0.1.0")!;
     const s = createMatch(rules, generateBoard(1, { complexity: "advanced" }));
-    expect(resultScoreText(s, { counts: [16, 8] }, "time")).toBe(`${((100 * 16) / s.owner.length).toFixed(1)}% – ${((100 * 8) / s.owner.length).toFixed(1)}%`);
+    expect(resultScoreText(s, { counts: [16, 8] }, "time")).toBe("16 – 8 squares");
   });
 
   it("shows held square-seconds under held scoring, never a share over 100%", () => {

@@ -49,7 +49,7 @@ function runUntilEnters(s: ArcadeState, player: 0 | 1, cell: number, limit = 200
   throw new Error("piece never arrived");
 }
 
-describe("time-weighted control (decision 0023)", () => {
+describe("time-weighted control (decision 0024)", () => {
   it("registers three experimental rulesets on the default speed curve", () => {
     for (const key of ["micro-control-pass@0.1.0", "micro-control-hold@0.1.0", "micro-control-presence@0.1.0"]) {
       const r = getRuleset(key) as ArcadeRules;

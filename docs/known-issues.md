@@ -9,7 +9,7 @@
   a fortress lock all lose to a plain greedy player of the same skill: with one piece and equal, retakeable squares,
   no position is worth more over time. Under fortify the fortress that marks the opposing piece does pay. The
   human-limits model used to test them is uncalibrated.
-- **Locking squares does not pay either (measured, decision 0023).** Under time-weighted control, spending passes to
+- **Locking squares does not pay either (measured, decision 0024).** Under time-weighted control, spending passes to
   lock your own squares gains at most ~3 points; letting held squares build strength by themselves freezes the
   board (squares change hands 92% less) and makes the opening land grab decide games.
 - **Lesson objectives depend on the AI.** Lesson positions and objectives are pinned to the current AI; an AI
@@ -42,6 +42,9 @@
   (`docs/experiments/2026-12-junction-rule.md`); the next candidates target the snowball itself.
 
 ## Technical
+
+- **Lessons and How to play keep their older layouts.** The match screen design pass (decision 0024) gave them
+  the new wordmark and type only; on phones, opening the coach still shrinks the lesson board.
 
 - Browser checks in CI cover swipe, touch pad, settings focus and small-screen layout only (`pnpm e2e`); there is
   no broader UI test suite yet.

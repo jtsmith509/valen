@@ -96,7 +96,7 @@ export interface StrategyTerms {
   /** Fortress: enemy squares are worth nothing unless this player owned them before (repairs only). */
   readonly repairOnly?: boolean;
   /**
-   * Lockdown (time-weighted control rules, decision 0023): passing one of its own squares is worth
+   * Lockdown (time-weighted control rules, decision 0024): passing one of its own squares is worth
    * `lockWeight × (1 − strength / cap)`, so the player spends time locking its ground deeper. Doubled for squares the
    * opposing piece is closer to than this one (the ones under threat), when `lockThreatened` is set.
    */
@@ -253,7 +253,7 @@ export const STRATEGY_PROFILES: readonly AiProfile[] = [
     chaseWeight: 0.6,
     strategy: { repairOnly: true },
   },
-  // Time-weighted control experiment (decision 0023): deep lockdown of its own ground, everywhere or where threatened.
+  // Time-weighted control experiment (decision 0024): deep lockdown of its own ground, everywhere or where threatened.
   { id: "lockdown", label: "Lockdown", enemyWeight: 1.4, strategy: { lockWeight: 0.6 } },
   {
     id: "lockdown-threat",

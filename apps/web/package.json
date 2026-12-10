@@ -9,9 +9,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@valen/engine": "workspace:*",
+    "@fontsource/barlow-semi-condensed": "5.3.1",
     "@valen/ai": "workspace:*",
     "@valen/coach": "workspace:*",
+    "@valen/engine": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
