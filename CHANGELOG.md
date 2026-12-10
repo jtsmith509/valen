@@ -12,6 +12,13 @@
 - Web: Barlow Semi Condensed for the wordmark, scores and clock (tabular numerals); 14–16 px system sans for
   controls; text links, solid keys and dividers instead of one rounded box for everything. Tagline removed.
 
+### How to play: a simpler first page (decision 0016 addendum)
+
+- Web: How to play now opens on a short welcome page: one line on what Valen is, a labelled board diagram (your
+  piece, Amber's piece, paths, a junction, owned squares) and one animated few-second match. "How to play →" leads
+  to the five-step page, which has a "← Back" button. Skip to Play and "Don't show this again" are on both pages.
+  Both pages fit the screen without scrolling.
+
 ### Ten timed plateaus (decision 0022)
 
 - Engine: optional `timedPlateaus` ruleset field: plateaus follow the match clock (each a tenth of a timed game,

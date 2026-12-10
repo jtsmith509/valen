@@ -1238,3 +1238,119 @@ select {
   border-radius: 8px;
   background: rgba(8, 11, 15, 0.75);
 }
+/* How to play, page 1: what the game is (one diagram, one animation) */
+.overview-panels {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 980px;
+  width: 100%;
+  margin: 0 auto;
+}
+.overview-panel {
+  margin: 0;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.overview-panel .stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 80px;
+}
+.overview-panel canvas,
+.overview-panel .diagram-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.overview-panel h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.overview-panel p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 14px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.legend .key {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+}
+.legend .piece {
+  border-radius: 50%;
+}
+.legend .piece.blue {
+  background: var(--cyan);
+}
+.legend .piece.amber {
+  background: var(--amber);
+}
+.legend .line {
+  height: 4px;
+  border-radius: 2px;
+  background: #3b4552;
+}
+.legend .ring {
+  border-radius: 50%;
+  border: 1.5px dashed var(--text);
+}
+.legend .tile {
+  border-radius: 3px;
+}
+.legend .tile.blue {
+  background: rgba(54, 214, 255, 0.35);
+}
+.legend .tile.amber {
+  background: rgba(255, 177, 59, 0.35);
+}
+.intro.overview.single .overview-panels {
+  gap: 8px;
+}
+.intro.overview.single .overview-panel {
+  padding: 8px;
+  gap: 6px;
+}
+.intro.overview.single .overview-panel h2 {
+  font-size: 14px;
+}
+.intro.overview.single .overview-panel p {
+  font-size: 12px;
+}
+.intro.overview.single .legend {
+  grid-template-columns: 1fr;
+  font-size: 11.5px;
+  gap: 2px;
+}
+.intro.overview.single .legend .key {
+  width: 11px;
+  height: 11px;
+}

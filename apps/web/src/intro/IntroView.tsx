@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BRAND } from "../brand.js";
 import { drawScene } from "./draw.js";
+import { BoardDiagram, MatchAnimation } from "./Overview.js";
 import { SCENES } from "./scenes.js";
 
 /** Below this width the steps are shown one at a time, so the page still fits the screen without scrolling. */
@@ -51,10 +52,14 @@ export function IntroView({
   const single = useMediaQuery(ONE_AT_A_TIME);
   const [active, setActive] = useState(0);
   const stepStart = useRef(performance.now());
+  /** Page 1 says what the game is (one diagram, one animation); page 2 shows the rules step by step. */
+  const [page, setPage] = useState<1 | 2>(1);
+  const nextRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    playRef.current?.focus({ preventScroll: true });
-  }, []);
+    (page === 1 ? nextRef : playRef).current?.focus({ preventScroll: true });
+    stepStart.current = performance.now();
+  }, [page]);
 
   const show = (i: number) => {
     setActive((i + SCENES.length) % SCENES.length);
@@ -63,12 +68,12 @@ export function IntroView({
 
   // One step at a time: move on after the step has played twice (not under reduced motion: the player taps on).
   useEffect(() => {
-    if (!single || reducedMotion) return;
+    if (!single || reducedMotion || page !== 2) return;
     const scene = SCENES[active];
     if (!scene) return;
     const id = window.setTimeout(() => show(active + 1), scene.durationMs * LOOPS_PER_STEP);
     return () => window.clearTimeout(id);
-  }, [single, active, reducedMotion]);
+  }, [single, active, reducedMotion, page]);
 
   useEffect(() => {
     let raf = 0;
@@ -96,7 +101,7 @@ export function IntroView({
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [reducedMotion, single]);
+  }, [reducedMotion, single, page]);
 
   const length =
     matchMinutes === null
@@ -105,11 +110,96 @@ export function IntroView({
   const textOf = (scene: (typeof SCENES)[number]) =>
     matchMinutes === null && scene.untimedText ? scene.untimedText : scene.text;
 
+  const hideBox = (
+    <label className="intro-hide">
+      <input type="checkbox" checked={hidden} onChange={(e) => onHiddenChange(e.target.checked)} />
+      Don't show this again
+    </label>
+  );
+
+  if (page === 1)
+    return (
+      <div className={`intro overview${single ? " single" : ""}`}>
+        <header className="intro-top">
+          <span className="wordmark">{BRAND.name}</span>
+          <span className="tagline">Welcome</span>
+        </header>
+
+        <section className="intro-hero">
+          <h1>Valen is a race for territory.</h1>
+          <p>
+            A quick game for two on a maze of paths. You are <span className="cyan">Blue</span>, your opponent is{" "}
+            <span className="amber">Amber</span>. Move your piece to claim squares.{" "}
+            {matchMinutes === null
+              ? "Whoever owns more of the board wins."
+              : "Whoever owns more of the board when time runs out wins."}
+          </p>
+        </section>
+
+        <div className="overview-panels">
+          <figure className="overview-panel">
+            <div className="stage">
+              <BoardDiagram />
+            </div>
+            <figcaption>
+              <h2>The board</h2>
+              <ul className="legend">
+                <li>
+                  <span className="key piece blue" /> Your piece
+                </li>
+                <li>
+                  <span className="key piece amber" /> Amber's piece
+                </li>
+                <li>
+                  <span className="key line" /> Paths you slide along
+                </li>
+                <li>
+                  <span className="key ring" /> A junction: choose a way
+                </li>
+                <li>
+                  <span className="key tile blue" /> Your squares
+                </li>
+                <li>
+                  <span className="key tile amber" /> Amber's squares
+                </li>
+              </ul>
+            </figcaption>
+          </figure>
+          <figure className="overview-panel">
+            <div className="stage">
+              <MatchAnimation reducedMotion={reducedMotion} />
+            </div>
+            <figcaption>
+              <h2>A match</h2>
+              <p>
+                Both pieces race to claim squares.
+                {matchMinutes === null
+                  ? " The bigger territory wins."
+                  : " When the clock runs out, the bigger territory wins."}
+              </p>
+            </figcaption>
+          </figure>
+        </div>
+
+        <footer className="intro-end">
+          <div className="intro-actions">
+            <button type="button" className="primary" ref={nextRef} onClick={() => setPage(2)}>
+              How to play →
+            </button>
+            <button type="button" onClick={onPlay}>
+              {matchInProgress ? "Back to the match" : "Skip to Play"}
+            </button>
+          </div>
+          {hideBox}
+        </footer>
+      </div>
+    );
+
   return (
     <div className={`intro${single ? " single" : ""}`}>
       <header className="intro-top">
         <span className="wordmark">{BRAND.name}</span>
-        <span className="tagline">How to play</span>
+        <span className="tagline">How to play · 2 of 2</span>
       </header>
 
       <section className="intro-hero">
@@ -180,11 +270,11 @@ export function IntroView({
           <button type="button" onClick={onLessons}>
             Learn step by step
           </button>
+          <button type="button" onClick={() => setPage(1)}>
+            ← Back
+          </button>
         </div>
-        <label className="intro-hide">
-          <input type="checkbox" checked={hidden} onChange={(e) => onHiddenChange(e.target.checked)} />
-          Don't show this again
-        </label>
+        {hideBox}
         <p className="intro-keys">Arrow keys or WASD steer, Space stops. On a phone, hold a finger down and flick.</p>
       </footer>
     </div>
