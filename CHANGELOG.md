@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Plan: multi-panel Arcade, two panels first
+
+- Docs: `docs/plans/2026-12-multi-panel-arcade.md` proposes Milestone 3 in steps: two panels with one piece (and
+  one hand) each, an attention model for the AI, sims and an early prototype, and three panels only later as three
+  panels with two pieces and gateways. Nothing built yet.
+
 ### Match screen design pass (decision 0023)
 
 - Web: the board takes all the height left after one score strip (Blue squares, clock, Amber squares, territory
