@@ -1,10 +1,10 @@
 import type { HandLandmarker } from "@mediapipe/tasks-vision";
 import {
-  assignHands,
   DEFAULT_GESTURE_OPTIONS,
   type GestureEvent,
   type GestureOptions,
-  HandSteering,
+  type HandSteering,
+  HandsSteering,
   type Landmark,
 } from "./hand-gesture.js";
 
@@ -70,7 +70,7 @@ export class CameraSteering {
   private flicks = 0;
   private delegate = "";
   private hands: (readonly Landmark[])[] = [];
-  private readonly steering = [new HandSteering(), new HandSteering()];
+  private readonly handSteering = new HandsSteering();
   status: CameraStatus = "off";
   message = "";
   /** Panels in the current match: 2 means one hand per board. */
@@ -89,7 +89,7 @@ export class CameraSteering {
   }
 
   setOptions(options: GestureOptions): void {
-    for (const s of this.steering) s.options = options;
+    this.handSteering.setOptions(options);
   }
 
   snapshot(): CameraSnapshot {
@@ -104,7 +104,7 @@ export class CameraSteering {
         delegate: this.delegate,
       },
       hands: this.hands,
-      steering: this.steering.slice(0, this.panels),
+      steering: this.handSteering.steering.slice(0, this.panels),
     };
   }
 
@@ -220,21 +220,15 @@ export class CameraSteering {
       this.lastFrameAt = t1;
       this.hands = result.landmarks;
       const aspect = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 4 / 3;
-      const slots = assignHands(result.landmarks, this.panels);
-      slots.forEach((lm, slot) => {
-        const steer = this.steering[slot];
-        if (!steer) return;
-        steer.aspect = aspect;
-        for (const e of steer.push(lm, t1)) {
-          if (e.type === "move") {
-            this.flicks += 1;
-            // Time from the fingertip leaving rest to this frame being tracked, plus the model's own time on the
-            // frame where the flick registered (camera capture delay comes on top and is not measurable here).
-            this.flickMs.add(e.at - e.motionStart + (t1 - t0));
-          }
-          this.onGesture(slot, e);
+      for (const { slot, event: e } of this.handSteering.push(result.landmarks, this.panels, t1, aspect)) {
+        if (e.type === "move") {
+          this.flicks += 1;
+          // Time from the fingertip leaving rest to this frame being tracked, plus the model's own time on the
+          // frame where the flick registered (camera capture delay comes on top and is not measurable here).
+          this.flickMs.add(e.at - e.motionStart + (t1 - t0));
         }
-      });
+        this.onGesture(slot, e);
+      }
     }
     this.schedule(gen);
   }
@@ -246,7 +240,7 @@ export class CameraSteering {
     if (v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(this.handle);
     cancelAnimationFrame(this.handle);
     this.release();
-    for (const s of this.steering) s.reset();
+    this.handSteering.reset();
     this.hands = [];
     if (this.status !== "denied" && this.status !== "error") this.set("off");
   }

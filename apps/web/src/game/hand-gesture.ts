@@ -72,6 +72,12 @@ const PINCH_CLOSE = 0.3;
 const PINCH_OPEN = 0.5;
 /** While the thumb is this close to the index tip, the index is probably moving for a pinch: no flicks. */
 const PINCH_GUARD = 0.7;
+/**
+ * A wrist that jumps further than this (hand lengths) in one frame is a different hand: in two-panel play a slot can
+ * be handed the other hand when one leaves the frame. Steering starts afresh for it rather than reading the jump as a
+ * flick. A real flick moves the wrist well under one hand length.
+ */
+const SWAP_JUMP = 1;
 /** Hands smaller than this (fraction of the frame) are too far away to steer reliably. */
 const MIN_HAND = 0.04;
 
@@ -127,6 +133,7 @@ export class HandSteering {
   private anchor: Landmark | null = null;
   private outDir: Direction | null = null;
   private prev: { tip: Landmark; t: number } | null = null;
+  private prevWrist: Landmark | null = null;
   /** When the fingertip last left the rest zone (for measuring how long a flick takes to register). */
   private motionStart: number | null = null;
   private restSince: number | null = null;
@@ -149,6 +156,7 @@ export class HandSteering {
     this.anchor = null;
     this.outDir = null;
     this.prev = null;
+    this.prevWrist = null;
     this.motionStart = null;
     this.restSince = null;
     this.palmFrames = 0;
@@ -171,6 +179,12 @@ export class HandSteering {
       this.reset();
       return [];
     }
+    const wrist = landmarks[LM.wrist] as Landmark;
+    if (this.prevWrist && dist(wrist, this.prevWrist) / size > SWAP_JUMP) {
+      // A different hand: keep any stop shape state from leaking across, and start afresh.
+      this.reset();
+    }
+    this.prevWrist = wrist;
     const tip = mirror(landmarks[LM.indexTip] as Landmark, a);
     const { trigger, rearm } = SENSITIVITY[this.options.sensitivity];
     const events: GestureEvent[] = [];
@@ -289,4 +303,42 @@ export function assignHands(hands: readonly (readonly Landmark[])[], panels: num
     slots[1] = (xs[xs.length - 1] as { h: readonly Landmark[] }).h;
   }
   return slots;
+}
+
+/**
+ * Every steering hand together: assigns the seen hands to panels and feeds each panel's steering. When the number of
+ * hands seen changes, a hand may move to the other slot (two hands in one half, one leaves), so every slot starts
+ * afresh: its next frame sets a new home instead of reading the other hand's position as a flick (Codex review).
+ */
+export class HandsSteering {
+  readonly steering: HandSteering[] = [new HandSteering(), new HandSteering()];
+  private lastCount = 0;
+
+  setOptions(options: GestureOptions): void {
+    for (const s of this.steering) s.options = options;
+  }
+
+  reset(): void {
+    for (const s of this.steering) s.reset();
+    this.lastCount = 0;
+  }
+
+  /** One frame: the gestures per panel slot. */
+  push(
+    hands: readonly (readonly Landmark[])[],
+    panels: number,
+    t: number,
+    aspect = 1,
+  ): { slot: number; event: GestureEvent }[] {
+    if (hands.length !== this.lastCount) for (const s of this.steering) s.reset();
+    this.lastCount = hands.length;
+    const out: { slot: number; event: GestureEvent }[] = [];
+    assignHands(hands, panels).forEach((lm, slot) => {
+      const steer = this.steering[slot];
+      if (!steer) return;
+      steer.aspect = aspect;
+      for (const event of steer.push(lm, t)) out.push({ slot, event });
+    });
+    return out;
+  }
 }

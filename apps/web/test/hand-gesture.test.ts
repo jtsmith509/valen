@@ -4,6 +4,7 @@ import {
   assignHands,
   type GestureEvent,
   HandSteering,
+  HandsSteering,
   isOpenPalm,
   LM,
   type Landmark,
@@ -152,6 +153,20 @@ describe("camera hand steering", () => {
     const m = ev.find((e) => e.type === "move");
     expect(m?.type).toBe("move");
     if (m?.type === "move") expect(m.at - m.motionStart).toBeLessThanOrEqual(3 * 33);
+  });
+
+  it("two panels: a slot handed the other hand starts afresh instead of reading a turn (Codex review)", () => {
+    const all = new HandsSteering();
+    const a = hand(0.85, 0.5);
+    const b = hand(0.65, 0.5);
+    const events: GestureEvent[] = [];
+    for (let i = 0; i < 5; i++) events.push(...all.push([a, b], 2, i * 33).map((e) => e.event));
+    // The 0.85 hand leaves; the still 0.65 hand now lands in the left slot.
+    for (let i = 5; i < 10; i++) events.push(...all.push([b], 2, i * 33).map((e) => e.event));
+    expect(moves(events)).toEqual([]);
+    // A single steering that is handed a far-away hand also starts afresh.
+    const one = new HandSteering();
+    expect(moves(run(one, [...still(0.8, 0.5, 4), ...still(0.4, 0.5, 4)]))).toEqual([]);
   });
 
   it("two panels: the hand on the player's left steers the left board", () => {
