@@ -17,6 +17,7 @@
     "sim:compare": "tsx packages/sim/src/compare-rules.ts",
     "sim:styles": "tsx packages/sim/src/styles.ts",
     "sim:strategies": "tsx packages/sim/src/strategies.ts",
+    "sim:control": "tsx packages/sim/src/control-score.ts",
     "sim:ladder": "tsx packages/sim/src/ladder.ts",
     "sim:duo": "tsx packages/sim/src/duo.ts",
     "sim:junction": "tsx packages/sim/src/compare-rules.ts --rules=micro@0.1.0,micro-straight@0.1.0",

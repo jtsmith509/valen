@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
+Last updated: 2026-12-10 (time-weighted control experiment).
 
 ## Implemented and tested
 
@@ -22,22 +22,27 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | Lessons screen (phones: full-width board, coach sheet, decision 0025): Basics chapter (six one-idea steps on hand-drawn boards, decision 0017), then turn-based coach panel, reach overlay, live toggle, demos (`?view=lessons` or the Lessons button) | `apps/web/src/lessons` | browser-checked |
 | AI styles: defender, raider, balanced, interceptor (`defendWeight`, `chaseWeight`); `ArcadeAi.clone` | `packages/ai` | `styles.test.ts` (golden digests for existing profiles, mirror per style) |
 | Strategy experiment players (scaffolding, counter-trap, flooding, fortress) and human-limits model, experiment only (decision 0021) | `packages/ai`, `packages/sim/src/strategies.ts` | `strategies.test.ts` (menu profiles untouched, mirror per strategy, behaviour checks, clone) |
+| Time-weighted control (strength per square, locks, fade, hold and presence variants), experimental (decision 0026) | `packages/engine/src/arcade.ts`, `packages/sim/src/control-score.ts` | `control.test.ts` (engine and sim); mirror properties and pinned replays per ruleset |
 | Hub boards (`hubs-sym180@2`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
 | Two-panel fields (decision 0024), engine only: `combinePanels`, `generateField`, `generateMatchBoard`, per-panel rotation, one piece per player per panel, piece slots on commands, experimental `duo@0.1.0` | `packages/engine/src/{board,generator,arcade,rules}.ts` | `field.test.ts` (field checks, slots, pieces stay on their panel, panel-swap property, replay); mirror property under `duo@0.1.0` |
 | Two-panel AI (plan step 3.2): `FieldAi`, one decider per panel with one shared focus and a switch cost (or unlimited attention), `ArcadeAi.interrupt`; `pnpm sim:duo` | `packages/ai/src/field.ts`, `packages/sim/src/duo.ts` | `field.test.ts` (identical to `ArcadeAi` on one panel, legal slot commands, no mutation, mirror, neglect, switch cost) |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 447 passing (`pnpm test`), plus 115 browser checks (`pnpm e2e`).
+Test count: 474 passing (`pnpm test`), plus 115 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
-attack and defence styles; advanced strategies).
+attack and defence styles; advanced strategies; time-weighted control).
 
 Experimental rulesets (opt-in in the web prototype's Rules selector): `micro-straight`, `micro-fortify`,
 `micro-shield`, `micro-slowraid`, `micro-antisnowball`, `micro-slow`, `micro-queue2`, `micro-pace160`,
 `micro-pace180`, `micro-pace200`, `micro-slowqueue`, `micro-ramp`, `micro-supply`, `micro-supply-delay`,
 `micro-supply-piece`, `micro-trail`, `micro-trail-revert`, `micro-trail-steal`, `micro-enclose`,
 `micro-enclose-all`, `micro-slow-enclose`, `micro-slowqueue-enclose`, `micro-rush`, `micro-rushqueue`, `micro-blitz`,
+`micro-guard`, `micro-guard2`, `micro-guard3`, `micro-guard-still`, `micro-held`, `micro-held-guard2`, `micro-control-pass`, `micro-control-hold`, `micro-control-presence` (all @0.1.0), `micro-grace` and `micro-flow` (@0.2.0; @0.1.0 withdrawn, decision 0009).
+`micro-ramp@0.3.0` (ten timed plateaus, each a tenth of the game, 300 → 60 ms per square; decision 0022) is the default
+against every opponent, and the Rules menu offers only it, `micro` and `micro-slow` (decision 0018; `micro-ramp@0.2.0`
+stays registered).
 `micro-guard`, `micro-guard2`, `micro-guard3`, `micro-guard-still`, `micro-held`, `micro-held-guard2` (all @0.1.0), `micro-grace` and `micro-flow` (@0.2.0; @0.1.0 withdrawn, decision 0009).
 `micro-ramp-fortify@0.1.0` (ten timed plateaus, each a tenth of the game, 300 → 60 ms per square, plus fortified
 squares; decisions 0021 and 0022) is the default against every opponent, and the Rules menu offers it,

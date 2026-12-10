@@ -169,6 +169,9 @@ const RULE_LABELS: Record<string, string> = {
   "micro-trail-steal@0.1.0": "Open trails (cutter takes the trail)",
   "micro-enclose@0.1.0": "Enclosure of neutral squares",
   "micro-enclose-all@0.1.0": "Enclosure of any squares",
+  "micro-control-pass@0.1.0": "Control strength from passes (locks fade)",
+  "micro-control-hold@0.1.0": "Control strength from passes and time held",
+  "micro-control-presence@0.1.0": "Control strength from passes and time nearby",
 };
 
 const DIR_NAMES: Record<Direction, string> = { [Dir.N]: "north", [Dir.E]: "east", [Dir.S]: "south", [Dir.W]: "west" };
@@ -620,7 +623,7 @@ export function App() {
   );
   const rulesText = (
     <>
-      {s.rules.fortify || (s.rules.shieldTicks ?? 0) > 0 || s.rules.territory
+      {s.rules.fortify || (s.rules.shieldTicks ?? 0) > 0 || s.rules.territory || s.rules.control
         ? "Entering a square claims it, except as the rules below describe. "
         : "Every square your piece passes through becomes yours. "}
       Pieces slide along paths and{" "}
@@ -637,6 +640,21 @@ export function App() {
           Squares held for {(s.rules.fortify.afterTicks * s.rules.tickMs) / 1000}s become fortified (brighter, with
           corner marks): it takes two passes to take one. After the first pass the corner marks turn the attacker's
           colour, and the owner repairs the square by passing over it.
+        </>
+      )}
+      {s.rules.control && (
+        <>
+          {" "}
+          Passing your own square again locks it one pass deeper (up to {s.rules.control.cap}): a corner wedge for each
+          extra pass the opponent needs to take it.
+          {s.rules.control.holdPerSecond !== undefined &&
+            ` Holding a square builds its lock by itself, to ${s.rules.control.holdCap} passes in ${
+              ((s.rules.control.holdCap as number) - 1) / s.rules.control.holdPerSecond
+            }s.`}
+          {s.rules.control.presencePerSecond !== undefined &&
+            ` Your piece also locks your squares within ${s.rules.control.presenceRadius} step of it, ${s.rules.control.presencePerSecond} pass per second.`}{" "}
+          Locks fade by one pass every {1 / s.rules.control.fadePerSecond}s. An opposing pass on a locked square breaks
+          one pass (wedges in their colour in the other corners) and that damage heals too, so follow up fast.
         </>
       )}
       {(s.rules.shieldTicks ?? 0) > 0 && (

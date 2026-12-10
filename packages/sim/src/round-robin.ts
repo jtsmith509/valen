@@ -148,6 +148,15 @@ export function flipRecord(g: GameRecord): GameRecord {
     enclosedB: g.enclosedA,
     halfA: g.halfB,
     halfB: g.halfA,
+    ...(g.flow
+      ? {
+          flow: {
+            captures: [g.flow.captures[1], g.flow.captures[0]],
+            breaches: [g.flow.breaches[1], g.flow.breaches[0]],
+            ownPasses: [g.flow.ownPasses[1], g.flow.ownPasses[0]],
+          },
+        }
+      : {}),
     firstCut: g.firstCut === "a" ? "b" : g.firstCut === "b" ? "a" : g.firstCut,
     cyan: g.cyan === "a" ? "b" : "a",
     ...(g.loadB ? { loadA: g.loadB } : { loadA: undefined }),
