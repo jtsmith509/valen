@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Camera hand steering prototype (decision 0031)
+
+- Web: Settings > Camera steering (prototype), off by default: the front camera tracks a fingertip (MediaPipe Hand
+  Landmarker, on the device) and a flick up, down, left or right turns the piece; an open hand or a pinch stops it.
+  Flick size and stop shape are settings. Two panels: one hand per board. A small mirrored preview shows the tracked
+  hand and live timing (fps, model ms, flick ms).
+
 ### Two panels: readable at a glance (Codex playthrough, decision 0030)
 
 - Engine: `skipped` (a queued turn a junction could not take) and `reversed` events. Display only; no rule change.

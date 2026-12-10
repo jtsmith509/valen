@@ -22,6 +22,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BRAND } from "./brand.js";
 import { ControlsPlate } from "./controls/ControlsPlate.js";
+import { CameraPreview } from "./game/CameraPreview.js";
+import { CameraSteering } from "./game/camera.js";
 import {
   DEFAULT_TIME_LIMIT,
   defaultRulesFor,
@@ -39,6 +41,12 @@ import {
   WAITING_CUE_MS,
 } from "./game/controller.js";
 import { firstPad, type PadMode, PadReader } from "./game/gamepad.js";
+import {
+  DEFAULT_GESTURE_OPTIONS,
+  type GestureOptions,
+  type Sensitivity,
+  type StopGesture,
+} from "./game/hand-gesture.js";
 import {
   isLeftStop,
   LEFT_KEYS_STORAGE,
@@ -286,6 +294,33 @@ function usePadModeSetting(): [PadMode, (v: PadMode) => void] {
   return [mode, update];
 }
 
+/** Camera steering's stop shape and flick size (hand-gesture.ts), kept per device. On/off is not kept: the camera
+ * starts only when the player turns it on in this visit. */
+const CAMERA_OPTIONS_KEY = "valen.cameraGestures";
+function useCameraOptionsSetting(): [GestureOptions, (v: GestureOptions) => void] {
+  const [opts, setOpts] = useState<GestureOptions>(() => {
+    try {
+      const v = JSON.parse(window.localStorage.getItem(CAMERA_OPTIONS_KEY) ?? "{}") as Partial<GestureOptions>;
+      return {
+        stop: v.stop === "pinch" ? "pinch" : "palm",
+        sensitivity: v.sensitivity === "small" || v.sensitivity === "big" ? v.sensitivity : "normal",
+      };
+    } catch {
+      return DEFAULT_GESTURE_OPTIONS;
+    }
+  });
+  const update = (v: GestureOptions) => {
+    setOpts(v);
+    try {
+      window.localStorage.setItem(CAMERA_OPTIONS_KEY, JSON.stringify(v));
+    } catch {
+      // Storage may be unavailable in sandboxed frames; the setting then lasts for this visit.
+    }
+  };
+  return [opts, update];
+}
+const TURN_WORDS: Record<Direction, string> = { [Dir.N]: "Up", [Dir.E]: "Right", [Dir.S]: "Down", [Dir.W]: "Left" };
+
 /** Anchored swipe: distance from where the finger landed that counts as a flick, and the re-arm zone. */
 const STICK_TRIGGER_PX = 26;
 const STICK_REARM_PX = 12;
@@ -504,6 +539,33 @@ export function App() {
   const [padMode, setPadMode] = usePadModeSetting();
   const padModeRef = useRef(padMode);
   padModeRef.current = padMode;
+
+  // Camera hand steering (prototype, decision 0031): off until turned on in Settings, which asks for the camera.
+  const [cameraOn, setCameraOn] = useState(false);
+  const [cameraOptions, setCameraOptions] = useCameraOptionsSetting();
+  const [, setCameraStatus] = useState(0);
+  const lastCameraTurn = useRef("");
+  const camera = useMemo(
+    () =>
+      new CameraSteering(
+        (slot, e) => {
+          const label = e.type === "stop" ? "Stop" : TURN_WORDS[e.dir];
+          lastCameraTurn.current = panelCount(game.state.board) > 1 ? `${SLOT_NAMES[slot]}: ${label}` : label;
+          if (viewRef.current !== "play" || settingsRef.current || controlsRef.current) return;
+          const cmd: Command = e.type === "stop" ? { type: "stop" } : { type: "move", dir: e.dir };
+          game.input(panelCount(game.state.board) > 1 ? { ...cmd, piece: slot } : cmd);
+        },
+        () => setCameraStatus((n) => n + 1),
+      ),
+    [game],
+  );
+  useEffect(() => () => camera.stop(), [camera]);
+  useEffect(() => camera.setOptions(cameraOptions), [camera, cameraOptions]);
+  const switchCamera = (on: boolean) => {
+    setCameraOn(on);
+    if (on) void camera.start(cameraOptions);
+    else camera.stop();
+  };
 
   const startMatch = useCallback(
     (next: MatchSetup) => {
@@ -748,6 +810,7 @@ export function App() {
   /** A match has started and not finished: leaving for How to play or Lessons must not throw it away. */
   const matchInProgress = s.tick > 0 && !result;
   const twoPanels = panelCount(s.board) > 1;
+  camera.panels = twoPanels ? 2 : 1;
   const describePiece = (cell: number, heading: Direction | null) => {
     const pw = s.board.panelWidth ?? s.board.width;
     const pos = `column ${(cell % pw) + 1}, row ${Math.floor(cell / s.board.width) + 1}`;
@@ -1396,6 +1459,53 @@ export function App() {
                   <option value="switch">Bumpers switch boards, sticks steer and chain turns</option>
                 </select>
               </label>
+              <label>
+                Camera steering (prototype)
+                <select
+                  {...settingProps}
+                  value={cameraOn ? "on" : "off"}
+                  onChange={(e) => {
+                    switchCamera(e.target.value === "on");
+                    afterSetting(false);
+                  }}
+                >
+                  <option value="off">Off</option>
+                  <option value="on">On: flick a fingertip at the front camera</option>
+                </select>
+              </label>
+              {cameraOn && (
+                <>
+                  <label>
+                    Camera stop
+                    <select
+                      {...settingProps}
+                      value={cameraOptions.stop}
+                      onChange={(e) => {
+                        setCameraOptions({ ...cameraOptions, stop: e.target.value as StopGesture });
+                        afterSetting(false);
+                      }}
+                    >
+                      <option value="palm">Open your hand</option>
+                      <option value="pinch">Pinch thumb and index</option>
+                    </select>
+                  </label>
+                  <label>
+                    Camera flick size
+                    <select
+                      {...settingProps}
+                      value={cameraOptions.sensitivity}
+                      onChange={(e) => {
+                        setCameraOptions({ ...cameraOptions, sensitivity: e.target.value as Sensitivity });
+                        afterSetting(false);
+                      }}
+                    >
+                      <option value="small">Small flicks</option>
+                      <option value="normal">Normal</option>
+                      <option value="big">Big moves</option>
+                    </select>
+                  </label>
+                </>
+              )}
               <label className="check">
                 <input type="checkbox" checked={reducedMotion} onChange={(e) => setReducedOverride(e.target.checked)} />
                 Reduce effects (ripples, glow, flashes)
@@ -1429,6 +1539,8 @@ export function App() {
           </div>,
           document.body,
         )}
+
+      {cameraOn && view === "play" && <CameraPreview camera={camera} lastTurn={lastCameraTurn} />}
 
       {notice && (
         <div className="lag" role="status">
