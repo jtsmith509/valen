@@ -93,6 +93,11 @@ export interface ArcadeRules {
   readonly dominanceTicks: number;
   /** Combined-traversal thresholds for plateaus II..VIII (spec 9). Telemetry only for now. */
   readonly plateauThresholds: readonly number[];
+  /**
+   * Multi-panel Arcade (decision 0024): the number of panels, side by side, with one piece per player on each.
+   * Commands name the piece by its slot (its panel). Omitted = 1 (one panel, one piece each).
+   */
+  readonly panels?: number;
 }
 
 /** Recursively freeze a published configuration so it cannot be changed at runtime either. */
@@ -278,6 +283,21 @@ export const MICRO_RAMP_RULES_V0_3 = experimental(
   },
   "0.3.0",
 );
+/**
+ * Two panels (decision 0024, experimental): two 8x8 panels side by side, one piece per player on each, one hand
+ * per piece. Pieces never leave their panel; the score is squares across both panels, and dominance keeps
+ * Micro's share (116 of 128 squares for 3 s). Speeds and plateaus as `micro-ramp@0.3.0`, with fortify (squares
+ * held 2 s take two passes). A starting point for the sims and the first prototype; the speed curve is expected
+ * to change.
+ */
+export const DUO_RULES_V0_1 = experimental("duo", "Valen Duo, two panels (experimental)", {
+  traversalTicks: 15,
+  plateauTraversalTicks: [15, 13, 11, 9, 8, 7, 6, 5, 4, 3],
+  timedPlateaus: { count: 10, untimedTicks: 18000 },
+  fortify: { afterTicks: 100 },
+  panels: 2,
+  dominanceCells: 116,
+});
 /** Slower pieces with turns queued for the next two junctions. */
 export const MICRO_SLOWQUEUE_RULES_V0_1 = experimental(
   "micro-slowqueue",
@@ -402,6 +422,7 @@ export const RULESETS: Readonly<Record<string, ArcadeRules>> = Object.freeze(
       MICRO_GUARD_STILL_RULES_V0_1,
       MICRO_HELD_RULES_V0_1,
       MICRO_HELD_GUARD2_RULES_V0_1,
+      DUO_RULES_V0_1,
     ].map((r) => [`${r.id}@${r.version}`, r]),
   ),
 );

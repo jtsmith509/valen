@@ -893,5 +893,46 @@
     ],
     "scoring": "held",
     "guardRadius": 2
+  },
+  "duo@0.1.0": {
+    "id": "duo",
+    "version": "0.1.0",
+    "name": "Valen Duo, two panels (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 15,
+    "durationTicks": 6000,
+    "dominanceCells": 116,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      15,
+      13,
+      11,
+      9,
+      8,
+      7,
+      6,
+      5,
+      4,
+      3
+    ],
+    "timedPlateaus": {
+      "count": 10,
+      "untimedTicks": 18000
+    },
+    "fortify": {
+      "afterTicks": 100
+    },
+    "panels": 2
   }
 }

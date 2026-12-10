@@ -2,6 +2,7 @@ import {
   type Board,
   type BoardComplexity,
   cellCount,
+  combinePanels,
   degree,
   distancesFrom,
   gridNeighbor,
@@ -140,6 +141,30 @@ export function generateBoard(seed: number, opts: GeneratorOptions = {}): Board 
       return { ...board, generatorVersion: complexity === "hubs" ? versions.hubs : versions.braid };
   }
   throw new Error(`could not generate a valid ${complexity} board for seed ${seed}`);
+}
+
+/** Salt for deriving each panel's seed from a field seed. */
+const PANEL_SALT = 0x70616e00;
+
+/**
+ * A multi-panel field (decision 0024): `panels` legal boards side by side, each drawn from its own seed derived
+ * from `seed`, so one field seed still reproduces the whole field. Each panel is 180-degree symmetric on its own.
+ */
+export function generateField(seed: number, panels: number, opts: GeneratorOptions = {}): Board {
+  if (!isUint32(seed)) throw new RangeError(`board seed must be an integer from 0 to ${MAX_UINT32}, got ${seed}`);
+  if (!Number.isInteger(panels) || panels < 2 || panels > 3) throw new RangeError("a field has 2 or 3 panels");
+  const boards = Array.from({ length: panels }, (_, i) => generateBoard(deriveSeed(seed, PANEL_SALT + i), opts));
+  return combinePanels(boards, seed, `field${panels}:${(boards[0] as Board).generatorVersion}`);
+}
+
+/** The board a match under `rules` is played on: a single panel, or a field of `rules.panels` panels. */
+export function generateMatchBoard(
+  rules: { readonly panels?: number },
+  seed: number,
+  opts: GeneratorOptions = {},
+): Board {
+  const panels = rules.panels ?? 1;
+  return panels === 1 ? generateBoard(seed, opts) : generateField(seed, panels, opts);
 }
 
 type Edge = readonly [number, number, Direction]; // cell a, cell b, direction from a to b

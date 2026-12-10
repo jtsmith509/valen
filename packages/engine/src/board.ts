@@ -14,6 +14,13 @@ export interface Board {
   readonly seed: number;
   readonly generatorVersion: string;
   readonly complexity: BoardComplexity;
+  /**
+   * Multi-panel field (decision 0024): panels of `panelWidth` columns laid side by side, with no paths across the
+   * seams. Absent on a single panel. Built by `combinePanels`.
+   */
+  readonly panelWidth?: number;
+  /** Start squares per panel, [Blue, Amber], on a multi-panel field. `starts` is panel 0's pair. */
+  readonly panelStarts?: readonly (readonly [number, number])[];
 }
 
 /** Board styles. "hubs" is experimental: four quadrants joined only through a few gate paths (decision 0014). */
@@ -67,9 +74,103 @@ export function degree(b: Board, cell: number): number {
   return popcount4(b.masks[cell] ?? 0);
 }
 
-/** 180-degree rotation of a cell about the panel centre. */
-export function rotateCell180(b: Pick<Board, "width" | "height">, cell: number): number {
-  return cellCount(b) - 1 - cell;
+/**
+ * 180-degree rotation of a cell about its panel's centre. On a multi-panel field each panel rotates on its own
+ * (the panels stay where they are), which is the field's fairness symmetry.
+ */
+export function rotateCell180(b: Pick<Board, "width" | "height" | "panelWidth">, cell: number): number {
+  const pw = b.panelWidth;
+  if (pw === undefined) return cellCount(b) - 1 - cell;
+  const { x, y } = xy(b, cell);
+  const left = x - (x % pw);
+  return cellAt(b, left + pw - 1 - (x - left), b.height - 1 - y);
+}
+
+/** Number of panels: 1 unless the board is a multi-panel field. */
+export function panelCount(b: Pick<Board, "width" | "panelWidth">): number {
+  return b.panelWidth === undefined ? 1 : Math.floor(b.width / b.panelWidth);
+}
+
+/** Which panel a cell is on (0 = leftmost). */
+export function panelOf(b: Pick<Board, "width" | "panelWidth">, cell: number): number {
+  return b.panelWidth === undefined ? 0 : Math.floor((cell % b.width) / b.panelWidth);
+}
+
+/** Start squares per panel, [Blue, Amber]. A single panel has one pair, `starts`. */
+export function panelStartsOf(b: Pick<Board, "starts" | "panelStarts">): readonly (readonly [number, number])[] {
+  return b.panelStarts ?? [b.starts];
+}
+
+/** Every start ("home") square of one player, one per panel. */
+export function homeSquares(b: Pick<Board, "starts" | "panelStarts">, player: 0 | 1): number[] {
+  return panelStartsOf(b).map((pair) => pair[player]);
+}
+
+/**
+ * Lay single-panel boards side by side as one field (decision 0024). All panels must have the same size and no
+ * panel may itself be a field. Each panel keeps its own paths and starts; nothing connects across the seams.
+ */
+export function combinePanels(panels: readonly Board[], seed: number, generatorVersion: string): Board {
+  const first = panels[0];
+  if (!first || panels.length < 2) throw new Error("a field needs at least two panels");
+  const { width: pw, height } = first;
+  for (const p of panels) {
+    if (p.width !== pw || p.height !== height) throw new Error("all panels of a field must have the same size");
+    if (p.panelWidth !== undefined) throw new Error("a panel cannot itself be a multi-panel field");
+  }
+  const width = pw * panels.length;
+  const masks = new Array<number>(width * height).fill(0);
+  const toField = (panel: number, cell: number) => {
+    const { x, y } = xy(first, cell);
+    return y * width + panel * pw + x;
+  };
+  const panelStarts = panels.map((p, i) => [toField(i, p.starts[0]), toField(i, p.starts[1])] as const);
+  panels.forEach((p, i) => {
+    p.masks.forEach((m, c) => {
+      masks[toField(i, c)] = m;
+    });
+  });
+  return {
+    width,
+    height,
+    masks,
+    starts: panelStarts[0] as readonly [number, number],
+    seed,
+    generatorVersion,
+    complexity: first.complexity,
+    panelWidth: pw,
+    panelStarts,
+  };
+}
+
+/**
+ * Reasons a board's multi-panel layout is malformed, or an empty list (always empty for a single panel):
+ * whole panels, one start pair per panel inside that panel, and no path across a seam.
+ */
+export function fieldProblems(b: Board): string[] {
+  const pw = b.panelWidth;
+  if (pw === undefined) return b.panelStarts === undefined ? [] : ["panelStarts given without panelWidth"];
+  const problems: string[] = [];
+  if (!Number.isInteger(pw) || pw < 1 || b.width % pw !== 0 || b.width / pw < 2)
+    return [`panelWidth ${pw} must split width ${b.width} into at least two whole panels`];
+  const n = panelCount(b);
+  const starts = b.panelStarts;
+  if (!starts || starts.length !== n) problems.push(`a field of ${n} panels needs ${n} start pairs`);
+  else {
+    starts.forEach((pair, i) => {
+      for (const c of pair)
+        if (!(Number.isInteger(c) && c >= 0 && c < cellCount(b) && panelOf(b, c) === i))
+          problems.push(`start ${c} is not on panel ${i}`);
+    });
+    if (starts[0]?.[0] !== b.starts[0] || starts[0]?.[1] !== b.starts[1])
+      problems.push("starts must be panel 0's start pair");
+  }
+  for (let c = 0; c < cellCount(b); c++) {
+    const x = c % b.width;
+    if (x % pw === pw - 1 && x < b.width - 1 && connected(b, c, 2)) problems.push(`path crosses a seam at ${c}`);
+    if (x % pw === 0 && x > 0 && connected(b, c, 8)) problems.push(`path crosses a seam at ${c}`);
+  }
+  return problems;
 }
 
 /**

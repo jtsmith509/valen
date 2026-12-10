@@ -4,7 +4,7 @@ import { rotateCell180 } from "./board.js";
 import { type Direction, opposite } from "./directions.js";
 
 /**
- * The same match seen from the other side: players swapped and the panel rotated 180 degrees.
+ * The same match seen from the other side: players swapped and each panel rotated 180 degrees in place.
  * Only meaningful on a 180-degree symmetric board whose start squares map onto each other, which is
  * what the generator produces. Used by fairness tests: a fair engine and a fair AI give
  * `mirrorState(play(x)) === play(mirror(x))`.
@@ -34,17 +34,19 @@ export function mirrorState(s: ArcadeState): ArcadeState {
   m.provisional = swapCell(s.provisional);
   m.prevOwner = swapCell(s.prevOwner);
   m.cutAt = s.cutAt.map((_, c) => s.cutAt[rot(c)] as number);
+  // Each piece takes the place of its opposite number on the same panel (id ^ 1).
   m.pieces = s.pieces.map((_, i) => {
-    const src = s.pieces[1 - i] as ArcadeState["pieces"][number];
+    const src = s.pieces[i ^ 1] as ArcadeState["pieces"][number];
     return {
       id: i,
-      owner: i as PlayerId,
+      owner: (i & 1) as PlayerId,
       cell: rot(src.cell),
       heading: rotD(src.heading),
       progress: src.progress,
       buffered: rotD(src.buffered),
       queued: rotD(src.queued),
       grace: src.grace,
+      chain: src.chain,
     };
   });
   m.stats = [{ ...s.stats[1] }, { ...s.stats[0] }];

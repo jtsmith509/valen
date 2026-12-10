@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Two panels: engine (decision 0024, step 3.1)
+
+- Engine: multi-panel fields. `combinePanels` lays panels side by side with no path across the seams;
+  `generateField(seed, panels)` deals one legal board per panel from one seed; `generateMatchBoard(rules, seed)`
+  picks a panel or a field for the ruleset. `rotateCell180` rotates each panel in place on a field.
+- Engine: one piece per player on each panel (piece id = slot × 2 + owner). `move` and `stop` take an optional
+  `piece` slot (omitted = 0), so one-panel play, replays and agent games are unchanged. New `pieceInSlot`,
+  `piecesOf`, `pieceSlot`, `panelCount`, `panelOf`, `homeSquares`.
+- Engine: experimental `duo@0.1.0`: two 8x8 panels, ten timed plateaus, fortify, dominance 116 of 128.
+- Web: links with two-panel rules fall back to the default rules until the two-panel client exists.
+
 ### Match screen design pass (decision 0023)
 
 - Web: the board takes all the height left after one score strip (Blue squares, clock, Amber squares, territory

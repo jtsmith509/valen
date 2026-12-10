@@ -7,6 +7,7 @@ import {
   createMatch,
   Dir,
   generateBoard,
+  generateMatchBoard,
   getRuleset,
   MatchRecorder,
   MICRO_RULES_V0_1,
@@ -49,7 +50,7 @@ describe("ruleset registry", () => {
   });
 
   it("is compatible with generated boards", () => {
-    for (const r of Object.values(RULESETS)) expect(compatibilityProblems(r, generateBoard(1))).toEqual([]);
+    for (const r of Object.values(RULESETS)) expect(compatibilityProblems(r, generateMatchBoard(r, 1))).toEqual([]);
   });
 });
 

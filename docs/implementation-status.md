@@ -22,9 +22,10 @@ Last updated: 2026-12-09 (how to play page, settings panel, one-minute default).
 | Lessons screen: Basics chapter (six one-idea steps on hand-drawn boards, decision 0017), then turn-based coach panel, reach overlay, live toggle, demos (`?view=lessons` or the Lessons button) | `apps/web/src/lessons` | browser-checked |
 | AI styles: defender, raider, balanced, interceptor (`defendWeight`, `chaseWeight`); `ArcadeAi.clone` | `packages/ai` | `styles.test.ts` (golden digests for existing profiles, mirror per style) |
 | Hub boards (`hubs-sym180@2`), guard zones, time-held scoring: experimental | `packages/engine` | `hubs.test.ts`, `guard.test.ts`, `defence-rules.test.ts`; mirror properties |
+| Two-panel fields (decision 0024), engine only: `combinePanels`, `generateField`, `generateMatchBoard`, per-panel rotation, one piece per player per panel, piece slots on commands, experimental `duo@0.1.0` | `packages/engine/src/{board,generator,arcade,rules}.ts` | `field.test.ts` (field checks, slots, pieces stay on their panel, panel-swap property, replay); mirror property under `duo@0.1.0` |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 405 passing (`pnpm test`), plus 111 browser checks (`pnpm e2e`).
+Test count: 417 passing (`pnpm test`), plus 111 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
@@ -56,7 +57,7 @@ The web app deploys from `main` to https://valen.jtsmith509.workers.dev via Clou
 
 ## Not implemented yet
 
-Everything from Milestone 2 onward (see `docs/roadmap.md`), including: three panels, gateways, multiple pieces,
+Everything from Milestone 2 onward (see `docs/roadmap.md`), including: two-panel AI and web client (engine done), three panels, gateways,
 deployment, capture, scoring model B, Standard ruleset, audio, tutorials, accounts, networking, ratings,
 competitions, organizations, hardware adapters, 3D/spatial rendering.
 
