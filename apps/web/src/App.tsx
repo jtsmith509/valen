@@ -709,7 +709,8 @@ export function App() {
    * the pads (Codex review). One panel keeps the board for swipes only, as before.
    */
   const onBoardPointerUp = (e: React.PointerEvent) => {
-    if (panelCount(game.state.board) > 1 && e.pointerType !== "mouse") onPadPointerUp(e);
+    if (panelCount(game.state.board) > 1)
+      onPadPointerUp(e); // a tap or click on a half stops its piece
     else onPointerEnd(e);
   };
   const gestureProps = {
@@ -974,6 +975,7 @@ export function App() {
     <ControlsPlate
       closeLabel={view !== "play" ? "Close" : matchInProgress ? "Back to the match" : "Play"}
       onClose={closeControls}
+      context={{ twoPanels, leftKeys, padMode }}
     />
   );
 
