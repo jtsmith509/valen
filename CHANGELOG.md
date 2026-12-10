@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Two panels: easier rules, left-hand layout, two-stick gamepad (decision 0028)
+
+- Engine: experimental `duo-easy@0.1.0` (slower, 1 s to 240 ms per square, and pieces keep going straight at
+  junctions), `duo-straight@0.1.0` (keep going, half speed) and `duo-slow@0.1.0` (slower only).
+- Web: two-panel play opens on `duo-easy`; its Rules menu offers the easier versions and half speed. Josh found
+  half speed "impossible" (2026-12-10).
+- Web: Settings > Left hand: W A S D (Space or Q stops) or E S D F (A or Space stops). Kept per device.
+- Web: gamepad in two panels: left stick or D-pad steers the left piece, right stick the right one; left
+  bumper/trigger stops the left piece, right bumper/trigger the right one.
+- Sim: `pnpm sim:duo easy`.
+
 ### Two panels: web prototype (plan step 3.3)
 
 - Engine: experimental `duo@0.2.0`, `duo@0.1.0` at half speed (600 to 120 ms per square) and without fortify

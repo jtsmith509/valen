@@ -1,7 +1,7 @@
 import { aiProfile, FieldAi } from "@valen/ai";
 import { canonicalState, createMatch, generateMatchBoard, getRuleset, pieceInSlot, stepMatch } from "@valen/engine";
 import { describe, expect, it } from "vitest";
-import { GameController, TWO_PANEL_RULES, WAITING_CUE_MS } from "../src/game/controller";
+import { GameController, TWO_PANEL_MENU_RULES, TWO_PANEL_RULES, WAITING_CUE_MS } from "../src/game/controller";
 import { turnPreviews, turnPreviewsFor } from "../src/game/turn-preview";
 
 const setup = {
@@ -19,9 +19,15 @@ function run(g: GameController, ticks: number) {
 }
 
 describe("two-panel web mode (plan step 3.3)", () => {
-  it("plays duo@0.2.0 on a two-panel field against an opponent with one focus", () => {
-    const g = new GameController(setup);
-    expect(g.setup.rules).toBe("duo@0.2.0");
+  it("opens two-panel play on the easiest rules, and offers each step up to half speed", () => {
+    expect(TWO_PANEL_RULES).toBe("duo-easy@0.1.0");
+    expect(TWO_PANEL_MENU_RULES).toEqual(["duo-easy@0.1.0", "duo-straight@0.1.0", "duo-slow@0.1.0", "duo@0.2.0"]);
+    for (const key of TWO_PANEL_MENU_RULES) expect(getRuleset(key)?.panels).toBe(2);
+  });
+
+  it.each(TWO_PANEL_MENU_RULES)("plays %s on a two-panel field against an opponent with one focus", (rules) => {
+    const g = new GameController({ ...setup, rules });
+    expect(g.setup.rules).toBe(rules);
     expect(g.rules.panels).toBe(2);
     expect(g.state.pieces).toHaveLength(4);
     expect(g.state.board.panelWidth).toBe(8);

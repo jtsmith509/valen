@@ -2,8 +2,9 @@
 
 ## Two-panel prototype (plan step 3.3)
 
-- A gamepad steers only the left piece in two-panel mode (right stick for the right piece is planned).
-- Not yet built: swap hands / remappable keys, a split territory bar per panel, a How to play step for two
+- Gamepad two-panel steering (two sticks, bumpers stop) is checked only in unit tests.
+- Left hand offers two layouts (WASD, ESDF); full key remapping is not built.
+- Not yet built: swap hands, a split territory bar per panel, a How to play step for two
   panels, hand labels under each panel (the countdown and rules text name the keys instead). Planned for step 3.4.
 - The opponent's attention model (one focus, 200 ms switches) is uncalibrated; Josh's replays will tune it.
 - The two-panel sims (docs/experiments/2026-12-two-panels.md) ran with fortify on; the prototype's `duo@0.2.0` has

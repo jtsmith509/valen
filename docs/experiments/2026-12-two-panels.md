@@ -100,6 +100,23 @@ design: the end of a game should be where players start to slip.
 
 Full tables: [sanity](two-panels-sanity.md), [reflex](two-panels-reflex.md), [speed](two-panels-speed.md).
 
+## Easier versions for the web (2026-12-10, decision 0028)
+
+Josh found half speed "impossible": watching both sides back and forth was the hard part. `pnpm sim:duo easy 40`
+compares the web's two-panel Rules menu (fortify off throughout, 8x8 panels, 1-minute games, Club bots with one
+focus):
+
+| Rules | Time stopped (Club vs Club) | Watching both vs one panel | 80 ms vs 160 ms reactions |
+|---|---|---|---|
+| `duo-easy` (slower + keep going) | 6% | 100%, +50 squares | 55% [40–70], +5 |
+| `duo-straight` (keep going, half speed) | 15% | 99%, +41 | 83% [70–93], +20 |
+| `duo-slow` (slower only) | 13% | 100%, +39 | 73% [57–85], +14 |
+| `duo@0.2.0` (half speed) | 29% | 95%, +20 | 91% [83–99], +37 |
+
+Keeping pieces going at junctions and slowing them down each roughly halve the time pieces stand still; together
+they cut it to a fifth and take reaction speed out of the result, while watching both panels still decides games.
+`duo-easy` is now the two-panel default. Full table: [easy](two-panels-easy.md).
+
 ## What this does not tell us
 
 - **The attention model is a guess.** It charges a full reaction time per junction and 200 ms per switch. People

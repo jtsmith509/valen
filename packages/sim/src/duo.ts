@@ -9,6 +9,8 @@
  *   reflex  Does reaction speed still decide games with two panels, and does planning ahead matter more?
  *           The same pairings on one panel and on two.
  *   speed   Speed curve and panel size: how often pieces stand still, and the reflex edge, per curve and size.
+ *   easy    The web's two-panel Rules menu (duo-easy, duo-straight, duo-slow, duo@0.2.0): time stopped, the value of
+ *           watching both panels, and the reflex edge.
  *
  * Run: pnpm sim:duo <part> [seedsPerCell]   (one worker per cell)
  */
@@ -24,6 +26,7 @@ import {
   deriveSeed,
   dominanceCellsFor,
   generateMatchBoard,
+  getRuleset,
   MICRO_RAMP_FORTIFY_RULES_V0_1,
   plateau,
   stepMatch,
@@ -231,7 +234,13 @@ function cells(part: string, seeds: number[]): Cell[] {
         return conds.flatMap((cond) => [c(cond, P.club, P.club), c(cond, P.fast, P.slow)]);
       }),
     );
-  throw new Error(`unknown part ${part}; use sanity, reflex or speed`);
+  if (part === "easy")
+    // The web's two-panel Rules menu (2026-12-10, after Josh found half speed "impossible").
+    return ["duo-easy@0.1.0", "duo-straight@0.1.0", "duo-slow@0.1.0", "duo@0.2.0"].flatMap((id) => {
+      const cond: Condition = { id, rules: getRuleset(id) as ArcadeRules, size: 8 };
+      return [c(cond, P.club, P.club), c(cond, P.club, P.clubNeglect), c(cond, P.fast, P.slow)];
+    });
+  throw new Error(`unknown part ${part}; use sanity, reflex, speed or easy`);
 }
 
 // --- Driver ------------------------------------------------------------------------------------------------------

@@ -899,6 +899,40 @@ async function run(browser: Browser) {
       const after = (await label(page)) ?? "";
       check(/left piece is at [^.]*stopped/.test(after), "two panels: Space stops the left piece");
       check(/right piece is at [^.]*moving/.test(after), "two panels: Space leaves the right piece moving");
+      // Q also stops the left piece (WASD layout); Right Shift stops the right one.
+      await page.keyboard.press(arrows[r] as string);
+      await page.keyboard.press("q");
+      await page.waitForTimeout(150);
+      check(/left piece is at [^.]*stopped/.test((await label(page)) ?? ""), "two panels: Q stops the left piece");
+      // Settings > Left hand: ESDF steers the left piece and A stops it (Josh found WASD tough, 2026-12-10).
+      await menu(page, "Left hand").selectOption("esdf");
+      await page.waitForTimeout(300);
+      const esdf: Record<number, string> = { [Dir.N]: "e", [Dir.E]: "f", [Dir.S]: "d", [Dir.W]: "s" };
+      const [l2, r2] = [exitsOf(0)[0] as number, exitsOf(1)[0] as number];
+      await afterCountdown(page);
+      await page.keyboard.press(esdf[l2] as string);
+      await page.keyboard.press(arrows[r2] as string);
+      await page.waitForTimeout(150);
+      const viaEsdf = (await label(page)) ?? "";
+      check(
+        new RegExp(`left piece is at [^.]*moving ${names[l2]}`).test(viaEsdf),
+        `Left hand ESDF: ${esdf[l2]} moves the left piece ${names[l2]} (${viaEsdf})`,
+      );
+      await page.keyboard.press("a");
+      await page.waitForTimeout(150);
+      const viaA = (await label(page)) ?? "";
+      check(/left piece is at [^.]*stopped/.test(viaA), "Left hand ESDF: A stops the left piece");
+      check(/right piece is at [^.]*moving/.test(viaA), "Left hand ESDF: A leaves the right piece moving");
+      check(
+        (await page.evaluate(() => window.localStorage.getItem("valen.leftKeys"))) === "esdf",
+        "Left hand: the layout is kept on this device",
+      );
+      // The two-panel Rules menu offers the easier versions.
+      const rulesOptions = await menu(page, "Rules").optionValues();
+      check(
+        ["duo-easy@0.1.0", "duo-straight@0.1.0", "duo-slow@0.1.0", "duo@0.2.0"].every((k) => rulesOptions.includes(k)),
+        `two panels: Rules menu offers the easier versions (${rulesOptions.join(", ")})`,
+      );
       // Settings: back to one panel.
       await menu(page, "Panels").selectOption("1");
       await page.waitForTimeout(300);
@@ -906,6 +940,13 @@ async function run(browser: Browser) {
       check(
         Math.abs(one.width - one.height) < 2,
         `Panels: One panel brings back the square board (${one.width}x${one.height})`,
+      );
+      // And back to two: it opens on the easiest version.
+      await menu(page, "Panels").selectOption("2");
+      await page.waitForTimeout(300);
+      check(
+        (await menu(page, "Rules").inputValue()) === "duo-easy@0.1.0",
+        "Panels: Two panels opens on the easiest rules (duo-easy)",
       );
       await page.close();
     }

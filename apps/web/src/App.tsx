@@ -33,40 +33,41 @@ import {
   parseTimeLimit,
   randomSeed,
   TIME_LIMITS,
+  TWO_PANEL_MENU_RULES,
   TWO_PANEL_RULES,
   timeLimitParam,
   WAITING_CUE_MS,
 } from "./game/controller.js";
 import { firstPad, PadReader } from "./game/gamepad.js";
+import {
+  isLeftStop,
+  LEFT_KEYS_STORAGE,
+  LEFT_LAYOUTS,
+  type LeftKeys,
+  leftDir,
+  parseLeftKeys,
+} from "./game/left-hand.js";
 import { boardAspect, renderBoard } from "./game/render.js";
 import { resultScoreText } from "./game/score";
 import { IntroView } from "./intro/IntroView.js";
 import { LessonView } from "./lessons/LessonView.js";
 
+/** Arrow keys. The left-hand letters depend on the chosen layout (left-hand.ts). */
 const KEY_DIRS: Record<string, Direction> = {
   ArrowUp: Dir.N,
   ArrowRight: Dir.E,
   ArrowDown: Dir.S,
   ArrowLeft: Dir.W,
-  w: Dir.N,
-  d: Dir.E,
-  s: Dir.S,
-  a: Dir.W,
-  W: Dir.N,
-  D: Dir.E,
-  S: Dir.S,
-  A: Dir.W,
 };
 
 /**
- * Two-panel mode: each hand steers one piece. Left hand: WASD, Space or Left Shift stops. Right hand: arrows,
- * Right Shift, Enter or Numpad 0 stops (plan 2026-12-multi-panel-arcade.md, "Keyboard").
+ * Two-panel mode: each hand steers one piece. Left hand: the chosen layout (WASD or ESDF), Space, Left Shift or the
+ * layout's stop key stops. Right hand: arrows, Right Shift, Enter or Numpad 0 stops (plan 2026-12-multi-panel-arcade.md,
+ * "Keyboard").
  */
-const LEFT_HAND_KEYS = new Set(["w", "a", "s", "d", "W", "A", "S", "D"]);
-function stopSlotForKey(e: KeyboardEvent): number | null {
-  if (e.key === " ") return 0;
-  if (e.key === "Shift") return e.location === 2 ? 1 : 0;
-  if (e.key === "Enter" || e.code === "Numpad0") return 1;
+function stopSlotForKey(e: KeyboardEvent, layout: LeftKeys): number | null {
+  if (isLeftStop(layout, e)) return 0;
+  if (e.key === "Shift" || e.key === "Enter" || e.code === "Numpad0") return 1;
   return null;
 }
 const SLOT_NAMES = ["left", "right"];
@@ -175,7 +176,10 @@ function readInitialSetup(): MatchSetup {
 }
 
 const RULE_LABELS: Record<string, string> = {
-  "duo@0.2.0": "Two panels at half speed, ten plateaus",
+  "duo-easy@0.1.0": "Easiest: slower, pieces keep going at junctions",
+  "duo-straight@0.1.0": "Pieces keep going at junctions, half speed",
+  "duo-slow@0.1.0": "Slower (1 s to 240 ms per square)",
+  "duo@0.2.0": "Half speed, ten plateaus",
   "duo@0.1.0": "Two panels, ten plateaus + fortified squares",
   "micro-ramp-fortify@0.1.0": "Ten plateaus + fortified squares",
   "micro-ramp@0.3.0": "Ten plateaus, faster every tenth of the game",
@@ -238,6 +242,26 @@ function useTouchControlsSetting(): [TouchControls, (v: TouchControls) => void] 
     }
   };
   return [mode, update];
+}
+
+/** The left-hand key layout (left-hand.ts), kept per device. */
+function useLeftKeysSetting(): [LeftKeys, (v: LeftKeys) => void] {
+  const [layout, setLayout] = useState<LeftKeys>(() => {
+    try {
+      return parseLeftKeys(window.localStorage.getItem(LEFT_KEYS_STORAGE));
+    } catch {
+      return "wasd";
+    }
+  });
+  const update = (v: LeftKeys) => {
+    setLayout(v);
+    try {
+      window.localStorage.setItem(LEFT_KEYS_STORAGE, v);
+    } catch {
+      // Storage may be unavailable in sandboxed frames; the setting then lasts for this visit.
+    }
+  };
+  return [layout, update];
 }
 
 /** Anchored swipe: distance from where the finger landed that counts as a flick, and the re-arm zone. */
@@ -378,7 +402,7 @@ export function App() {
         // controls plate) is not taken as a new press; only its commands are dropped.
         const pad = firstPad();
         if (pad) {
-          const input = padReader.read(pad);
+          const input = padReader.read(pad, panelCount(game.state.board) > 1);
           if (!settingsRef.current && !controlsRef.current) {
             for (const cmd of input.commands) game.input(cmd);
             if (input.pause) game.togglePause();
@@ -445,6 +469,9 @@ export function App() {
 
   const send = useCallback((cmd: Command) => game.input(cmd), [game]);
   const [touchControls, setTouchControls] = useTouchControlsSetting();
+  const [leftKeys, setLeftKeys] = useLeftKeysSetting();
+  const leftKeysRef = useRef(leftKeys);
+  leftKeysRef.current = leftKeys;
 
   const startMatch = useCallback(
     (next: MatchSetup) => {
@@ -556,17 +583,18 @@ export function App() {
       // Movement is edge-triggered: operating-system key repeat must not re-queue turns or toggle
       // pause/restart/new board, so repeats are swallowed.
       const twoPanels = panelCount(game.state.board) > 1;
+      const layout = leftKeysRef.current;
+      const left = leftDir(layout, e.key);
+      const dir = KEY_DIRS[e.key] ?? left;
+      const stopSlot = twoPanels ? stopSlotForKey(e, layout) : isLeftStop(layout, e) ? 0 : null;
       if (e.repeat) {
-        if (KEY_DIRS[e.key] !== undefined || e.key === " " || (twoPanels && stopSlotForKey(e) !== null))
-          e.preventDefault();
+        if (dir !== undefined || stopSlot !== null) e.preventDefault();
         return;
       }
-      const dir = KEY_DIRS[e.key];
-      const stopSlot = twoPanels ? stopSlotForKey(e) : e.key === " " ? 0 : null;
       if (dir !== undefined) {
         e.preventDefault();
-        // Two panels: WASD steers the left piece, the arrows the right one. One panel: both steer the one piece.
-        send(twoPanels ? { type: "move", dir, piece: LEFT_HAND_KEYS.has(e.key) ? 0 : 1 } : { type: "move", dir });
+        // Two panels: the left-hand letters steer the left piece, the arrows the right one. One panel: both steer it.
+        send(twoPanels ? { type: "move", dir, piece: left !== undefined ? 0 : 1 } : { type: "move", dir });
       } else if (stopSlot !== null) {
         e.preventDefault();
         send(twoPanels ? { type: "stop", piece: stopSlot } : { type: "stop" });
@@ -856,9 +884,10 @@ export function App() {
       {twoPanels && (
         <>
           {" "}
-          Two panels: you have a piece on each, one hand each (left: WASD, Space or Left Shift stops; right: arrows,
-          Right Shift or Enter stops; on a touch screen, one thumb on each half, flick to steer and tap to stop). Your
-          score is your squares on both. A stopped piece of yours pulses and lights its panel's edge.
+          Two panels: you have a piece on each, one hand each (left: {LEFT_LAYOUTS[leftKeys].hint}, or Left Shift;
+          right: arrows, Right Shift or Enter stops; on a touch screen, one thumb on each half, flick to steer and tap
+          to stop; on a gamepad, left stick and right stick, bumpers stop). Your score is your squares on both. A
+          stopped piece of yours pulses and lights its panel's edge.
         </>
       )}
       {s.rules.territory?.kind === "supply" && (
@@ -1052,12 +1081,12 @@ export function App() {
             {twoPanels ? (
               <div className="hint">
                 One thumb on each half: hold and flick, tap to stop
-                <span className="keys"> · Left: WASD, Space stops · Right: arrows, Right Shift stops</span>
+                <span className="keys"> · Left: {LEFT_LAYOUTS[leftKeys].hint} · Right: arrows, Right Shift stops</span>
               </div>
             ) : (
               <div className="hint">
                 Hold and flick on the board or the pad
-                <span className="keys"> · Arrows / WASD · Space stops</span>
+                <span className="keys"> · Arrows / {leftKeys.toUpperCase()} · Space stops</span>
               </div>
             )}
           </div>
@@ -1234,26 +1263,29 @@ export function App() {
                   <option value="2">Two panels, one hand each (prototype)</option>
                 </select>
               </label>
-              {!twoPanels && (
-                <label>
-                  Rules
-                  <select
-                    {...settingProps}
-                    value={setup.rules}
-                    onChange={(e) => {
-                      startMatch({ ...setup, rules: e.target.value, rulesChosen: true });
-                      afterSetting();
-                    }}
-                  >
-                    {(MENU_RULES.includes(setup.rules) ? MENU_RULES : [...MENU_RULES, setup.rules]).map((key) => (
-                      <option key={key} value={key}>
-                        {RULE_LABELS[key] ?? RULESETS[key]?.name}
-                        {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
+              {(() => {
+                const menu = twoPanels ? TWO_PANEL_MENU_RULES : MENU_RULES;
+                return (
+                  <label>
+                    Rules
+                    <select
+                      {...settingProps}
+                      value={setup.rules}
+                      onChange={(e) => {
+                        startMatch({ ...setup, rules: e.target.value, rulesChosen: true });
+                        afterSetting();
+                      }}
+                    >
+                      {(menu.includes(setup.rules) ? menu : [...menu, setup.rules]).map((key) => (
+                        <option key={key} value={key}>
+                          {RULE_LABELS[key] ?? RULESETS[key]?.name}
+                          {RULESETS[key]?.maturity === "experimental" ? " (experimental)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                );
+              })()}
               <label>
                 Time
                 <select
@@ -1287,6 +1319,23 @@ export function App() {
                   <option value="swipe">Swipe pad</option>
                   <option value="buttons">Buttons</option>
                   <option value="off">Off</option>
+                </select>
+              </label>
+              <label>
+                Left hand
+                <select
+                  {...settingProps}
+                  value={leftKeys}
+                  onChange={(e) => {
+                    setLeftKeys(parseLeftKeys(e.target.value));
+                    afterSetting(false);
+                  }}
+                >
+                  {(Object.keys(LEFT_LAYOUTS) as LeftKeys[]).map((k) => (
+                    <option key={k} value={k}>
+                      {LEFT_LAYOUTS[k].label}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="check">

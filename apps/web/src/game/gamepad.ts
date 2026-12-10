@@ -6,11 +6,15 @@ import { type Command, Dir, type Direction } from "@valen/engine";
  * edge-triggered: holding a direction sends it once. The stick works like the anchored swipe: push past the trigger
  * to send a direction, push towards another to send that one, let it come back to the centre to send the same one
  * again. Pure: it reads a snapshot, so the tests need no browser.
+ *
+ * Two panels (one hand per piece): the D-pad or left stick steers the left piece and the right stick the right one;
+ * the left bumper or trigger stops the left piece, the right bumper or trigger the right one. A still stops the left
+ * piece, as in one-panel play.
  */
 export interface PadSnapshot {
   /** Pressed state of each button, in the standard layout's order. */
   readonly buttons: readonly boolean[];
-  /** Axis values in -1..1: 0 and 1 are the left stick (x right, y down). */
+  /** Axis values in -1..1: 0 and 1 are the left stick, 2 and 3 the right stick (x right, y down). */
   readonly axes: readonly number[];
 }
 
@@ -22,7 +26,18 @@ export interface PadInput {
   readonly active: boolean;
 }
 
-export const PAD_BUTTON = { a: 0, start: 9, up: 12, down: 13, left: 14, right: 15 } as const;
+export const PAD_BUTTON = {
+  a: 0,
+  lb: 4,
+  rb: 5,
+  lt: 6,
+  rt: 7,
+  start: 9,
+  up: 12,
+  down: 13,
+  left: 14,
+  right: 15,
+} as const;
 const DPAD: readonly [number, Direction][] = [
   [PAD_BUTTON.up, Dir.N],
   [PAD_BUTTON.down, Dir.S],
@@ -33,38 +48,67 @@ const DPAD: readonly [number, Direction][] = [
 export const STICK_TRIGGER = 0.55;
 export const STICK_REARM = 0.3;
 
+/** Edge-triggered stick: a direction once per push, re-armed near the centre. */
+class Stick {
+  private dir: Direction | null = null;
+  reset(): void {
+    this.dir = null;
+  }
+  read(x: number, y: number): Direction | null {
+    const r = Math.hypot(x, y);
+    if (r < STICK_REARM) {
+      this.dir = null;
+    } else if (r >= STICK_TRIGGER) {
+      const dir = Math.abs(x) > Math.abs(y) ? (x > 0 ? Dir.E : Dir.W) : y > 0 ? Dir.S : Dir.N;
+      if (dir !== this.dir) {
+        this.dir = dir;
+        return dir;
+      }
+    }
+    return null;
+  }
+}
+
 export class PadReader {
   private prev: boolean[] = [];
-  private stickDir: Direction | null = null;
+  private readonly left = new Stick();
+  private readonly right = new Stick();
 
   /** Forget held buttons, e.g. when a new match starts or the pad disconnects. */
   reset(): void {
     this.prev = [];
-    this.stickDir = null;
+    this.left.reset();
+    this.right.reset();
   }
 
-  read(pad: PadSnapshot): PadInput {
+  /** One poll. With twoPanels, commands name the piece slot they steer (0 left, 1 right). */
+  read(pad: PadSnapshot, twoPanels = false): PadInput {
     const now = pad.buttons;
     const down = (i: number) => (now[i] ?? false) && !(this.prev[i] ?? false);
     const commands: Command[] = [];
-    for (const [button, dir] of DPAD) if (down(button)) commands.push({ type: "move", dir });
-    if (down(PAD_BUTTON.a)) commands.push({ type: "stop" });
+    const on = (cmd: Extract<Command, { type: "move" | "stop" }>, slot: number): Command =>
+      twoPanels ? { ...cmd, piece: slot } : cmd;
+    for (const [button, dir] of DPAD) if (down(button)) commands.push(on({ type: "move", dir }, 0));
+    if (down(PAD_BUTTON.a)) commands.push(on({ type: "stop" }, 0));
+    if (twoPanels) {
+      if (down(PAD_BUTTON.lb) || down(PAD_BUTTON.lt)) commands.push({ type: "stop", piece: 0 });
+      if (down(PAD_BUTTON.rb) || down(PAD_BUTTON.rt)) commands.push({ type: "stop", piece: 1 });
+    }
     const pause = down(PAD_BUTTON.start);
 
-    const x = pad.axes[0] ?? 0;
-    const y = pad.axes[1] ?? 0;
-    const r = Math.hypot(x, y);
     let stickMoved = false;
-    if (r < STICK_REARM) {
-      this.stickDir = null;
-    } else if (r >= STICK_TRIGGER) {
-      const dir = Math.abs(x) > Math.abs(y) ? (x > 0 ? Dir.E : Dir.W) : y > 0 ? Dir.S : Dir.N;
-      if (dir !== this.stickDir) {
-        this.stickDir = dir;
-        commands.push({ type: "move", dir });
+    const leftDir = this.left.read(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
+    if (leftDir !== null) {
+      commands.push(on({ type: "move", dir: leftDir }, 0));
+      stickMoved = true;
+    }
+    if (twoPanels) {
+      const rightDir = this.right.read(pad.axes[2] ?? 0, pad.axes[3] ?? 0);
+      if (rightDir !== null) {
+        commands.push({ type: "move", dir: rightDir, piece: 1 });
         stickMoved = true;
       }
-    }
+    } else this.right.reset();
 
     const active = stickMoved || now.some((p, i) => p && !(this.prev[i] ?? false));
     this.prev = [...now];

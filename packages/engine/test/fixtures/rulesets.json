@@ -1139,5 +1139,119 @@
       "untimedTicks": 18000
     },
     "panels": 2
+  },
+  "duo-slow@0.1.0": {
+    "id": "duo-slow",
+    "version": "0.1.0",
+    "name": "Valen Duo, two panels, slower (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "stop",
+    "tickMs": 20,
+    "traversalTicks": 50,
+    "durationTicks": 6000,
+    "dominanceCells": 116,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      50,
+      44,
+      38,
+      32,
+      28,
+      24,
+      20,
+      16,
+      14,
+      12
+    ],
+    "timedPlateaus": {
+      "count": 10,
+      "untimedTicks": 18000
+    },
+    "panels": 2
+  },
+  "duo-straight@0.1.0": {
+    "id": "duo-straight",
+    "version": "0.1.0",
+    "name": "Valen Duo, two panels, pieces keep going at junctions (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "straight",
+    "tickMs": 20,
+    "traversalTicks": 30,
+    "durationTicks": 6000,
+    "dominanceCells": 116,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      30,
+      26,
+      22,
+      18,
+      16,
+      14,
+      12,
+      10,
+      8,
+      6
+    ],
+    "timedPlateaus": {
+      "count": 10,
+      "untimedTicks": 18000
+    },
+    "panels": 2
+  },
+  "duo-easy@0.1.0": {
+    "id": "duo-easy",
+    "version": "0.1.0",
+    "name": "Valen Duo, two panels, slower and pieces keep going (experimental)",
+    "maturity": "experimental",
+    "junctionDefault": "straight",
+    "tickMs": 20,
+    "traversalTicks": 50,
+    "durationTicks": 6000,
+    "dominanceCells": 116,
+    "dominanceTicks": 150,
+    "plateauThresholds": [
+      40,
+      100,
+      200,
+      400,
+      800,
+      1600,
+      3200
+    ],
+    "plateauTraversalTicks": [
+      50,
+      44,
+      38,
+      32,
+      28,
+      24,
+      20,
+      16,
+      14,
+      12
+    ],
+    "timedPlateaus": {
+      "count": 10,
+      "untimedTicks": 18000
+    },
+    "panels": 2
   }
 }
