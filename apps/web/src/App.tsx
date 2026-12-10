@@ -61,7 +61,14 @@ import { boardAspect, renderBoard } from "./game/render.js";
 import { resultScoreText } from "./game/score";
 import { IntroView } from "./intro/IntroView.js";
 import { LessonView } from "./lessons/LessonView.js";
-import { type KeyValueStore, memoryStore, PracticeRatings, scoreOf, unratedReason } from "./rating/practice.js";
+import {
+  HEARTBEAT_MS,
+  type KeyValueStore,
+  memoryStore,
+  PracticeRatings,
+  scoreOf,
+  unratedReason,
+} from "./rating/practice.js";
 import { practiceTitle, RatingPanel, shownRating, signedChange } from "./rating/RatingPanel.js";
 
 /** Arrow keys. The left-hand letters depend on the chosen layout (left-hand.ts). */
@@ -96,6 +103,19 @@ function formatLimit(seconds: number): string {
 
 type View = "intro" | "play" | "lessons";
 const HIDE_INTRO_KEY = "valen.hideIntro";
+
+/** This tab's id for practice ratings: kept across reloads of the tab, so a reload mid-match counts as leaving it. */
+function tabId(): string {
+  try {
+    const known = window.sessionStorage.getItem("valen.tab");
+    if (known) return known;
+    const id = Math.random().toString(36).slice(2);
+    window.sessionStorage.setItem("valen.tab", id);
+    return id;
+  } catch {
+    return Math.random().toString(36).slice(2);
+  }
+}
 
 /** Browser storage, or a store that keeps nothing where the browser refuses it (sandboxed frames, some privacy modes). */
 function browserStore(): KeyValueStore {
@@ -410,7 +430,12 @@ function Mark() {
 export function App() {
   const game = useMemo(() => new GameController(readInitialSetup()), []);
   /** Practice ratings against the AI ladder (decision 0033), kept in this browser. */
-  const ratings = useMemo(() => new PracticeRatings(browserStore(), DEFAULT_RULES), []);
+  const ratings = useMemo(() => new PracticeRatings(browserStore(), DEFAULT_RULES, undefined, tabId()), []);
+  // Timers keep running in a hidden tab, so its match in progress is not taken for a closed tab's.
+  useEffect(() => {
+    const t = window.setInterval(() => ratings.heartbeat(), HEARTBEAT_MS);
+    return () => window.clearInterval(t);
+  }, [ratings]);
   const [notice, setNotice] = useState<string | null>(linkNotice);
   const [setup, setSetup] = useState<MatchSetup>(game.setup);
   // A board link plays its board once: drop the seed from the address so a reload deals a new board (decision 0019).

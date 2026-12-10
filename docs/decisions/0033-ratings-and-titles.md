@@ -48,7 +48,9 @@ no multiplayer yet, so the only games to rate today are against the AI ladder.
    level, any time limit and board style. Other rules and two panels are unrated, and the result screen says so.
    Resigning is a loss. **Leaving a rated match once play has started** (Restart, New board, a setting change, a
    reload, closing the tab) **counts as a loss**, so a losing match cannot be restarted away: the match is written down
-   as pending when play starts and settled as a loss the next time a different match is seen. Kept in this browser's
+   as pending under its tab when play starts and settled as a loss when that tab starts another match (a reload keeps
+   the tab's id) or when another tab finds it silent for 3 minutes (closed). Hidden tabs keep a 20-second heartbeat,
+   so two open tabs never forfeit each other's matches. Kept in this browser's
    local storage only; Settings > Practice rating shows the record and can reset it.
 
 ## Consequences

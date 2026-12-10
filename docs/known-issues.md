@@ -4,8 +4,9 @@
 
 - The AI levels' ratings come from bot-vs-bot games under the previous default (`micro-ramp@0.2.0`, one-minute
   matches) and assume each level plays the same at every time limit and board style.
-- Kept in one browser's storage: no account, no sync, cleared with site data. Two tabs playing rated matches at once
-  can count each other's match in progress as left (a loss).
+- Kept in one browser's storage: no account, no sync, cleared with site data. A rated match in a tab that is closed
+  counts as left after 3 minutes without its heartbeat; a phone browser that freezes a hidden tab for that long can
+  have its match counted as left by another tab.
 - Title thresholds are copied from the chess-style spec while the steeper curve compresses the scale; they need
   recalibrating once real players' ratings exist.
 

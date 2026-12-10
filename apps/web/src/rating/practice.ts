@@ -3,8 +3,10 @@
  * rated in the "arcade-practice" pool and saved in this browser only. The AI levels have fixed ratings.
  *
  * Leaving a rated match once play has started (a new match, a reload, closing the tab) counts as a loss, so the
- * rating cannot be protected by restarting a losing game. The match is written down as pending when play starts and
- * settled as a loss the next time a different match is seen.
+ * rating cannot be protected by restarting a losing game. The match is written down as pending, under the tab
+ * playing it, when play starts. It is settled as a loss when that tab moves on to another match (a reload keeps the
+ * tab id), or when another tab finds it has had no heartbeat for STALE_MS (the tab was closed). Two tabs never
+ * forfeit each other's live matches.
  */
 import {
   AI_LEVEL_RATINGS,
@@ -47,7 +49,16 @@ interface Pending {
   readonly opponent: string;
   readonly opponentRating: number;
   readonly at: string;
+  /** Last sign of life from the tab playing it (ms since the epoch). */
+  readonly beat: number;
 }
+
+/** Pending matches by the tab playing them, so one tab never forfeits another tab's live match (Codex review). */
+type PendingByTab = Record<string, Pending>;
+
+/** How often a tab with a pending match says it is still there, and when another tab may count it as left. */
+export const HEARTBEAT_MS = 20_000;
+export const STALE_MS = 180_000;
 
 /** Why a match is not rated, or null when it is. */
 export function unratedReason(match: Pick<MatchView, "opponent" | "rules">, ratedRules: string): string | null {
@@ -71,6 +82,8 @@ export class PracticeRatings {
     private store: KeyValueStore,
     private readonly ratedRules: string,
     private readonly now: () => Date = () => new Date(),
+    /** This tab. Keep it across reloads of the same tab (sessionStorage) so a reload forfeits at once. */
+    private readonly tab: string = Math.random().toString(36).slice(2),
   ) {
     this.cached = this.load();
   }
@@ -90,13 +103,23 @@ export class PracticeRatings {
    */
   observe(match: MatchView): void {
     this.lastSeen = match.id;
-    const pending = this.readPending();
-    if (pending && pending.id !== match.id) {
-      this.forfeit = this.apply({ ...pending, score: 0, reason: "abandoned" });
-      this.store.removeItem(PENDING_KEY);
+    const all = this.readPending();
+    const nowMs = this.now().getTime();
+    let changed = false;
+    for (const [tab, p] of Object.entries(all)) {
+      // This tab moved on from its match, or another tab has been silent too long (closed): a left match.
+      const left = tab === this.tab ? p.id !== match.id : nowMs - p.beat > STALE_MS;
+      if (left) {
+        delete all[tab];
+        changed = true;
+        if (!this.ignored.has(p.id)) this.forfeit = this.apply({ ...p, score: 0, reason: "abandoned" });
+      }
     }
-    if (unratedReason(match, this.ratedRules) !== null || this.outcomes.has(match.id) || this.ignored.has(match.id))
+    const mine = all[this.tab];
+    if (unratedReason(match, this.ratedRules) !== null || this.outcomes.has(match.id) || this.ignored.has(match.id)) {
+      if (changed) this.writePending(all);
       return;
+    }
     const opponentRating = AI_LEVEL_RATINGS[match.opponent]!;
     if (match.score !== null) {
       this.outcomes.set(
@@ -106,17 +129,34 @@ export class PracticeRatings {
           opponent: match.opponent,
           opponentRating,
           score: match.score,
-          at: pending?.id === match.id ? pending.at : this.now().toISOString(),
+          at: mine?.id === match.id ? mine.at : this.now().toISOString(),
           ...(match.reason !== undefined && { reason: match.reason }),
         }),
       );
-      this.store.removeItem(PENDING_KEY);
+      delete all[this.tab];
+      this.writePending(all);
       return;
     }
-    if (match.started && pending?.id !== match.id) {
-      const p: Pending = { id: match.id, opponent: match.opponent, opponentRating, at: this.now().toISOString() };
-      this.write(PENDING_KEY, JSON.stringify(p));
+    if (match.started && (mine?.id !== match.id || nowMs - mine.beat >= HEARTBEAT_MS)) {
+      all[this.tab] = {
+        id: match.id,
+        opponent: match.opponent,
+        opponentRating,
+        at: mine?.id === match.id ? mine.at : this.now().toISOString(),
+        beat: nowMs,
+      };
+      changed = true;
     }
+    if (changed) this.writePending(all);
+  }
+
+  /** Keep this tab's pending match alive while the page is hidden (timers still run when frames do not). */
+  heartbeat(): void {
+    const all = this.readPending();
+    const mine = all[this.tab];
+    if (!mine) return;
+    all[this.tab] = { ...mine, beat: this.now().getTime() };
+    this.writePending(all);
   }
 
   /**
@@ -129,11 +169,13 @@ export class PracticeRatings {
     for (const id of this.outcomes.keys()) this.ignored.add(id);
     this.outcomes.clear();
     this.forfeit = null;
-    this.store.removeItem(PENDING_KEY);
+    const all = this.readPending();
+    delete all[this.tab];
+    this.writePending(all);
     this.save();
   }
 
-  private apply(game: Pending & { score: Score; reason?: string }): Applied {
+  private apply(game: Omit<Pending, "beat"> & { score: Score; reason?: string }): Applied {
     // Re-read first, so another tab's games are not overwritten.
     this.cached = this.load();
     const applied = applyGame(this.cached, {
@@ -162,20 +204,36 @@ export class PracticeRatings {
     this.write(RECORD_KEY, JSON.stringify(this.cached));
   }
 
-  private readPending(): Pending | null {
+  private readPending(): PendingByTab {
+    const out: PendingByTab = {};
     try {
       const raw = this.store.getItem(PENDING_KEY);
-      if (!raw) return null;
-      const p = JSON.parse(raw) as Partial<Pending>;
-      return typeof p.id === "string" &&
-        typeof p.opponent === "string" &&
-        typeof p.opponentRating === "number" &&
-        typeof p.at === "string"
-        ? (p as Pending)
-        : null;
+      const v = raw ? (JSON.parse(raw) as unknown) : null;
+      if (typeof v !== "object" || v === null || Array.isArray(v)) return out;
+      for (const [tab, p] of Object.entries(v as Record<string, Partial<Pending>>)) {
+        if (
+          typeof p?.id === "string" &&
+          typeof p.opponent === "string" &&
+          typeof p.opponentRating === "number" &&
+          typeof p.at === "string" &&
+          typeof p.beat === "number"
+        )
+          out[tab] = p as Pending;
+      }
     } catch {
-      return null;
+      // unreadable: treat as none
     }
+    return out;
+  }
+
+  private writePending(all: PendingByTab): void {
+    if (Object.keys(all).length === 0) {
+      try {
+        this.store.removeItem(PENDING_KEY);
+      } catch {
+        // ignore
+      }
+    } else this.write(PENDING_KEY, JSON.stringify(all));
   }
 
   private write(key: string, value: string): void {

@@ -6,6 +6,7 @@ import {
   PENDING_KEY,
   PracticeRatings,
   RECORD_KEY,
+  STALE_MS,
   scoreOf,
   unratedReason,
 } from "../src/rating/practice";
@@ -52,8 +53,8 @@ describe("practice ratings", () => {
 
   it("count a match left by reloading the page as a loss on the next load", () => {
     const store = memoryStore();
-    new PracticeRatings(store, RULES).observe(match({ started: true }));
-    const after = new PracticeRatings(store, RULES);
+    new PracticeRatings(store, RULES, undefined, "tab1").observe(match({ started: true }));
+    const after = new PracticeRatings(store, RULES, undefined, "tab1");
     after.observe(match({ id: "fresh" }));
     expect(after.record.losses).toBe(1);
   });
@@ -116,6 +117,40 @@ describe("practice ratings", () => {
     r.observe(match({ id: "b", started: true, score: 1 }));
     expect(r.record.games).toBe(2);
     expect(r.record.rating).toBeGreaterThan(1220);
+  });
+
+  it("never forfeit another open tab's live match (Codex review)", () => {
+    const store = memoryStore();
+    let t = 0;
+    const clock = () => new Date(t);
+    const a = new PracticeRatings(store, RULES, clock, "a");
+    const b = new PracticeRatings(store, RULES, clock, "b");
+    a.observe(match({ id: "ma", started: true }));
+    b.observe(match({ id: "mb" }));
+    t = STALE_MS - 1;
+    b.observe(match({ id: "mb" }));
+    a.observe(match({ id: "ma", started: true, score: 1 }));
+    expect(a.record.games).toBe(1);
+    expect(a.record.wins).toBe(1);
+    expect(b.forfeit).toBeNull();
+  });
+
+  it("keep a hidden tab's match alive with heartbeats, and count a closed tab's match as left", () => {
+    const store = memoryStore();
+    let t = 0;
+    const clock = () => new Date(t);
+    const a = new PracticeRatings(store, RULES, clock, "a");
+    const b = new PracticeRatings(store, RULES, clock, "b");
+    a.observe(match({ id: "ma", started: true }));
+    t = STALE_MS - 1000;
+    a.heartbeat();
+    t = STALE_MS + 1000;
+    b.observe(match({ id: "mb" }));
+    expect(b.record.games).toBe(0);
+    t += STALE_MS + 1;
+    b.observe(match({ id: "mb" }));
+    expect(b.record.losses).toBe(1);
+    expect(b.forfeit?.entry?.id).toBe("ma");
   });
 
   it("maps winners to scores", () => {
