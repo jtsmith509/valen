@@ -511,10 +511,13 @@ export class ArcadeAi {
         if (o === me) this.everOwned?.add(c);
       });
     }
+    // Any ownership change counts (claims, and enclosures under enclosure rules).
+    s.owner.forEach((o, c) => {
+      if (o === me) this.everOwned?.add(c);
+    });
     for (const e of s.events) {
-      if (e.type !== "claim") continue;
+      if (e.type !== "claim" && e.type !== "enclosed") continue;
       if (e.player === me) {
-        this.everOwned.add(e.cell);
         if (e.previous === other(me)) this.raidedAt.push({ cell: e.cell, tick: s.tick });
       } else if (e.previous === me) this.lostAt.push({ cell: e.cell, tick: s.tick });
     }

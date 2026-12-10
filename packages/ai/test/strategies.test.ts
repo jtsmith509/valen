@@ -138,6 +138,30 @@ describe("strategy experiment players (decision 0021)", () => {
     expect(raids(strat("fortress"), FORTIFY)).toBeLessThan(raids(strat("control"), FORTIFY) / 2);
   });
 
+  it("the fortress remembers squares it gained by enclosure as its own", () => {
+    const rules = getRuleset("micro-enclose@0.1.0") as ArcadeRules;
+    let enclosed = 0;
+    for (const seed of SEEDS) {
+      const owned = new Set<number>();
+      const { x } = game(
+        seed,
+        strat("fortress-mark"),
+        aiProfile("intermediate"),
+        3000,
+        (s) => {
+          s.owner.forEach((o, c) => {
+            if (o === 0) owned.add(c);
+          });
+          for (const e of s.events) if (e.type === "enclosed" && e.player === (0 as PlayerId)) enclosed++;
+        },
+        rules,
+      );
+      const remembered = (x as unknown as { everOwned: Set<number> }).everOwned;
+      for (const c of owned) expect(remembered.has(c)).toBe(true);
+    }
+    expect(enclosed).toBeGreaterThan(0);
+  });
+
   it("clones a strategy player with human limits exactly", () => {
     const s = createMatch(RAMP, generateBoard(9), { durationTicks: 3000 });
     const a = new ArcadeAi(0, human(strat("flood")), 3);
