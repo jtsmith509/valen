@@ -1,4 +1,4 @@
-# 0024: Lessons on phones: a full-width board and a coach sheet
+# 0025: Lessons on phones: a full-width board and a coach sheet
 
 Date: 2026-12-10. Status: proposed (awaiting Josh's review).
 

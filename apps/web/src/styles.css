@@ -1209,8 +1209,8 @@ select {
   }
   /* The step buttons: one compact row split by dividers, like the match buttons. */
   .app.lessons .buttons-row {
-    flex-wrap: nowrap;
-    gap: 0;
+    flex-wrap: wrap;
+    gap: 4px 0;
   }
   .app.lessons .buttons-row button:not(.solid) {
     background: none;
@@ -1268,7 +1268,8 @@ button.link.coach-more {
   }
 }
 @media (max-width: 560px) {
-  .app.lessons .tagline {
+  .app.lessons .tagline,
+  .key-hint {
     display: none;
   }
   .app.lessons .chapters button {

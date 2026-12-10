@@ -246,7 +246,7 @@ async function run(browser: Browser) {
     }
     await page.close();
   }
-  // Phones (decision 0024): the lesson board is full width within the margins and stays that size. Below it the
+  // Phones (decision 0025): the lesson board is full width within the margins and stays that size. Below it the
   // coach's key lines (title, task, your turn) and the step buttons are on screen; the rest of the coach (intro,
   // the coach's numbers, Hint) opens as a sheet over the lower board and closes again.
   for (const [w, h] of [
