@@ -40,8 +40,6 @@
 
 ## Technical
 
-- **Lessons and How to play keep their older layouts.** The match screen design pass (decision 0023) gave them
-  the new wordmark and type only; on phones, opening the coach still shrinks the lesson board.
 
 - Browser checks in CI cover swipe, touch pad, settings focus and small-screen layout only (`pnpm e2e`); there is
   no broader UI test suite yet.

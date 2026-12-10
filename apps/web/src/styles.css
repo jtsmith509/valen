@@ -823,10 +823,7 @@ select {
   gap: 8px;
 }
 .buttons-row .next {
-  border-color: var(--cyan);
-  color: var(--cyan);
-  font-weight: 600;
-  font-size: 17px;
+  font-size: 16px;
 }
 .race-label .cyan {
   color: var(--cyan);
@@ -1165,21 +1162,138 @@ select {
 .lessons .coach p {
   margin: 2px 0;
 }
-/* Board above or below the text (phones, tall screens): the board keeps a playable size, the lesson text scrolls
-   on its own, and the Start over / Skip row stays on screen under it. */
-.lesson-side {
-  overflow: hidden;
+/* Board above the text (phones, tablets, tall windows): the board comes first at full width, then the coach's
+   key lines (title, task, your turn, result), then the step buttons. The rest of the coach (the lesson's intro, the
+   coach's numbers, Hint) opens as a sheet over the lower board, so the board never shrinks. */
+@media not all and (min-width: 900px) and (min-aspect-ratio: 1 / 1) {
+  .app.lessons {
+    gap: 8px;
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  }
+  .app.lessons .lesson-side {
+    display: contents;
+  }
+  .app.lessons .topbar {
+    order: 1;
+    flex: none;
+  }
+  .app.lessons .lesson-nav {
+    order: 2;
+    flex: none;
+  }
+  .lessons .board-wrap {
+    order: 3;
+    flex: 0 1 auto;
+    height: calc(100vw - 24px);
+    min-height: 180px;
+  }
+  /* The coach's key lines keep their full height (up to 40% of the screen); the board gives way first, down to
+     180 px, so the task is never cut off. */
+  .coach-panel {
+    order: 4;
+    flex: 1 0 auto;
+    max-height: 40svh;
+    overflow-y: auto;
+  }
+  .coach-panel {
+    position: relative;
+  }
+  .coach-panel:not(.open) .coach h2 {
+    padding-right: 150px;
+  }
+  .coach-panel:not(.open) .coach-more {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 14px;
+  }
+  /* The step buttons: one compact row split by dividers, like the match buttons. */
+  .app.lessons .buttons-row {
+    flex-wrap: wrap;
+    gap: 4px 0;
+  }
+  .app.lessons .buttons-row button:not(.solid) {
+    background: none;
+    border: none;
+    border-radius: 0;
+    padding: 8px 12px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .app.lessons .buttons-row button + button:not(.solid) {
+    border-left: 1px solid var(--edge);
+  }
+  .app.lessons .buttons-row .solid {
+    padding: 8px 14px 9px;
+    margin-right: 6px;
+  }
+  .coach-panel:not(.open) .extra {
+    display: none;
+  }
+  .app.lessons .buttons-row {
+    order: 5;
+    flex: none;
+  }
+  .coach-panel.open {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    max-height: 50svh;
+    padding: 0 16px max(16px, env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 1px solid var(--edge);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.55);
+  }
+  .coach-sheet-head {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0 4px;
+    background: var(--panel);
+    font-weight: 600;
+  }
 }
-.lesson-side > .coach:not(.buttons-row) {
-  flex: 0 1 auto;
-  min-height: 48px;
-  overflow-y: auto;
+button.link.coach-more {
+  color: var(--blue);
 }
-.lesson-side > :not(.coach) {
-  flex: none;
+/* Touch screens have no keyboard: leave the key names off the lesson buttons. */
+@media (hover: none) and (pointer: coarse) {
+  .key-hint {
+    display: none;
+  }
 }
-.lessons .board-wrap {
-  min-height: min(45svh, calc(100vw - 32px));
+@media (max-width: 560px) {
+  .app.lessons .tagline,
+  .key-hint {
+    display: none;
+  }
+  .app.lessons .chapters button {
+    padding: 5px 10px;
+  }
+}
+/* The smallest phones: the three chapters stay on one row, so the board keeps its full width. */
+@media (max-width: 360px) {
+  .app.lessons .chapters {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .app.lessons .chapters button {
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+  .app.lessons .buttons-row button:not(.solid) {
+    padding: 8px 9px;
+    font-size: 14px;
+  }
+}
+/* The coach's legend is a paragraph, not the How to play key grid that shares its class name. */
+.coach .legend {
+  display: block;
 }
 /* Wide screens: the lesson text on the left, the board on the right. */
 @media (min-width: 900px) and (min-aspect-ratio: 1 / 1) {
@@ -1191,9 +1305,12 @@ select {
   .lesson-side {
     overflow-y: auto;
   }
-  .lesson-side > .coach:not(.buttons-row) {
+  .lesson-side > * {
     flex: none;
-    overflow-y: visible;
+  }
+  .coach-more,
+  .coach-sheet-head {
+    display: none;
   }
   .lessons .board-wrap {
     height: 100%;
