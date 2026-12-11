@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-10 (handoff drill, decision 0032).
+Last updated: 2026-12-10 (ratings and titles, decision 0033; handoff drill, decision 0032).
 
 ## Implemented and tested
 
@@ -27,6 +27,7 @@ Last updated: 2026-12-10 (handoff drill, decision 0032).
 | Two-panel fields (decision 0024), engine only: `combinePanels`, `generateField`, `generateMatchBoard`, per-panel rotation, one piece per player per panel, piece slots on commands, experimental `duo@0.1.0` | `packages/engine/src/{board,generator,arcade,rules}.ts` | `field.test.ts` (field checks, slots, pieces stay on their panel, panel-swap property, replay); mirror property under `duo@0.1.0` |
 | Two-panel AI (plan step 3.2): `FieldAi`, one decider per panel with one shared focus and a switch cost (or unlimited attention), `ArcadeAi.interrupt`; `pnpm sim:duo` | `packages/ai/src/field.ts`, `packages/sim/src/duo.ts` | `field.test.ts` (identical to `ArcadeAi` on one panel, legal slot commands, no mutation, mirror, neglect, switch cost) |
 | Two-panel web prototype (plan step 3.3): Settings > Panels, `duo@0.2.0` (half speed, no fortify), panels side by side with a gap, one hand per piece (WASD + Space / Left Shift, arrows + Right Shift / Enter), one thumb per half with multi-touch (flick steers, tap stops), a pad per piece, waiting cue (pulse + lit panel edge), landscape-phone layout, "turn your phone" note on upright phones, `FieldAi` opponent | `apps/web/src/{App.tsx,game/*}` | `two-panels.test.ts`; browser checks for fit at four sizes, keys, two thumbs, upright phone |
+| Ratings (decision 0033): Elo with a steeper curve so upsets swing harder (`valen-elo@1`), K policy, records, duplicate protection, lifetime titles and degrees, performance rating; practice pool against fixed AI level ratings, shown in the score strip, result screen and Settings, leaving a started match counts as a loss | `packages/rating`, `apps/web/src/rating` | `elo.test.ts` (upset properties vs chess, zero-sum, no drift), `titles.test.ts`, `pool.test.ts`, `practice-ratings.test.ts`, `pnpm e2e` |
 | Controls plate (keyboard, touch, mouse or trackpad, gamepad; opens before the first match and from Controls; lights up the method used) and gamepad steering (decision 0027) | `apps/web/src/controls`, `apps/web/src/game/gamepad.ts` | `gamepad.test.ts`, `controls-methods.test.ts`, `pnpm e2e` |
 | Easier two panels (decision 0028): `duo-easy` (default), `duo-straight`, `duo-slow`; two-panel Rules menu; Settings > Left hand (WASD or ESDF); gamepad right stick and bumpers in two panels; `pnpm sim:duo easy` | `packages/engine/src/rules.ts`, `apps/web/src/game/{left-hand,gamepad,controller}.ts`, `App.tsx` | `two-panels.test.ts` (each menu ruleset), `gamepad.test.ts`; browser checks for Q, ESDF, the menu |
 | Chains of turns (decision 0029): `turnQueue` 3–4, `duo-chain@0.1.0`, every queued turn drawn; gamepad "switch boards" mode (bumpers pick the board, sticks steer it) | `packages/engine/src/arcade.ts`, `apps/web/src/game/{gamepad,turn-preview,render}.ts`, `App.tsx` | `arcade.test.ts` (chain, clear on stop/reversal; mirror over every ruleset), `turn-preview.test.ts`, `gamepad.test.ts` |
@@ -34,7 +35,7 @@ Last updated: 2026-12-10 (handoff drill, decision 0032).
 | Handoff drill (decision 0032): four steps on a practice match (Amber idle), first two-panel visit and Settings | `apps/web/src/game/handoff.ts`, `App.tsx`, `controller.ts` (`practice`) | `two-panels.test.ts` (practice); browser checks for steps 1–2, Skip, seen once |
 | CI: install, typecheck, lint, tests, build, browser checks | `.github/workflows/ci.yml` | |
 
-Test count: 539 passing (`pnpm test`), plus 198 browser checks (`pnpm e2e`).
+Test count: 584 passing (`pnpm test`), plus 203 browser checks (`pnpm e2e`).
 
 Experiments: see `docs/experiments/` (skill vs speed; junction rule; anti-snowball rules; decision density;
 speed sweep; territory weakness; slower pieces with neutral enclosure; fast speed ramp; speeding up all game;
@@ -72,7 +73,7 @@ The web app deploys from `main` to https://valen.jtsmith509.workers.dev via Clou
 ## Not implemented yet
 
 Everything from Milestone 2 onward (see `docs/roadmap.md`), including: two-panel AI and web client (engine done), three panels, gateways,
-deployment, capture, scoring model B, Standard ruleset, audio, tutorials, accounts, networking, ratings,
+deployment, capture, scoring model B, Standard ruleset, audio, tutorials, accounts, networking, competitive rating pools and norms (practice ratings are in),
 competitions, organizations, hardware adapters, 3D/spatial rendering.
 
 ## Playtesting questions for Milestone 1

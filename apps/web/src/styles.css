@@ -1855,3 +1855,45 @@ button.link.coach-more {
     font-size: 10px;
   }
 }
+
+/* Practice rating (decision 0033). */
+.rating-panel {
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+  margin-top: 4px;
+}
+.rating-panel h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+}
+.rating-big {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rating-tag {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dim);
+}
+.rating-history {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rating-history .dim {
+  color: var(--dim);
+}
+.overlay.result .rating-result {
+  font-variant-numeric: tabular-nums;
+}
+.overlay.result .rating-award {
+  font-weight: 600;
+  color: var(--blue);
+}
+.rating-panel .settings-note {
+  margin: 4px 0;
+}

@@ -208,6 +208,39 @@ async function controlsPlate(newPage: Browser["newPage"]) {
   }
 }
 
+/** Practice ratings (decision 0033): a rated match changes the rating once; leaving one mid-match counts as a loss. */
+async function practiceRatings(browser: Browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=club`);
+  await afterCountdown(page);
+  const who = await page.locator(".strip .who").allTextContents();
+  check(who[0] === "You · 1200" && who[1] === "Club · 1200", `ratings: both ratings show in the score strip (${who})`);
+  await page.getByRole("button", { name: "Resign" }).click();
+  const line = await page.locator(".overlay.result .rating-result").textContent();
+  check(line === "Practice rating 1200 → 1180 (−20)", `ratings: resigning against Club costs 20 (${line})`);
+  // A new match, left after play starts by reloading: the next page load counts it as a loss.
+  await page.getByRole("button", { name: "New board" }).first().click();
+  await afterCountdown(page);
+  await page.waitForTimeout(300);
+  await page.reload();
+  const notice = await page.locator(".lag").first().textContent({ timeout: 5000 });
+  check(
+    /counts as a loss: practice rating 1180 → 11\d\d/.test(notice ?? ""),
+    `ratings: a left match is a loss (${notice})`,
+  );
+  await openSettings(page);
+  const panel = (await page.locator(".rating-panel").textContent()) ?? "";
+  check(/2 rated games: 0 won, 0 drawn, 2 lost/.test(panel), "ratings: Settings shows the practice record");
+  await closeSettings(page);
+  // Other rules are unrated and say so.
+  await page.goto(`${BASE}?seed=${SEED}&board=advanced&ai=club&rules=micro@0.1.0`);
+  await afterCountdown(page);
+  await page.getByRole("button", { name: "Resign" }).click();
+  const unrated = await page.locator(".overlay.result .rating-result").textContent();
+  check(unrated === "Unrated: only the default rules are rated", `ratings: other rules are unrated (${unrated})`);
+  await page.close();
+}
+
 async function run(browser: Browser) {
   // The human player's start square and its exits on this board, from the engine itself.
   const board = generateBoard(SEED, { complexity: "advanced" });
@@ -1183,6 +1216,7 @@ browser.newPage = async (options) => {
 };
 try {
   await controlsPlate(freshPage);
+  await practiceRatings(browser);
   await run(browser);
 } finally {
   await browser.close();

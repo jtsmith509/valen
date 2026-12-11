@@ -142,6 +142,15 @@ function buildMatch(requested: MatchSetup): { setup: MatchSetup; rules: ArcadeRu
   throw lastError;
 }
 
+let matchCounter = 0;
+/** Unique per match in this browser: a random id where available, else time plus a counter. */
+function newMatchId(): string {
+  matchCounter++;
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  return `${Date.now().toString(36)}-${matchCounter}-${Math.random().toString(36).slice(2)}`;
+}
+
 /**
  * Runs the deterministic fixed-timestep simulation in the browser. Human input is queued and
  * applied at the next tick boundary, exactly like AI input, so neither side gets processing priority.
@@ -150,6 +159,8 @@ export class GameController {
   rules: ArcadeRules = MICRO_RULES_V0_1;
   state!: ArcadeState;
   setup!: MatchSetup;
+  /** A fresh id for every match started, restarts included (practice ratings key on it, decision 0033). */
+  matchId = "";
   private ai!: { think(s: ArcadeState): Command[] };
   /** Per piece id: the tick its piece last came to a stop, or null while it moves (the waiting cue). */
   private stoppedAt: (number | null)[] = [];
@@ -180,6 +191,7 @@ export class GameController {
     // running game intact.
     const next = buildMatch(setup);
     this.setup = next.setup;
+    this.matchId = newMatchId();
     this.rules = next.rules;
     this.state = next.state;
     const aiSeed = (next.setup.seed ^ 0x5bd1e995) >>> 0;
