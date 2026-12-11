@@ -26,7 +26,8 @@
 - Left hand offers two layouts (WASD, ESDF); full key remapping is not built.
 - Right Shift as the right-hand stop and both gamepad modes need a check on real hardware (browser automation cannot
   press a distinct right Shift or move sticks).
-- No handoff drill yet (queue on one board, steer the other); planned next.
+- The handoff drill's wording names keyboard keys and halves of the board; gamepad players follow the same steps
+  without gamepad-specific text.
 - Not yet built: swap hands, a split territory bar per panel, a How to play step for two
   panels, hand labels under each panel (the countdown and rules text name the keys instead). Planned for step 3.4.
 - The opponent's attention model (one focus, 200 ms switches) is uncalibrated; Josh's replays will tune it.

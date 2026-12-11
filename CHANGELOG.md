@@ -12,6 +12,13 @@
   practice title on the result screen, and the record in Settings > Practice rating. Leaving a started rated match
   counts as a loss.
 
+### Two panels: handoff drill (decision 0032)
+
+- Web: the first time two panels are chosen on a device, a four-step handoff drill runs first: a practice match on
+  `duo-chain` with Amber idle. Queue two turns on the left, steer the right while they run, then swap. Steps are
+  checked from the match state (any input). Skip or Play a match goes to the chosen match; "Practice the handoff" in
+  Settings runs it again. Seen once per device (localStorage `valen.seenHandoff`).
+
 ### Camera hand steering prototype (decision 0031)
 
 - Web: Settings > Camera steering (prototype), off by default: the front camera tracks a fingertip (MediaPipe Hand
