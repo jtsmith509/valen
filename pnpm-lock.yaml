@@ -50,6 +50,9 @@ importers:
       '@valen/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@valen/rating':
+        specifier: workspace:*
+        version: link:../../packages/rating
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -86,6 +89,8 @@ importers:
         version: link:../engine
 
   packages/engine: {}
+
+  packages/rating: {}
 
   packages/sim:
     dependencies:

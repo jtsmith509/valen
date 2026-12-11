@@ -12,7 +12,7 @@ not a requirement to build everything at once. Each milestone must leave `main` 
 | 4 | Standard: turn-based three-panel ruleset, meaningful actions (rotation validated or omitted), control meters, strong AI, replay | |
 | 5 | Product experience: navigation, onboarding, tutorials, puzzles, solo progression, coach analysis, profiles, accessibility, tablet/mobile | |
 | 6 | Multiplayer: accounts, private/casual/ranked matches, reconnect, correspondence, spectating, integrity | |
-| 7 | Competitive progression: Elo pools, titles and degrees, norms, leaderboards, accomplishments | |
+| 7 | Competitive progression: Elo pools, titles and degrees, norms, leaderboards, accomplishments | Started: rating math, titles and practice ratings vs the AI (decision 0033) |
 | 8 | Organized competition: seasons, leagues, tournaments, Swiss, circuit points, championships, broadcast | |
 | 9 | Organizations: clubs, teams, academies, coaching, scouting, voluntary commitments, transfers | |
 | 10 | Specialized hardware: Micro hardware, external controllers, hand tracking, 3D and spatial renderers, exhibition mode | |

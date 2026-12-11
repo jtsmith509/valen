@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Ratings and titles, practice ratings against the AI (decision 0033)
+
+- New package `@valen/rating`: Elo with a steeper expected-score curve (`valen-elo@1`, scale 200), so upsets swing
+  harder than chess Elo; spec K-factors (40/20/10); records with peak, W/D/L, history and duplicate protection;
+  lifetime titles and degrees (VCM, VM by rating; VIM, VGM also need norms); performance rating.
+- Web: one-panel matches on the default rules against the AI are rated in a separate practice pool, against fixed
+  ratings for each level (Beginner 600 to Expert 1800). Ratings show in the score strip, the change and any new
+  practice title on the result screen, and the record in Settings > Practice rating. Leaving a started rated match
+  counts as a loss.
+
 ### Camera hand steering prototype (decision 0031)
 
 - Web: Settings > Camera steering (prototype), off by default: the front camera tracks a fingertip (MediaPipe Hand
